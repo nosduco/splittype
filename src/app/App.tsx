@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { openRepo, type DayRow, type Repo } from '../db/repo';
 import { EndlessScreen } from '../endless/EndlessScreen';
 import { LessonScreen } from '../lessons/LessonScreen';
+import { SettingsScreen } from '../settings/SettingsScreen';
+import { StatsScreen } from '../stats/StatsScreen';
 import type { Settings } from '../settings/settings';
 import { DailyBar } from './DailyBar';
 import { localDate } from './days';
@@ -66,8 +68,9 @@ function KeymapLine() {
   );
 }
 
-function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
+function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Settings }) {
   const [tab, setTab] = useState<Tab>('endless');
+  const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
   const { version } = useKeymap();
@@ -103,7 +106,8 @@ function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
       <main className="px-8 py-6">
         {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
-        {(tab === 'stats' || tab === 'settings') && <div className="text-zinc-500">Coming soon.</div>}
+        {tab === 'stats' && <StatsScreen key={version} repo={repo} />}
+        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} />}
       </main>
     </div>
   );

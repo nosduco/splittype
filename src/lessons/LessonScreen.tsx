@@ -18,6 +18,7 @@ import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
 import { createEngine } from '../typing/engine';
+import { keyHeat } from '../stats/aggregate';
 import { useKeyCapture } from '../typing/input';
 import { TextView } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
@@ -185,6 +186,11 @@ export function LessonScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked, keyStats.version, targetWpm, targetAccuracy]);
 
+  const heatmap = useMemo(
+    () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.heatmap, keyStats.version, board],
+  );
   const hesitating = useHesitation(view.lastResult?.stroke.t ?? null, settings.hintDelayMs);
   const nextChar = engine.nextChar();
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
@@ -234,7 +240,7 @@ export function LessonScreen({
         statuses={statuses}
         hesitating={hesitating}
         visible={settings.boardVisible}
-        heatmap={null}
+        heatmap={heatmap}
       />
     </div>
   );
