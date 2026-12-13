@@ -45,3 +45,14 @@ test('same-finger and pinky bigrams rank first at equal speed', () => {
   ]);
   expect(slowestNgrams(lat, board, 2)).toEqual(['ed', 'th']);
 });
+
+// Final review item 6: trigrams and bigrams compare per transition.
+test('trigrams rank by time per transition, so a slow same-finger bigram still wins', () => {
+  const lat = new Map([
+    ['ed', { mean: 250, count: 5 }],
+    ['the', { mean: 400, count: 5 }],
+    ['and', { mean: 400, count: 5 }],
+    ['ing', { mean: 400, count: 5 }],
+  ]);
+  expect(slowestNgrams(lat, board, 3)[0]).toBe('ed');
+});

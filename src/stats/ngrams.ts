@@ -56,7 +56,9 @@ export function slowestNgrams(lat: Map<string, NgramLatency>, board: Board, coun
       if (a.id !== b.id && a.hand === b.hand && a.finger === b.finger) sameFinger = true;
     }
     const pinky = keys.some((k) => k!.finger === 'pinky');
-    scored.push([gram, mean * (sameFinger ? SAME_FINGER_WEIGHT : 1) * (pinky ? PINKY_WEIGHT : 1)]);
+    // Per transition, so bigrams and trigrams compare on the same scale.
+    const perTransition = mean / (gram.length - 1);
+    scored.push([gram, perTransition * (sameFinger ? SAME_FINGER_WEIGHT : 1) * (pinky ? PINKY_WEIGHT : 1)]);
   }
   return scored
     .sort((a, b) => b[1] - a[1])

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { KeymapContext } from '../app/KeymapContext';
 import { openRepo, type Repo } from '../db/repo';
 import { DEFAULT_SETTINGS } from '../settings/settings';
@@ -96,4 +96,18 @@ test('climbing line errors show the fatigue banner', async () => {
   await finishLine(repo);
   for (let i = 0; i < 3; i++) await finishLine(repo, 8);
   await waitFor(() => expect(screen.getByText(/Errors are climbing/)).toBeTruthy());
+});
+
+// Final review item 7: the n-gram stage reads a bounded window of strokes once, not the whole log per line.
+test('n-gram stage loads recent strokes once, not after every line', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  await repo.setKv('lessonProgress', { groupIndex: 12, stage: 'ngrams' });
+  const spy = vi.spyOn(repo, 'listStrokes');
+  setup(repo);
+  await ready();
+  await finishLine(repo);
+  await ready();
+  await finishLine(repo);
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(typeof spy.mock.calls[0][0]).toBe('number');
 });

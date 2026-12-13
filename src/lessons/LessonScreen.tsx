@@ -36,6 +36,7 @@ import {
 const MISSED_DELAY_LINES = 2;
 const FATIGUE_K = 3;
 const NGRAM_DRILLS = 3;
+const NGRAM_WINDOW_MS = 30 * 86400000;
 
 interface Loaded {
   progress: LessonProgress;
@@ -90,10 +91,11 @@ export function LessonScreen({
   const ready = loaded !== null && keyStats.loaded;
   const stage = loaded?.progress.stage;
 
+  // Loaded once on entering the stage, from a bounded window, so a long log never stalls the next line.
   useEffect(() => {
     if (stage !== 'ngrams') return;
     let live = true;
-    void repo.listStrokes().then((rows) => {
+    void repo.listStrokes(Date.now() - NGRAM_WINDOW_MS).then((rows) => {
       if (!live) return;
       const merged = new Map([...ngramLatencies(rows, 2), ...ngramLatencies(rows, 3)]);
       setNgrams(slowestNgrams(merged, board, NGRAM_DRILLS));
@@ -101,7 +103,7 @@ export function LessonScreen({
     return () => {
       live = false;
     };
-  }, [repo, board, stage, lineIndex]);
+  }, [repo, board, stage]);
 
   const line = useMemo(() => {
     if (!ready) return null;
