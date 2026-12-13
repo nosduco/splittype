@@ -11,10 +11,10 @@ import { LessonScreen } from './LessonScreen';
 const board = testBoard();
 let dbn = 0;
 
-function setup(repo: Repo) {
+function setup(repo: Repo, settings = DEFAULT_SETTINGS) {
   return render(
     <KeymapContext.Provider value={keymapValue(board)}>
-      <LessonScreen repo={repo} settings={DEFAULT_SETTINGS} seed={3} />
+      <LessonScreen repo={repo} settings={settings} seed={3} />
     </KeymapContext.Provider>,
   );
 }
@@ -89,9 +89,9 @@ test('key strip shows locked / learning per lesson key', async () => {
   expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
 });
 
-test('climbing line errors show the fatigue banner', async () => {
+test('climbing line errors show the fatigue banner when turned on', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
-  setup(repo);
+  setup(repo, { ...DEFAULT_SETTINGS, fatigueWarning: true });
   await ready();
   await finishLine(repo);
   for (let i = 0; i < 3; i++) await finishLine(repo, 8);

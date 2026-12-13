@@ -185,7 +185,7 @@ export function EndlessScreen({
   );
 
   const errorRates = sessionErrorRates(chunks, session.current());
-  const tired = fatigued(errorRates, FATIGUE_K, 1 - settings.targetAccuracy);
+  const tired = settings.fatigueWarning && fatigued(errorRates, FATIGUE_K, 1 - settings.targetAccuracy);
 
   const heatmap = useMemo(
     () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),

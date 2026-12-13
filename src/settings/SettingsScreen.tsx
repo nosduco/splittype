@@ -136,6 +136,12 @@ export function SettingsScreen({
           onCommit={(v) => update({ targetAccuracy: v })}
         />
         <NumberField label="Daily target (minutes)" value={s.dailyTargetMin} min={1} max={240} onCommit={(v) => update({ dailyTargetMin: v })} />
+        <Toggle
+          label="Fatigue warning"
+          hint="Suggests stopping when errors climb well above your best this session"
+          checked={s.fatigueWarning}
+          onChange={(v) => update({ fatigueWarning: v })}
+        />
       </section>
 
       <section>

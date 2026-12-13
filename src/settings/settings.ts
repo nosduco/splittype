@@ -8,6 +8,8 @@ export interface Settings {
   hintDelayMs: number;
   dailyTargetMin: number;
   boardVisible: boolean;
+  /** Suggest stopping when errors climb above the session's best. Off unless turned on. */
+  fatigueWarning: boolean;
   heatmap: 'off' | 'errors' | 'speed';
   endless: EndlessOptions;
 }
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hintDelayMs: 1500,
   dailyTargetMin: 20,
   boardVisible: true,
+  fatigueWarning: false,
   heatmap: 'off',
   endless: { capitals: false, punctuation: false, numbers: false, code: false },
 };

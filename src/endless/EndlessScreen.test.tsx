@@ -13,10 +13,10 @@ const settings = { ...DEFAULT_SETTINGS, chunkWords: 5 };
 const theSource = () => ({ next: (n: number) => Array(n).fill('the') });
 let dbn = 0;
 
-function setup(repo: Repo) {
+function setup(repo: Repo, s = settings) {
   return render(
     <KeymapContext.Provider value={keymapValue(board)}>
-      <EndlessScreen repo={repo} settings={settings} sourceFactory={theSource} />
+      <EndlessScreen repo={repo} settings={s} sourceFactory={theSource} />
     </KeymapContext.Provider>,
   );
 }
@@ -59,9 +59,19 @@ test('a code the board cannot produce is ignored, not an error', async () => {
   expect(document.querySelector('[data-state="cursor"]')?.textContent).toBe('t');
 });
 
-test('climbing errors show a dismissible fatigue banner', async () => {
+test('fatigue warning is off by default', async () => {
   const repo = await openRepo(`endless-${dbn++}`);
   setup(repo);
+  press('the the the the the ');
+  press('the the the the the ');
+  for (let i = 0; i < 10; i++) press('thw ');
+  await waitFor(() => expect(screen.getAllByTestId('chunk-row')).toHaveLength(4));
+  expect(screen.queryByText(/Errors are climbing/)).toBeNull();
+});
+
+test('climbing errors show a dismissible fatigue banner when turned on', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo, { ...settings, fatigueWarning: true });
   press('the the the the the ');
   press('the the the the the ');
   // two sloppy chunks: one wrong letter in every word
