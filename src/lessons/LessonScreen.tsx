@@ -115,9 +115,13 @@ export function LessonScreen({
   const engine = useMemo(
     () =>
       line
-        ? createEngine(board, 'stop', line.words, { strictShift: line.stage === 'shift', idleMs })
+        ? createEngine(board, 'stop', line.words, {
+            strictShift: line.stage === 'shift',
+            idleMs,
+            restartWordOnError: settings.restartWordOnError,
+          })
         : createEngine(board, 'stop', [], { strictShift: false, idleMs }),
-    [line, board, idleMs],
+    [line, board, idleMs, settings.restartWordOnError],
   );
   const view = useSyncExternalStore(engine.subscribe, engine.view);
 

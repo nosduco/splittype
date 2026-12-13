@@ -63,3 +63,32 @@ describe('stop mode', () => {
     expect(strict.apply(ch('A', 'R'))?.correct).toBe(true);
   });
 });
+
+// Recovery practice: a mistake sends the cursor back to the start of the word.
+describe('stop mode: restart the word after a mistake', () => {
+  const restart = { strictShift: false, idleMs: 5000, restartWordOnError: true };
+  test('a wrong key mid-word moves the cursor back to the first letter', () => {
+    const e = createEngine(board, 'stop', ['sad', 'lad'], restart);
+    e.apply(ch('s'));
+    e.apply(ch('a'));
+    const r = e.apply(ch('f'))!;
+    expect(r.correct).toBe(false);
+    expect(e.nextChar()).toBe('s');
+    expect(e.view().buffer).toBe('');
+    for (const c of 'sad ') e.apply(ch(c));
+    expect(e.view().committed[0].target).toBe('sad');
+    expect(e.nextChar()).toBe('l');
+  });
+  test('off by default: the cursor stays on the missed letter', () => {
+    const e = createEngine(board, 'stop', ['sad'], opts);
+    e.apply(ch('s'));
+    e.apply(ch('f'));
+    expect(e.nextChar()).toBe('a');
+  });
+  test('a missed space restarts the word too', () => {
+    const e = createEngine(board, 'stop', ['sad', 'lad'], restart);
+    for (const c of 'sad') e.apply(ch(c));
+    e.apply(ch('l'));
+    expect(e.nextChar()).toBe('s');
+  });
+});

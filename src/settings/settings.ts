@@ -10,6 +10,8 @@ export interface Settings {
   boardVisible: boolean;
   /** Suggest stopping when errors climb above the session's best. Off unless turned on. */
   fatigueWarning: boolean;
+  /** Lessons: a mistake sends the cursor back to the start of the word. */
+  restartWordOnError: boolean;
   heatmap: 'off' | 'errors' | 'speed';
   endless: EndlessOptions;
 }
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyTargetMin: 20,
   boardVisible: true,
   fatigueWarning: false,
+  restartWordOnError: true,
   heatmap: 'off',
   endless: { capitals: false, punctuation: false, numbers: false, code: false },
 };

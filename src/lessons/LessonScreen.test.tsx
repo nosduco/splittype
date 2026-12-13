@@ -75,7 +75,7 @@ test('finishing a line saves a LineRow, first of the day is cold', async () => {
 
 test('low accuracy shows the slow-down cue', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
-  setup(repo);
+  setup(repo, { ...DEFAULT_SETTINGS, restartWordOnError: false });
   await ready();
   await finishLine(repo, 8);
   await waitFor(() => expect(screen.getByText(/Slow down/)).toBeTruthy());
@@ -91,7 +91,7 @@ test('key strip shows locked / learning per lesson key', async () => {
 
 test('climbing line errors show the fatigue banner when turned on', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
-  setup(repo, { ...DEFAULT_SETTINGS, fatigueWarning: true });
+  setup(repo, { ...DEFAULT_SETTINGS, fatigueWarning: true, restartWordOnError: false });
   await ready();
   await finishLine(repo);
   for (let i = 0; i < 3; i++) await finishLine(repo, 8);
@@ -110,4 +110,27 @@ test('n-gram stage loads recent strokes once, not after every line', async () =>
   await finishLine(repo);
   expect(spy).toHaveBeenCalledTimes(1);
   expect(typeof spy.mock.calls[0][0]).toBe('number');
+});
+
+test('a mistake mid-word sends the cursor back to the start of the word (default on)', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo);
+  await ready();
+  const first = cursorChar()!;
+  press(first);
+  press(cursorChar()!);
+  const c = cursorChar()!;
+  press(c === 'j' ? 'f' : 'j');
+  expect(cursorChar()).toBe(first);
+});
+
+test('with restart turned off the cursor stays on the missed letter', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo, { ...DEFAULT_SETTINGS, restartWordOnError: false });
+  await ready();
+  press(cursorChar()!);
+  press(cursorChar()!);
+  const c = cursorChar()!;
+  press(c === 'j' ? 'f' : 'j');
+  expect(cursorChar()).toBe(c);
 });

@@ -51,6 +51,8 @@ export interface Engine {
 
 export interface EngineOptions {
   strictShift: boolean;
+  /** Stop mode: a mistake sends the cursor back to the word's first letter, to retype it cleanly. */
+  restartWordOnError?: boolean;
   idleMs: number;
 }
 
@@ -261,7 +263,13 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     wordResults.push(result);
     updateDrift([result]);
     recentChars = [...recentChars, result].slice(-DRIFT_WINDOW);
-    if (!correct) return result;
+    if (!correct) {
+      if (opts.restartWordOnError) {
+        stopPos = 0;
+        buffer = '';
+      }
+      return result;
+    }
     if (atSpace) {
       buffer = target;
       commitWord(stroke.t, []);

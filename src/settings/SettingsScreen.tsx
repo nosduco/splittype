@@ -187,6 +187,16 @@ export function SettingsScreen({
       </section>
 
       <section>
+        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Lessons</h2>
+        <Toggle
+          label="Retype the word after a mistake"
+          hint="Resets your rhythm and practices the whole word cleanly"
+          checked={s.restartWordOnError}
+          onChange={(v) => update({ restartWordOnError: v })}
+        />
+      </section>
+
+      <section>
         <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Endless content</h2>
         {(Object.keys(ENDLESS_LABELS) as (keyof EndlessOptions)[]).map((k) => (
           <Toggle key={k} label={ENDLESS_LABELS[k]} checked={s.endless[k]} onChange={(v) => update({ endless: { ...s.endless, [k]: v } })} />
