@@ -1,0 +1,65 @@
+import { describe, expect, test } from 'vitest';
+import { testBoard } from '../test/board';
+import { BS, ch } from '../test/strokes';
+import { createEngine, type Engine } from './engine';
+
+const board = testBoard();
+const opts = { strictShift: false, idleMs: 5000 };
+const type = (e: Engine, text: string) => [...text].map((c) => e.apply(ch(c)));
+
+describe('free mode', () => {
+  test('commits correct and transposed words', () => {
+    const e = createEngine(board, 'free', ['the', 'cat'], opts);
+    type(e, 'the ');
+    expect(e.view().committed[0]).toMatchObject({ correctChars: 3, uncorrected: 0 });
+    type(e, 'cta ');
+    expect(e.view().committed[1].uncorrected).toBe(2);
+    expect(e.view().committed[1].results.map((r) => r.label).slice(1, 3)).toEqual(['transposition', 'transposition']);
+  });
+
+  test('backspace fixes but the error still counts', () => {
+    const e2 = createEngine(board, 'free', ['the'], opts);
+    type(e2, 'tx');
+    e2.apply(BS());
+    type(e2, 'he ');
+    expect(e2.view().committed[0].uncorrected).toBe(0);
+    expect(e2.view().committed[0].results.filter((r) => !r.correct)).toHaveLength(1);
+  });
+
+  test('space on empty buffer is ignored', () => {
+    const e3 = createEngine(board, 'free', ['the'], opts);
+    expect(e3.apply(ch(' '))).toBeNull();
+  });
+
+  test('cannot backspace into a committed word', () => {
+    const e4 = createEngine(board, 'free', ['the', 'cat'], opts);
+    type(e4, 'the ');
+    e4.apply(BS());
+    expect(e4.view().wordIndex).toBe(1);
+  });
+
+  test('latency excludes idle gaps', () => {
+    const e5 = createEngine(board, 'free', ['the'], opts);
+    const r = [e5.apply(ch('t', 'none', 0)), e5.apply(ch('h', 'none', 300)), e5.apply(ch('e', 'none', 6000))];
+    expect(r.map((x) => x?.latencyMs)).toEqual([null, 300, null]);
+  });
+});
+
+describe('stop mode', () => {
+  test('wrong key does not advance', () => {
+    const st = createEngine(board, 'stop', ['as'], opts);
+    expect(st.apply(ch('d'))).toMatchObject({ correct: false, label: 'wrong-finger' });
+    expect(st.nextChar()).toBe('a');
+    expect(st.apply(ch('a'))?.correct).toBe(true);
+    expect(st.nextChar()).toBe('s');
+  });
+
+  test('same-hand Shift flagged; strictShift blocks', () => {
+    const loose = createEngine(board, 'stop', ['A'], opts);
+    expect(loose.apply(ch('A', 'L'))).toMatchObject({ correct: true, sameHandShift: true, shifted: true });
+    const strict = createEngine(board, 'stop', ['A'], { ...opts, strictShift: true });
+    expect(strict.apply(ch('A', 'L'))).toMatchObject({ correct: false, sameHandShift: true });
+    expect(strict.nextChar()).toBe('A');
+    expect(strict.apply(ch('A', 'R'))?.correct).toBe(true);
+  });
+});
