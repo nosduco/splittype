@@ -71,9 +71,9 @@ export function EndlessScreen({
   }, [board, settings.endless, idleMs, sourceFactory]);
 
   const view = useSyncExternalStore(engine.subscribe, engine.view);
-  const keyStats = useKeyStats(repo);
+  const keyStats = useKeyStats(repo, settings);
   const statuses = useMemo(
-    () => statusMap(keyStats.stats, settings),
+    () => statusMap(keyStats.stats, settings, null, keyStats.everGraduated),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [keyStats.version, settings.targetWpm, settings.targetAccuracy],
   );

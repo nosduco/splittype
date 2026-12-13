@@ -13,7 +13,7 @@ import type { Repo } from '../db/repo';
 import { toRow } from '../endless/EndlessScreen';
 import type { Settings } from '../settings/settings';
 import { fatigued } from '../stats/fatigue';
-import { isGraduated, keyAccuracy, keyStatus, keyWpm, type KeyStatus } from '../stats/keystats';
+import { keyAccuracy, keyStatus, keyWpm, type KeyStatus } from '../stats/keystats';
 import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
@@ -40,7 +40,6 @@ const NGRAM_WINDOW_MS = 30 * 86400000;
 
 interface Loaded {
   progress: LessonProgress;
-  everGraduated: Set<string>;
   lastLineEnd: number | null;
 }
 
@@ -66,7 +65,7 @@ export function LessonScreen({
   const [lineRates, setLineRates] = useState<{ sessionId: string; rate: number }[]>([]);
   const [ngrams, setNgrams] = useState<string[]>([]);
   const { targetWpm, targetAccuracy, idleMs } = settings;
-  const keyStats = useKeyStats(repo);
+  const keyStats = useKeyStats(repo, settings);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [lineIndex, setLineIndex] = useState(0);
   const [slowDown, setSlowDown] = useState<number | null>(null);
@@ -75,16 +74,8 @@ export function LessonScreen({
   const groups = useMemo(() => unlockGroups(board), [board]);
 
   useEffect(() => {
-    void Promise.all([
-      repo.getKv<LessonProgress>('lessonProgress'),
-      repo.getKv<string[]>('everGraduated'),
-      repo.listLines(1),
-    ]).then(([progress, ever, lines]) =>
-      setLoaded({
-        progress: progress ?? INITIAL_PROGRESS,
-        everGraduated: new Set(ever ?? []),
-        lastLineEnd: lines[0]?.endedAt ?? null,
-      }),
+    void Promise.all([repo.getKv<LessonProgress>('lessonProgress'), repo.listLines(1)]).then(([progress, lines]) =>
+      setLoaded({ progress: progress ?? INITIAL_PROGRESS, lastLineEnd: lines[0]?.endedAt ?? null }),
     );
   }, [repo]);
 
@@ -109,8 +100,8 @@ export function LessonScreen({
     if (!ready) return null;
     const keys = unlockedKeys(groups, loaded.progress);
     const stats = keyStats.stats;
-    const slipped = slippedKeys(keys, stats, targetWpm, targetAccuracy, loaded.everGraduated);
-    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board, slipped);
+    const slipped = slippedKeys(keys, stats, targetWpm, targetAccuracy, keyStats.everGraduated);
+    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board);
     const stage = slipped.length ? 'letters' : loaded.progress.stage;
     const allowed = new Set(keys);
     const due = missed.current.due(lineIndex, (w) => [...w.toLowerCase()].every((c) => allowed.has(c)), 3);
@@ -150,15 +141,11 @@ export function LessonScreen({
     void repo.addLine({ sessionId, endedAt, accuracy, wpm, cold, stage: line.stage, focus: line.focus });
     void repo.addDayTime(localDate(endedAt), active);
 
-    const stats = keyStats.stats;
-    const everGraduated = new Set(loaded.everGraduated);
-    for (const k of [...line.keys, 'shift']) if (isGraduated(stats.get(k), k === 'shift' ? 0 : targetWpm, targetAccuracy)) everGraduated.add(k);
-    void repo.setKv('everGraduated', [...everGraduated]);
-    const progress = advance(groups, loaded.progress, stats, targetWpm, targetAccuracy);
+    const progress = advance(groups, loaded.progress, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated);
     if (progress !== loaded.progress) void repo.setKv('lessonProgress', progress);
 
     setSlowDown(accuracy < targetAccuracy ? accuracy : null);
-    setLoaded({ progress, everGraduated, lastLineEnd: endedAt });
+    setLoaded({ progress, lastLineEnd: endedAt });
     setLineIndex((i) => i + 1);
   }
 
@@ -183,7 +170,7 @@ export function LessonScreen({
   const unlocked = useMemo(() => new Set(line?.keys ?? []), [line]);
   const statuses = useMemo(() => {
     const m = new Map<string, KeyStatus>();
-    for (const k of LESSON_KEYS) m.set(k, keyStatus(k, unlocked, keyStats.stats, targetWpm, targetAccuracy));
+    for (const k of LESSON_KEYS) m.set(k, keyStatus(k, unlocked, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated));
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked, keyStats.version, targetWpm, targetAccuracy]);

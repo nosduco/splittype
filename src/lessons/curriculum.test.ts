@@ -92,6 +92,36 @@ describe('focus', () => {
     stats.set('d', stat('d', 30, false));
     const slipped = slippedKeys(keys, stats, T.wpm, T.acc, new Set(keys));
     expect(slipped).toEqual(['d']);
-    expect(focusKey(keys, stats, T.wpm, T.acc, board, slipped)).toBe('d');
+    expect(focusKey(keys, stats, T.wpm, T.acc, board)).toBe('d');
+  });
+});
+
+// From Tony's first session: k (never graduated, 87%) got the focus in 3 of 100 lines.
+describe('focus goes to the key furthest from graduating, accuracy first', () => {
+  const keys = ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'];
+  const acc = (char: string, wrong: number, latency = 200) => {
+    let s: KeyStat = { char, samples: [] };
+    for (let i = 0; i < 30; i++) s = addAttempt(s, { t: i, correct: i >= wrong, latencyMs: i >= wrong ? latency : null });
+    return s;
+  };
+  test('a never-graduated inaccurate key beats a slipped key', () => {
+    const stats = new Map(keys.map((k) => [k, acc(k, 0)]));
+    stats.set('k', acc('k', 4));
+    stats.set('d', acc('d', 2));
+    expect(focusKey(keys, stats, T.wpm, T.acc, board)).toBe('k');
+  });
+  test('accuracy outranks speed', () => {
+    const stats = new Map(keys.map((k) => [k, acc(k, 0)]));
+    stats.set('k', acc('k', 3, 150));
+    stats.set('a', acc('a', 0, 600));
+    expect(focusKey(keys, stats, T.wpm, T.acc, board)).toBe('k');
+  });
+  test('a key that graduated before holds the group open unless it falls under the keep line', () => {
+    const groups = unlockGroups(board);
+    const stats = new Map(keys.map((k) => [k, acc(k, 0)]));
+    stats.set('k', acc('k', 3));
+    expect(advance(groups, INITIAL_PROGRESS, stats, T.wpm, T.acc, new Set(keys))).toEqual({ groupIndex: 1, stage: 'letters' });
+    expect(advance(groups, INITIAL_PROGRESS, stats, T.wpm, T.acc, new Set())).toEqual(INITIAL_PROGRESS);
+    expect(slippedKeys(keys, stats, T.wpm, T.acc, new Set(keys))).toEqual([]);
   });
 });

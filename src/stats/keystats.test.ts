@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { testBoard } from '../test/board';
 import { ch } from '../test/strokes';
 import { createEngine } from '../typing/engine';
-import { addAttempt, attemptsFromResults, isGraduated, keyWpm, type KeyStat } from './keystats';
+import { addAttempt, attemptsFromResults, isGraduated, keyStatus, keyWpm, type KeyStat } from './keystats';
 
 const board = testBoard();
 const opts = { strictShift: false, idleMs: 5000 };
@@ -54,5 +54,20 @@ describe('attemptsFromResults', () => {
       ['a', true],
       ['shift', false],
     ]);
+  });
+});
+
+describe('graduation sticks once earned', () => {
+  test('keeps it down to 5 points under the accuracy target and 80% of the speed target', () => {
+    expect(isGraduated(stat(30, { latency: 300, wrong: 2 }), 35, 0.95, false)).toBe(false);
+    expect(isGraduated(stat(30, { latency: 300, wrong: 3 }), 35, 0.95, true)).toBe(true);
+    expect(isGraduated(stat(30, { latency: 300, wrong: 4 }), 35, 0.95, true)).toBe(false);
+    expect(isGraduated(stat(30, { latency: 400 }), 35, 0.95, true)).toBe(true);
+    expect(isGraduated(stat(30, { latency: 450 }), 35, 0.95, true)).toBe(false);
+  });
+  test('key status uses the graduated-before set', () => {
+    const stats = new Map([['a', stat(30, { latency: 300, wrong: 3 })]]);
+    expect(keyStatus('a', null, stats, 35, 0.95)).toBe('learning');
+    expect(keyStatus('a', null, stats, 35, 0.95, new Set(['a']))).toBe('graduated');
   });
 });

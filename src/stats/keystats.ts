@@ -38,11 +38,22 @@ export function keyWpm(stat: KeyStat): number | null {
   return 12000 / (lat.reduce((a, b) => a + b, 0) / lat.length);
 }
 
-/** Accuracy first; speed only counts once accuracy holds. */
-export function isGraduated(stat: KeyStat | undefined, targetWpm: number, targetAcc: number): boolean {
+/** A graduated key keeps its status until it drops this far under the accuracy target... */
+export const KEEP_ACCURACY_MARGIN = 0.05;
+/** ...or under this share of the speed target. One slip in 30 must not undo a key. */
+export const KEEP_SPEED_RATIO = 0.8;
+
+/**
+ * Accuracy first; speed only counts once accuracy holds. A key that graduated before
+ * (`wasGraduated`) only loses it below the keep lines, so graduation does not flap.
+ */
+export function isGraduated(stat: KeyStat | undefined, targetWpm: number, targetAcc: number, wasGraduated = false): boolean {
   if (!stat || stat.samples.length < MIN_ATTEMPTS) return false;
-  if (keyAccuracy(stat) < targetAcc) return false;
-  return (keyWpm(stat) ?? 0) >= targetWpm;
+  const accLine = wasGraduated ? targetAcc - KEEP_ACCURACY_MARGIN : targetAcc;
+  const wpmLine = wasGraduated ? targetWpm * KEEP_SPEED_RATIO : targetWpm;
+  // tiny epsilon: 0.95 - 0.05 is 0.8999999999999999 in floating point
+  if (keyAccuracy(stat) < accLine - 1e-9) return false;
+  return (keyWpm(stat) ?? 0) >= wpmLine - 1e-9;
 }
 
 export function keyStatus(
@@ -51,9 +62,10 @@ export function keyStatus(
   stats: Map<string, KeyStat>,
   targetWpm: number,
   targetAcc: number,
+  everGraduated: Set<string> = new Set(),
 ): KeyStatus {
   if (unlocked !== null && !unlocked.has(char)) return 'locked';
-  return isGraduated(stats.get(char), targetWpm, targetAcc) ? 'graduated' : 'learning';
+  return isGraduated(stats.get(char), targetWpm, targetAcc, everGraduated.has(char)) ? 'graduated' : 'learning';
 }
 
 type Attempt = { key: string; sample: KeySample };

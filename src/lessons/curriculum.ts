@@ -1,6 +1,8 @@
 import { charOfKey, resolveChar, type Board } from '../board/keymap';
 import { isGraduated, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat } from '../stats/keystats';
 
+const PINKY_WEIGHT = 1.25;
+
 export const LESSON_KEYS = "abcdefghijklmnopqrstuvwxyz,.;'/".split('');
 
 export interface LessonProgress {
@@ -52,32 +54,40 @@ export function slippedKeys(
   targetAcc: number,
   everGraduated: Set<string>,
 ): string[] {
-  return keys.filter((k) => everGraduated.has(k) && !isGraduated(stats.get(k), targetWpm, targetAcc));
+  return keys.filter((k) => everGraduated.has(k) && !isGraduated(stats.get(k), targetWpm, targetAcc, true));
 }
 
+/**
+ * The key furthest from graduating. Tiers, in order: too few attempts (new keys get sampled first),
+ * below the accuracy target (worst accuracy first), below the speed target (slowest first),
+ * then the weakest graduated key. Pinkies weigh 1.25x inside each tier.
+ */
 export function focusKey(
   keys: string[],
   stats: Map<string, KeyStat>,
   targetWpm: number,
   targetAcc: number,
   board: Board,
-  slipped: string[] = [],
 ): string {
-  const pool = slipped.length ? slipped : keys;
-  let best = pool[0];
-  let bestScore = Infinity;
-  for (const key of pool) {
+  let best = keys[0];
+  let bestRank: [number, number] = [Infinity, -Infinity];
+  for (const key of keys) {
     const st = stats.get(key);
     const attempts = st?.samples.length ?? 0;
-    const s =
-      attempts < MIN_ATTEMPTS
-        ? attempts / MIN_ATTEMPTS - 1
-        : Math.min(keyAccuracy(st!) / targetAcc, 1) * Math.min((keyWpm(st!) ?? 0) / targetWpm, 1.5);
-    const pinky = resolveChar(board, key)?.key.finger === 'pinky';
-    // Favour pinkies in both regimes: scores below zero grow more negative, scores above shrink.
-    const score = pinky ? (s < 0 ? s * 1.25 : s * 0.8) : s;
-    if (score < bestScore) {
-      bestScore = score;
+    const pinky = resolveChar(board, key)?.key.finger === 'pinky' ? PINKY_WEIGHT : 1;
+    let rank: [number, number];
+    if (attempts < MIN_ATTEMPTS) {
+      rank = [0, (1 - attempts / MIN_ATTEMPTS) * pinky];
+    } else {
+      const acc = keyAccuracy(st!);
+      const wpm = keyWpm(st!) ?? 0;
+      if (acc < targetAcc - 1e-9) rank = [1, (targetAcc - acc) * pinky];
+      else if (wpm < targetWpm) rank = [2, (1 - wpm / targetWpm) * pinky];
+      else rank = [3, (1 / (acc * wpm)) * pinky];
+    }
+    // lower tier first; inside a tier, the bigger deficit wins
+    if (rank[0] < bestRank[0] || (rank[0] === bestRank[0] && rank[1] > bestRank[1])) {
+      bestRank = rank;
       best = key;
     }
   }
@@ -90,12 +100,13 @@ export function advance(
   stats: Map<string, KeyStat>,
   targetWpm: number,
   targetAcc: number,
+  everGraduated: Set<string> = new Set(),
 ): LessonProgress {
-  const allGraduated = unlockedKeys(groups, p).every((k) => isGraduated(stats.get(k), targetWpm, targetAcc));
+  const allGraduated = unlockedKeys(groups, p).every((k) => isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)));
   if (!allGraduated) return p;
   if (p.stage === 'letters') {
     return p.groupIndex < groups.length - 1 ? { groupIndex: p.groupIndex + 1, stage: 'letters' } : { ...p, stage: 'shift' };
   }
-  if (p.stage === 'shift' && isGraduated(stats.get(SHIFT_KEY), 0, targetAcc)) return { ...p, stage: 'ngrams' };
+  if (p.stage === 'shift' && isGraduated(stats.get(SHIFT_KEY), 0, targetAcc, everGraduated.has(SHIFT_KEY))) return { ...p, stage: 'ngrams' };
   return p;
 }
