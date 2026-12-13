@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { openRepo, type Repo } from '../db/repo';
 import { EndlessScreen } from '../endless/EndlessScreen';
+import { LessonScreen } from '../lessons/LessonScreen';
 import type { Settings } from '../settings/settings';
 import { KeymapProvider, useKeymap } from './KeymapContext';
 
@@ -58,7 +59,8 @@ function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
       )}
       <main className="px-8 py-6">
         {tab === 'endless' && <EndlessScreen repo={repo} settings={settings} sessionId={sessionId} />}
-        {tab !== 'endless' && <div className="text-zinc-500">Coming soon.</div>}
+        {tab === 'lessons' && <LessonScreen repo={repo} settings={settings} sessionId={sessionId} />}
+        {(tab === 'stats' || tab === 'settings') && <div className="text-zinc-500">Coming soon.</div>}
       </main>
     </div>
   );

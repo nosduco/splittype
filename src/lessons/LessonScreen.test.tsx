@@ -1,0 +1,82 @@
+import 'fake-indexeddb/auto';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import { KeymapContext } from '../app/KeymapContext';
+import { openRepo, type Repo } from '../db/repo';
+import { DEFAULT_SETTINGS } from '../settings/settings';
+import { testBoard } from '../test/board';
+import { codeForChar } from '../test/strokes';
+import { LessonScreen } from './LessonScreen';
+
+const board = testBoard();
+let dbn = 0;
+
+function setup(repo: Repo) {
+  return render(
+    <KeymapContext.Provider value={{ board, source: 'snapshot', readAt: null, setKeymap: () => {} }}>
+      <LessonScreen repo={repo} settings={DEFAULT_SETTINGS} seed={3} />
+    </KeymapContext.Provider>,
+  );
+}
+
+const cursorChar = () => {
+  const t = document.querySelector('[data-state="cursor"]')?.textContent ?? null;
+  return t === ' ' ? ' ' : t;
+};
+function press(c: string) {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: c, code: codeForChar(c), cancelable: true }));
+  });
+}
+async function finishLine(repo: Repo, wrongFirst = 0) {
+  const before = (await repo.listLines()).length;
+  let wrong = wrongFirst;
+  for (let i = 0; i < 400; i++) {
+    const c = cursorChar();
+    if (c === null) break;
+    if (wrong > 0) {
+      press(c === 'j' ? 'f' : 'j');
+      wrong--;
+    }
+    press(c);
+    if ((await repo.listLines()).length > before) break;
+  }
+  await waitFor(async () => expect((await repo.listLines()).length).toBe(before + 1));
+}
+
+test('wrong key does not advance and shows its label', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo);
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  const c = cursorChar()!;
+  press(c === 'j' ? 'f' : 'j');
+  expect(cursorChar()).toBe(c);
+  expect(screen.getByTestId('error-label').textContent).not.toBe('');
+});
+
+test('finishing a line saves a LineRow, first of the day is cold', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo);
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await finishLine(repo);
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await finishLine(repo);
+  const lines = await repo.listLines();
+  expect(lines.map((l) => l.cold)).toEqual([false, true]);
+});
+
+test('low accuracy shows the slow-down cue', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo);
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await finishLine(repo, 8);
+  await waitFor(() => expect(screen.getByText(/Slow down/)).toBeTruthy());
+});
+
+test('key strip shows locked / learning per lesson key', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  const { container } = setup(repo);
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  expect(container.querySelector('[data-strip-key="a"]')?.getAttribute('data-status')).toBe('learning');
+  expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
+});

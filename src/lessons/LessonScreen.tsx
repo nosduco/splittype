@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { isFirstOfDay, localDate } from '../app/days';
+import { useKeymap } from '../app/KeymapContext';
+import { BoardView } from '../board/BoardView';
+import { locateStroke, resolveChar } from '../board/keymap';
+import { useHesitation } from '../board/useHesitation';
+import { generateLessonLine } from '../content/lessongen';
+import { MissedQueue } from '../content/missed';
+import { mulberry32 } from '../content/rng';
+import type { Repo } from '../db/repo';
+import { toRow } from '../endless/EndlessScreen';
+import type { Settings } from '../settings/settings';
+import { isGraduated, keyAccuracy, keyStatus, keyWpm, type KeyStatus } from '../stats/keystats';
+import { useKeyStats } from '../stats/useKeyStats';
+import { activeMs } from '../stats/wpm';
+import { createEngine } from '../typing/engine';
+import { useKeyCapture } from '../typing/input';
+import { TextView } from '../typing/TextView';
+import type { Stroke } from '../typing/types';
+import {
+  advance,
+  focusKey,
+  INITIAL_PROGRESS,
+  LESSON_KEYS,
+  slippedKeys,
+  unlockGroups,
+  unlockedKeys,
+  type LessonProgress,
+} from './curriculum';
+
+const MISSED_DELAY_LINES = 2;
+
+interface Loaded {
+  progress: LessonProgress;
+  everGraduated: Set<string>;
+  lastLineEnd: number | null;
+}
+
+const STATUS_CLASS: Record<KeyStatus, string> = {
+  locked: 'text-zinc-700 border-zinc-900',
+  learning: 'text-zinc-200 border-zinc-700',
+  graduated: 'text-emerald-300 border-emerald-800',
+};
+
+export function LessonScreen({
+  repo,
+  settings,
+  sessionId = 'default',
+  seed,
+  ngrams = [],
+}: {
+  repo: Repo;
+  settings: Settings;
+  sessionId?: string;
+  seed?: number;
+  ngrams?: string[];
+}) {
+  const { board } = useKeymap();
+  const { targetWpm, targetAccuracy, idleMs } = settings;
+  const keyStats = useKeyStats(repo);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [lineIndex, setLineIndex] = useState(0);
+  const [slowDown, setSlowDown] = useState<number | null>(null);
+  const rng = useMemo(() => mulberry32(seed ?? Date.now() >>> 0), [seed]);
+  const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
+  const groups = useMemo(() => unlockGroups(board), [board]);
+
+  useEffect(() => {
+    void Promise.all([
+      repo.getKv<LessonProgress>('lessonProgress'),
+      repo.getKv<string[]>('everGraduated'),
+      repo.listLines(1),
+    ]).then(([progress, ever, lines]) =>
+      setLoaded({
+        progress: progress ?? INITIAL_PROGRESS,
+        everGraduated: new Set(ever ?? []),
+        lastLineEnd: lines[0]?.endedAt ?? null,
+      }),
+    );
+  }, [repo]);
+
+  const ready = loaded !== null && keyStats.loaded;
+
+  const line = useMemo(() => {
+    if (!ready) return null;
+    const keys = unlockedKeys(groups, loaded.progress);
+    const stats = keyStats.stats;
+    const slipped = slippedKeys(keys, stats, targetWpm, targetAccuracy, loaded.everGraduated);
+    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board, slipped);
+    const stage = slipped.length ? 'letters' : loaded.progress.stage;
+    const allowed = new Set(keys);
+    const due = missed.current.due(lineIndex, (w) => [...w.toLowerCase()].every((c) => allowed.has(c)), 3);
+    const pinky = new Set(LESSON_KEYS.filter((k) => resolveChar(board, k)?.key.finger === 'pinky'));
+    const words = generateLessonLine({ keys, focus, stage, missed: due, ngrams, rng, pinky });
+    return { words, focus, stage, keys };
+    // a new line only when the line index or progress changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, lineIndex, loaded?.progress, groups, board]);
+
+  const engine = useMemo(
+    () =>
+      line
+        ? createEngine(board, 'stop', line.words, { strictShift: line.stage === 'shift', idleMs })
+        : createEngine(board, 'stop', [], { strictShift: false, idleMs }),
+    [line, board, idleMs],
+  );
+  const view = useSyncExternalStore(engine.subscribe, engine.view);
+
+  function finishLine() {
+    if (!line || !loaded) return;
+    const words = engine.view().committed;
+    const results = words.flatMap((w) => w.results);
+    const chars = results.filter((r) => r.stroke.kind === 'char');
+    keyStats.record(results, 'stop');
+    for (const w of words) if (w.results.some((r) => !r.correct)) missed.current.push(w.target, lineIndex);
+
+    const times = results.map((r) => r.stroke.t);
+    const active = activeMs(times, idleMs);
+    const accuracy = chars.length ? chars.filter((r) => r.correct).length / chars.length : 1;
+    const typedChars = line.words.join(' ').length;
+    const wpm = active > 0 ? typedChars / 5 / (active / 60000) : 0;
+    const endedAt = times[times.length - 1] ?? Date.now();
+    const cold = isFirstOfDay(loaded.lastLineEnd, times[0] ?? endedAt);
+    void repo.addLine({ sessionId, endedAt, accuracy, wpm, cold, stage: line.stage, focus: line.focus });
+    void repo.addDayTime(localDate(endedAt), active);
+
+    const stats = keyStats.stats;
+    const everGraduated = new Set(loaded.everGraduated);
+    for (const k of [...line.keys, 'shift']) if (isGraduated(stats.get(k), k === 'shift' ? 0 : targetWpm, targetAccuracy)) everGraduated.add(k);
+    void repo.setKv('everGraduated', [...everGraduated]);
+    const progress = advance(groups, loaded.progress, stats, targetWpm, targetAccuracy);
+    if (progress !== loaded.progress) void repo.setKv('lessonProgress', progress);
+
+    setSlowDown(accuracy < targetAccuracy ? accuracy : null);
+    setLoaded({ progress, everGraduated, lastLineEnd: endedAt });
+    setLineIndex((i) => i + 1);
+  }
+
+  function onStroke(stroke: Stroke) {
+    if (!line) return;
+    if (
+      stroke.kind === 'char' &&
+      stroke.ch !== engine.nextChar() &&
+      locateStroke(board, stroke.code, stroke.shiftSide !== 'none') === null
+    ) {
+      return;
+    }
+    const r = engine.apply(stroke);
+    if (!r || r.stroke.kind !== 'char') return;
+    repo.strokeWriter.push(toRow(r, line.words[r.wordIndex] ?? '', 'stop', sessionId));
+    if (r.correct && engine.nextChar() === null) finishLine();
+  }
+
+  useKeyCapture(onStroke, ready);
+  useEffect(() => () => void repo.strokeWriter.flush(), [repo]);
+
+  const unlocked = useMemo(() => new Set(line?.keys ?? []), [line]);
+  const statuses = useMemo(() => {
+    const m = new Map<string, KeyStatus>();
+    for (const k of LESSON_KEYS) m.set(k, keyStatus(k, unlocked, keyStats.stats, targetWpm, targetAccuracy));
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked, keyStats.version, targetWpm, targetAccuracy]);
+
+  const hesitating = useHesitation(view.lastResult?.stroke.t ?? null, settings.hintDelayMs);
+  const nextChar = engine.nextChar();
+  const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
+
+  if (!ready || !line) return <div className="text-zinc-500">Loading lessons</div>;
+
+  return (
+    <div className="space-y-8 pt-2">
+      <div className="flex flex-wrap gap-1.5" aria-label="lesson keys">
+        {groups.flat().map((k) => {
+          const st = keyStats.stats.get(k);
+          const status = statuses.get(k) ?? 'locked';
+          const wpm = st ? keyWpm(st) : null;
+          return (
+            <div
+              key={k}
+              data-strip-key={k}
+              data-status={status}
+              title={st ? `${wpm?.toFixed(0) ?? '-'} wpm, ${(keyAccuracy(st) * 100).toFixed(0)}%` : 'no data yet'}
+              className={`w-9 rounded border px-1 py-0.5 text-center font-mono text-sm ${STATUS_CLASS[status]} ${
+                k === line.focus ? 'ring-1 ring-amber-400' : ''
+              }`}
+            >
+              {k}
+              <div className="text-[9px] text-zinc-500">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="text-sm text-zinc-400">
+        Focus: <span className="font-mono text-amber-300">{line.focus}</span>
+        <span className="ml-4 text-zinc-600">stage: {line.stage}</span>
+      </div>
+      {slowDown !== null && (
+        <div className="text-sm text-rose-300">
+          Slow down: last line was {(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.
+        </div>
+      )}
+      <TextView view={view} mode="stop" />
+      <BoardView
+        board={board}
+        next={nextRoute}
+        statuses={statuses}
+        hesitating={hesitating}
+        visible={settings.boardVisible}
+        heatmap={null}
+      />
+    </div>
+  );
+}
