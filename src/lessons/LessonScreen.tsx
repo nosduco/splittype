@@ -196,7 +196,7 @@ export function LessonScreen({
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
 
   const sessionRates = lineRates.filter((l) => l.sessionId === session.current()).map((l) => l.rate);
-  const tired = fatigued(sessionRates, FATIGUE_K);
+  const tired = fatigued(sessionRates, FATIGUE_K, 1 - targetAccuracy);
 
   if (!ready || !line) return <div className="text-zinc-500">Loading lessons</div>;
 

@@ -12,7 +12,7 @@ import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
 import type { ChunkRow, Repo, StrokeRow } from '../db/repo';
 import type { Settings } from '../settings/settings';
-import { fatigued } from '../stats/fatigue';
+import { fatigued, sessionErrorRates } from '../stats/fatigue';
 import { chunkStats } from '../stats/wpm';
 import { createEngine, type StrokeResult } from '../typing/engine';
 import { keyHeat } from '../stats/aggregate';
@@ -184,9 +184,8 @@ export function EndlessScreen({
     [committedCount, engine, board, idleMs],
   );
 
-  const sessionChunks = chunks.filter((c) => c.sessionId === session.current());
-  const errorRates = sessionChunks.map((c) => 1 - c.accuracy).reverse();
-  const tired = fatigued(errorRates, FATIGUE_K);
+  const errorRates = sessionErrorRates(chunks, session.current());
+  const tired = fatigued(errorRates, FATIGUE_K, 1 - settings.targetAccuracy);
 
   const heatmap = useMemo(
     () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),
@@ -200,7 +199,7 @@ export function EndlessScreen({
   return (
     <div className="flex gap-10">
       <div className="flex-1 min-w-0 pt-6 space-y-10">
-        <FatigueBanner fatigued={tired} trigger={sessionChunks.length} />
+        <FatigueBanner fatigued={tired} trigger={errorRates.length} />
         <TextView view={view} mode="free" />
         <BoardView
           board={board}
