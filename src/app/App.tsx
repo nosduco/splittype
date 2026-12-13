@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { openRepo, type Repo } from '../db/repo';
+import { openRepo, type DayRow, type Repo } from '../db/repo';
 import { EndlessScreen } from '../endless/EndlessScreen';
 import { LessonScreen } from '../lessons/LessonScreen';
 import type { Settings } from '../settings/settings';
+import { DailyBar } from './DailyBar';
+import { localDate } from './days';
 import { KeymapProvider, useKeymap } from './KeymapContext';
+import { createSessionClock } from './session';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
 const TABS: { id: Tab; label: string }[] = [
@@ -12,6 +15,23 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
 ];
+
+const DAYS_REFRESH_MS = 15000;
+
+function useDays(repo: Repo): DayRow[] {
+  const [days, setDays] = useState<DayRow[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => void repo.listDays().then((d) => live && setDays(d));
+    load();
+    const id = setInterval(load, DAYS_REFRESH_MS);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [repo]);
+  return days;
+}
 
 const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -28,7 +48,8 @@ function KeymapLine() {
 
 function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
   const [tab, setTab] = useState<Tab>('endless');
-  const sessionId = useMemo(() => crypto.randomUUID(), []);
+  const session = useMemo(() => createSessionClock(), []);
+  const days = useDays(repo);
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
       <header className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
@@ -48,7 +69,8 @@ function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
             </button>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-6">
+          <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
           <KeymapLine />
         </div>
       </header>
@@ -58,8 +80,8 @@ function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
         </div>
       )}
       <main className="px-8 py-6">
-        {tab === 'endless' && <EndlessScreen repo={repo} settings={settings} sessionId={sessionId} />}
-        {tab === 'lessons' && <LessonScreen repo={repo} settings={settings} sessionId={sessionId} />}
+        {tab === 'endless' && <EndlessScreen repo={repo} settings={settings} session={session} />}
+        {tab === 'lessons' && <LessonScreen repo={repo} settings={settings} session={session} />}
         {(tab === 'stats' || tab === 'settings') && <div className="text-zinc-500">Coming soon.</div>}
       </main>
     </div>

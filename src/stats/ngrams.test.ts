@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest';
+import type { StrokeRow } from '../db/repo';
+import { testBoard } from '../test/board';
+import { ngramLatencies, slowestNgrams } from './ngrams';
+
+const board = testBoard();
+let t = 0;
+function word(target: string, latencies: (number | null)[]): StrokeRow[] {
+  return [...target].map((c, i) => ({
+    t: (t += 100),
+    mode: 'free',
+    sessionId: 's',
+    target,
+    pos: i,
+    expected: c,
+    typed: c,
+    kind: 'char',
+    code: 'x',
+    shiftSide: 'none',
+    latencyMs: latencies[i],
+    correct: true,
+    label: null,
+    sameHandShift: false,
+    drift: false,
+  }));
+}
+
+test('bigram latency from consecutive correct strokes in the same target', () => {
+  const rows = [...word('the', [null, 200, 150]), ...word('the', [null, 300, 150])];
+  expect(ngramLatencies(rows, 2).get('th')).toEqual({ mean: 250, count: 2 });
+  expect(ngramLatencies(rows, 3).get('the')).toEqual({ mean: 400, count: 2 });
+});
+
+test('a wrong stroke breaks the chain', () => {
+  const rows = word('the', [null, 200, 150]);
+  rows[1] = { ...rows[1], correct: false };
+  expect(ngramLatencies(rows, 2).get('th')).toBeUndefined();
+});
+
+test('same-finger and pinky bigrams rank first at equal speed', () => {
+  const lat = new Map([
+    ['th', { mean: 200, count: 5 }],
+    ['ed', { mean: 200, count: 5 }],
+    ['io', { mean: 200, count: 4 }],
+  ]);
+  expect(slowestNgrams(lat, board, 2)).toEqual(['ed', 'th']);
+});

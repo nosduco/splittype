@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { localDate, isFirstOfDay } from '../app/days';
+import { FatigueBanner } from '../app/FatigueBanner';
+import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
 import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
@@ -10,6 +12,7 @@ import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
 import type { ChunkRow, Repo, StrokeRow } from '../db/repo';
 import type { Settings } from '../settings/settings';
+import { fatigued } from '../stats/fatigue';
 import { chunkStats } from '../stats/wpm';
 import { createEngine, type StrokeResult } from '../typing/engine';
 import { useKeyCapture } from '../typing/input';
@@ -23,6 +26,7 @@ const defaultFactory: SourceFactory = (opts) => createEndlessSource(opts, mulber
 const LOOKAHEAD = 40;
 const BATCH = 60;
 const MISSED_DELAY_WORDS = 30;
+const FATIGUE_K = 2;
 
 export function toRow(r: StrokeResult, target: string, mode: 'free' | 'stop', sessionId: string): StrokeRow {
   return {
@@ -48,14 +52,15 @@ export function EndlessScreen({
   repo,
   settings,
   sourceFactory = defaultFactory,
-  sessionId = 'default',
+  session: sessionProp,
 }: {
   repo: Repo;
   settings: Settings;
   sourceFactory?: SourceFactory;
-  sessionId?: string;
+  session?: SessionClock;
 }) {
   const { board } = useKeymap();
+  const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
   const { idleMs, chunkWords } = settings;
   const sourceRef = useRef<{ next(n: number): string[] } | null>(null);
   const engine = useMemo(() => {
@@ -97,7 +102,7 @@ export function EndlessScreen({
     const lastWord = words[words.length - 1];
     prevT.current = lastWord.results[lastWord.results.length - 1]?.stroke.t ?? prevT.current;
     lastChunkEnd.current = stats.endedAt;
-    const row: ChunkRow = { ...stats, sessionId };
+    const row: ChunkRow = { ...stats, sessionId: session.current() };
     void repo.addChunk(row);
     void repo.addDayTime(localDate(stats.endedAt), stats.activeMs);
     if (mounted.current) setChunks((c) => [row, ...c]);
@@ -136,7 +141,7 @@ export function EndlessScreen({
     const r = engine.apply(stroke);
     if (!r) return;
     const v = engine.view();
-    repo.strokeWriter.push(toRow(r, v.words[r.wordIndex] ?? '', 'free', sessionId));
+    repo.strokeWriter.push(toRow(r, v.words[r.wordIndex] ?? '', 'free', session.at(r.stroke.t)));
     if (v.committed.length > before) {
       const w = v.committed[v.committed.length - 1];
       if (w.results.some((x) => !x.correct)) missed.current.push(w.target, v.committed.length);
@@ -160,6 +165,10 @@ export function EndlessScreen({
     [committedCount, engine, board, idleMs],
   );
 
+  const sessionChunks = chunks.filter((c) => c.sessionId === session.current());
+  const errorRates = sessionChunks.map((c) => 1 - c.accuracy).reverse();
+  const tired = fatigued(errorRates, FATIGUE_K);
+
   const hesitating = useHesitation(view.lastResult?.stroke.t ?? null, settings.hintDelayMs);
   const nextChar = engine.nextChar();
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
@@ -167,6 +176,7 @@ export function EndlessScreen({
   return (
     <div className="flex gap-10">
       <div className="flex-1 min-w-0 pt-6 space-y-10">
+        <FatigueBanner fatigued={tired} trigger={sessionChunks.length} />
         <TextView view={view} mode="free" />
         <BoardView
           board={board}

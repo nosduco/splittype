@@ -23,6 +23,11 @@ const cursorChar = () => {
   const t = document.querySelector('[data-state="cursor"]')?.textContent ?? null;
   return t === ' ' ? ' ' : t;
 };
+/** Text on screen, and the render's passive effects (store subscriptions) flushed. */
+async function ready() {
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await act(() => new Promise((r) => setTimeout(r, 0)));
+}
 function press(c: string) {
   act(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: c, code: codeForChar(c), cancelable: true }));
@@ -31,6 +36,7 @@ function press(c: string) {
 async function finishLine(repo: Repo, wrongFirst = 0) {
   const before = (await repo.listLines()).length;
   let wrong = wrongFirst;
+  let typed = 0;
   for (let i = 0; i < 400; i++) {
     const c = cursorChar();
     if (c === null) break;
@@ -39,7 +45,9 @@ async function finishLine(repo: Repo, wrongFirst = 0) {
       wrong--;
     }
     press(c);
-    if ((await repo.listLines()).length > before) break;
+    typed++;
+    // a fresh line has no correct characters yet
+    if (typed > 1 && document.querySelectorAll('[data-state="correct"]').length === 0) break;
   }
   await waitFor(async () => expect((await repo.listLines()).length).toBe(before + 1));
 }
@@ -47,7 +55,7 @@ async function finishLine(repo: Repo, wrongFirst = 0) {
 test('wrong key does not advance and shows its label', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
   setup(repo);
-  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await ready();
   const c = cursorChar()!;
   press(c === 'j' ? 'f' : 'j');
   expect(cursorChar()).toBe(c);
@@ -57,9 +65,9 @@ test('wrong key does not advance and shows its label', async () => {
 test('finishing a line saves a LineRow, first of the day is cold', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
   setup(repo);
-  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await ready();
   await finishLine(repo);
-  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await ready();
   await finishLine(repo);
   const lines = await repo.listLines();
   expect(lines.map((l) => l.cold)).toEqual([false, true]);
@@ -68,7 +76,7 @@ test('finishing a line saves a LineRow, first of the day is cold', async () => {
 test('low accuracy shows the slow-down cue', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
   setup(repo);
-  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await ready();
   await finishLine(repo, 8);
   await waitFor(() => expect(screen.getByText(/Slow down/)).toBeTruthy());
 });
@@ -76,7 +84,16 @@ test('low accuracy shows the slow-down cue', async () => {
 test('key strip shows locked / learning per lesson key', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
   const { container } = setup(repo);
-  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  await ready();
   expect(container.querySelector('[data-strip-key="a"]')?.getAttribute('data-status')).toBe('learning');
   expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
+});
+
+test('climbing line errors show the fatigue banner', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo);
+  await ready();
+  await finishLine(repo);
+  for (let i = 0; i < 3; i++) await finishLine(repo, 8);
+  await waitFor(() => expect(screen.getByText(/Errors are climbing/)).toBeTruthy());
 });

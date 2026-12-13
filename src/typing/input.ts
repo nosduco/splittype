@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { ShiftSide, Stroke } from './types';
 
 export class ShiftTracker {
@@ -45,7 +45,8 @@ export function useKeyCapture(onStroke: (s: Stroke) => void, enabled: boolean): 
   const handler = useRef(onStroke);
   handler.current = onStroke;
 
-  useEffect(() => {
+  // Layout effect: the listener is live as soon as the text is on screen, so no first key is lost.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const shift = new ShiftTracker();
     const keydown = (e: KeyboardEvent) => {

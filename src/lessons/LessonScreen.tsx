@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isFirstOfDay, localDate } from '../app/days';
+import { FatigueBanner } from '../app/FatigueBanner';
+import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
 import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
@@ -10,7 +12,9 @@ import { mulberry32 } from '../content/rng';
 import type { Repo } from '../db/repo';
 import { toRow } from '../endless/EndlessScreen';
 import type { Settings } from '../settings/settings';
+import { fatigued } from '../stats/fatigue';
 import { isGraduated, keyAccuracy, keyStatus, keyWpm, type KeyStatus } from '../stats/keystats';
+import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
 import { createEngine } from '../typing/engine';
@@ -29,6 +33,8 @@ import {
 } from './curriculum';
 
 const MISSED_DELAY_LINES = 2;
+const FATIGUE_K = 3;
+const NGRAM_DRILLS = 3;
 
 interface Loaded {
   progress: LessonProgress;
@@ -45,17 +51,18 @@ const STATUS_CLASS: Record<KeyStatus, string> = {
 export function LessonScreen({
   repo,
   settings,
-  sessionId = 'default',
+  session: sessionProp,
   seed,
-  ngrams = [],
 }: {
   repo: Repo;
   settings: Settings;
-  sessionId?: string;
+  session?: SessionClock;
   seed?: number;
-  ngrams?: string[];
 }) {
   const { board } = useKeymap();
+  const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
+  const [lineRates, setLineRates] = useState<{ sessionId: string; rate: number }[]>([]);
+  const [ngrams, setNgrams] = useState<string[]>([]);
   const { targetWpm, targetAccuracy, idleMs } = settings;
   const keyStats = useKeyStats(repo);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -80,6 +87,20 @@ export function LessonScreen({
   }, [repo]);
 
   const ready = loaded !== null && keyStats.loaded;
+  const stage = loaded?.progress.stage;
+
+  useEffect(() => {
+    if (stage !== 'ngrams') return;
+    let live = true;
+    void repo.listStrokes().then((rows) => {
+      if (!live) return;
+      const merged = new Map([...ngramLatencies(rows, 2), ...ngramLatencies(rows, 3)]);
+      setNgrams(slowestNgrams(merged, board, NGRAM_DRILLS));
+    });
+    return () => {
+      live = false;
+    };
+  }, [repo, board, stage, lineIndex]);
 
   const line = useMemo(() => {
     if (!ready) return null;
@@ -121,6 +142,8 @@ export function LessonScreen({
     const wpm = active > 0 ? typedChars / 5 / (active / 60000) : 0;
     const endedAt = times[times.length - 1] ?? Date.now();
     const cold = isFirstOfDay(loaded.lastLineEnd, times[0] ?? endedAt);
+    const sessionId = session.current();
+    setLineRates((r) => [...r, { sessionId, rate: 1 - accuracy }]);
     void repo.addLine({ sessionId, endedAt, accuracy, wpm, cold, stage: line.stage, focus: line.focus });
     void repo.addDayTime(localDate(endedAt), active);
 
@@ -147,7 +170,7 @@ export function LessonScreen({
     }
     const r = engine.apply(stroke);
     if (!r || r.stroke.kind !== 'char') return;
-    repo.strokeWriter.push(toRow(r, line.words[r.wordIndex] ?? '', 'stop', sessionId));
+    repo.strokeWriter.push(toRow(r, line.words[r.wordIndex] ?? '', 'stop', session.at(r.stroke.t)));
     if (r.correct && engine.nextChar() === null) finishLine();
   }
 
@@ -165,6 +188,9 @@ export function LessonScreen({
   const hesitating = useHesitation(view.lastResult?.stroke.t ?? null, settings.hintDelayMs);
   const nextChar = engine.nextChar();
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
+
+  const sessionRates = lineRates.filter((l) => l.sessionId === session.current()).map((l) => l.rate);
+  const tired = fatigued(sessionRates, FATIGUE_K);
 
   if (!ready || !line) return <div className="text-zinc-500">Loading lessons</div>;
 
@@ -200,6 +226,7 @@ export function LessonScreen({
           Slow down: last line was {(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.
         </div>
       )}
+      <FatigueBanner fatigued={tired} trigger={sessionRates.length} />
       <TextView view={view} mode="stop" />
       <BoardView
         board={board}

@@ -58,3 +58,15 @@ test('a code the board cannot produce is ignored, not an error', async () => {
   expect(await repo.listStrokes()).toHaveLength(0);
   expect(document.querySelector('[data-state="cursor"]')?.textContent).toBe('t');
 });
+
+test('climbing errors show a dismissible fatigue banner', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  press('the the the the the ');
+  press('the the the the the ');
+  // two sloppy chunks: one wrong letter in every word
+  for (let i = 0; i < 10; i++) press('thw ');
+  await waitFor(() => expect(screen.getByText(/Errors are climbing/)).toBeTruthy());
+  act(() => screen.getByRole('button', { name: /dismiss/i }).click());
+  expect(screen.queryByText(/Errors are climbing/)).toBeNull();
+});
