@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { localDate, isFirstOfDay } from '../app/days';
 import { useKeymap } from '../app/KeymapContext';
-import { locateStroke } from '../board/keymap';
+import { BoardView } from '../board/BoardView';
+import { locateStroke, resolveChar } from '../board/keymap';
+import { useHesitation } from '../board/useHesitation';
+import type { KeyStatus } from '../stats/keystats';
 import { createEndlessSource, type EndlessOptions } from '../content/endlessgen';
 import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
@@ -41,6 +44,8 @@ export function toRow(r: StrokeResult, target: string, mode: 'free' | 'stop', se
   };
 }
 
+const NO_STATUSES = new Map<string, KeyStatus>();
+
 export function EndlessScreen({
   repo,
   settings,
@@ -62,6 +67,7 @@ export function EndlessScreen({
   }, [board, settings.endless, idleMs, sourceFactory]);
 
   const view = useSyncExternalStore(engine.subscribe, engine.view);
+  const statuses = NO_STATUSES;
   const [chunks, setChunks] = useState<ChunkRow[]>([]);
   const chunkStart = useRef(0);
   const prevT = useRef<number | null>(null);
@@ -150,10 +156,22 @@ export function EndlessScreen({
     [committedCount, engine, board, idleMs],
   );
 
+  const hesitating = useHesitation(view.lastResult?.stroke.t ?? null, settings.hintDelayMs);
+  const nextChar = engine.nextChar();
+  const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
+
   return (
     <div className="flex gap-10">
-      <div className="flex-1 min-w-0 pt-6">
+      <div className="flex-1 min-w-0 pt-6 space-y-10">
         <TextView view={view} mode="free" />
+        <BoardView
+          board={board}
+          next={nextRoute}
+          statuses={statuses}
+          hesitating={hesitating}
+          visible={settings.boardVisible}
+          heatmap={null}
+        />
       </div>
       <ChunkPanel
         current={current}

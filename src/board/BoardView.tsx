@@ -1,0 +1,112 @@
+import type { Finger } from './geometry';
+import { keycodeLabel } from './keycodes';
+import { charOfKey, shiftKeys, type Board, type BoardKey, type Route } from './keymap';
+import type { KeyStatus } from '../stats/keystats';
+
+const U = 54;
+const PAD = 8;
+
+export const FINGER_COLOR: Record<Finger, string> = {
+  pinky: '#a78bfa',
+  ring: '#38bdf8',
+  middle: '#34d399',
+  index: '#fbbf24',
+  thumb: '#94a3b8',
+};
+
+function legendOf(key: BoardKey): string {
+  const ch = charOfKey(key);
+  if (ch === ' ') return 'Space';
+  if (ch) return ch.toUpperCase();
+  return keycodeLabel(key.layers[0]);
+}
+
+function highlighted(board: Board, next: Route | null, statuses: Map<string, KeyStatus>, hesitating: boolean): Set<string> {
+  const out = new Set<string>();
+  if (!next) return out;
+  const ch = charOfKey(next.key);
+  const graduated = ch !== null && statuses.get(ch) === 'graduated';
+  if (graduated && !hesitating) return out;
+  out.add(next.key.id);
+  if (next.layerKey) out.add(next.layerKey.id);
+  if (next.shift !== 'none') {
+    for (const k of shiftKeys(board)) if (next.shift === 'any' || k.hand === next.shift) out.add(k.id);
+  }
+  return out;
+}
+
+export function BoardView({
+  board,
+  next,
+  statuses,
+  hesitating,
+  visible,
+  heatmap,
+}: {
+  board: Board;
+  next: Route | null;
+  statuses: Map<string, KeyStatus>;
+  hesitating: boolean;
+  visible: boolean;
+  heatmap: Map<string, number> | null;
+}) {
+  if (!visible) return null;
+  const lit = highlighted(board, next, statuses, hesitating);
+  const maxX = Math.max(...board.keys.map((k) => k.phys.cx + k.phys.w / 2)) + 0.3;
+  const maxY = Math.max(...board.keys.map((k) => k.phys.cy + k.phys.h / 2)) + 0.4;
+  return (
+    <svg
+      viewBox={`${-PAD} ${-PAD} ${maxX * U + 2 * PAD} ${maxY * U + 2 * PAD}`}
+      className="w-full max-w-4xl select-none"
+      role="img"
+      aria-label="keyboard"
+    >
+      {board.encoders.map((e) => (
+        <circle key={e.index} cx={e.cx * U} cy={e.cy * U} r={U * 0.42} fill="none" stroke="#3f3f46" strokeWidth={2} />
+      ))}
+      {board.keys.map((key) => {
+        const ch = charOfKey(key);
+        const hideLegend = ch !== null && ch !== ' ' && statuses.get(ch) === 'graduated';
+        const isLit = lit.has(key.id);
+        const color = FINGER_COLOR[key.finger];
+        const heat = heatmap?.get(key.id);
+        const w = key.phys.w * U - 6;
+        const h = key.phys.h * U - 6;
+        return (
+          <g
+            key={key.id}
+            data-key-id={key.id}
+            data-highlight={isLit ? 'true' : undefined}
+            data-legend-hidden={hideLegend ? 'true' : undefined}
+            transform={`translate(${key.phys.cx * U} ${key.phys.cy * U}) rotate(${key.phys.rotation})`}
+          >
+            <rect
+              x={-w / 2}
+              y={-h / 2}
+              width={w}
+              height={h}
+              rx={7}
+              fill={heat !== undefined ? `rgba(244, 63, 94, ${0.08 + heat * 0.8})` : color}
+              fillOpacity={heat !== undefined ? 1 : isLit ? 0.55 : 0.12}
+              stroke={isLit ? '#fafafa' : color}
+              strokeOpacity={isLit ? 1 : 0.45}
+              strokeWidth={isLit ? 2.5 : 1.25}
+            />
+            {!hideLegend && (
+              <text
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={legendOf(key).length > 2 ? 11 : 16}
+                fill={isLit ? '#fafafa' : '#d4d4d8'}
+                fontFamily="ui-monospace, monospace"
+                transform={`rotate(${-key.phys.rotation})`}
+              >
+                {legendOf(key)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
