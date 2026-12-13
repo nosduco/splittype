@@ -42,3 +42,12 @@ test('pseudo-words stay inside the allowed letters', () => {
   const m = trainMarkov(WORDS);
   for (let i = 0; i < 20; i++) expect(pseudoWord(m, new Set('asdf'), mulberry32(i))).toMatch(/^[asdf]{3,6}$/);
 });
+
+test('a contrast drill puts the confused pair side by side in at least 3 words', () => {
+  const line = fresh({ contrast: ['j', 'd'], focus: 'a' });
+  expect(line.filter((w) => w.includes('a')).length).toBeGreaterThanOrEqual(5);
+  expect(line.filter((w) => w.includes('jd') || w.includes('dj')).length).toBeGreaterThanOrEqual(3);
+  expect(line).toHaveLength(10);
+  expect(new Set(line).size).toBe(10);
+  expect(line.join(' ')).toMatch(/^[asdfjkl; ]+$/);
+});

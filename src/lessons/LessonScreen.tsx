@@ -32,6 +32,7 @@ import {
   unlockedKeys,
   type LessonProgress,
 } from './curriculum';
+import { confusionDrill, slipsFromResults, type Slip } from './drill';
 
 const MISSED_DELAY_LINES = 2;
 const FATIGUE_K = 3;
@@ -71,6 +72,7 @@ export function LessonScreen({
   const [slowDown, setSlowDown] = useState<number | null>(null);
   const rng = useMemo(() => mulberry32(seed ?? Date.now() >>> 0), [seed]);
   const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
+  const slips = useRef<Slip[]>([]);
   const groups = useMemo(() => unlockGroups(board), [board]);
 
   useEffect(() => {
@@ -106,8 +108,9 @@ export function LessonScreen({
     const allowed = new Set(keys);
     const due = missed.current.due(lineIndex, (w) => [...w.toLowerCase()].every((c) => allowed.has(c)), 3);
     const pinky = new Set(LESSON_KEYS.filter((k) => resolveChar(board, k)?.key.finger === 'pinky'));
-    const words = generateLessonLine({ keys, focus, stage, missed: due, ngrams, rng, pinky });
-    return { words, focus, stage, keys };
+    const contrast = confusionDrill(slips.current, lineIndex, keys);
+    const words = generateLessonLine({ keys, focus, stage, missed: due, ngrams, rng, pinky, contrast });
+    return { words, focus, stage, keys, contrast };
     // a new line only when the line index or progress changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, lineIndex, loaded?.progress, groups, board]);
@@ -131,6 +134,7 @@ export function LessonScreen({
     const results = words.flatMap((w) => w.results);
     const chars = results.filter((r) => r.stroke.kind === 'char');
     keyStats.record(results, 'stop');
+    slips.current = [...slips.current, ...slipsFromResults(results, lineIndex)].slice(-200);
     for (const w of words) if (w.results.some((r) => !r.correct)) missed.current.push(w.target, lineIndex);
 
     const times = results.map((r) => r.stroke.t);
@@ -219,6 +223,14 @@ export function LessonScreen({
       <div className="text-sm text-zinc-400">
         Focus: <span className="font-mono text-amber-300">{line.focus}</span>
         <span className="ml-4 text-zinc-600">stage: {line.stage}</span>
+        {line.contrast && (
+          <span className="ml-4" title="These two keys keep standing in for each other, so this line puts them side by side">
+            Drill:{' '}
+            <span className="font-mono text-sky-300">
+              {line.contrast[0]} / {line.contrast[1]}
+            </span>
+          </span>
+        )}
       </div>
       {slowDown !== null && (
         <div className="text-sm text-rose-300">

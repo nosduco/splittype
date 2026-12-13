@@ -12,12 +12,15 @@ export interface LessonLineInput {
   rng: Rng;
   /** Lesson keys typed by a pinky on the current keymap. */
   pinky: Set<string>;
+  /** Two keys that keep standing in for each other: words alternate them side by side. */
+  contrast?: [string, string] | null;
   words?: string[];
 }
 
 const LINE_WORDS = 10;
 const MIN_FOCUS_WORDS = 5;
 const MIN_NGRAM_WORDS = 5;
+const CONTRAST_WORDS = 3;
 const MIN_REAL_WORDS = 30;
 const MAX_MISSED = 3;
 const P_PUNCT = 0.12;
@@ -59,25 +62,31 @@ export function generateLessonLine(input: LessonLineInput): string[] {
   const typeable = (w: string) => [...w.toLowerCase()].every((c) => keySet.has(c) || keySet.has(reverseShift(c)));
   const missed = input.missed.filter(typeable).slice(0, MAX_MISSED);
 
+  const insert = (w: string, part: string) => {
+    const at = Math.floor(rng() * (w.length + 1));
+    return w.slice(0, at) + part + w.slice(at);
+  };
+
   const candidate = (mustContain: string | null): string => {
     for (let tries = 0; tries < 60; tries++) {
-      let w: string;
+      let w: string | null = null;
       if (useReal) {
         const pool = mustContain ? dictionary.filter((d) => d.includes(mustContain)) : dictionary;
-        if (!pool.length) break;
-        w = weightedPick(rng, pool, pinky);
-      } else {
+        if (pool.length) w = weightedPick(rng, pool, pinky);
+      }
+      if (w === null) {
         w = pseudoWord(model(), letters, rng);
         if (mustContain && !w.includes(mustContain)) {
-          if (tries < 40) continue;
-          const at = Math.floor(rng() * (w.length + 1));
-          w = w.slice(0, at) + mustContain + w.slice(at);
+          // give the model a chance to produce it naturally before forcing it in
+          if (!useReal && tries < 40) continue;
+          w = insert(w, mustContain);
         }
       }
       if (!chosen.has(w) && !missed.includes(w)) return w;
     }
     // Last resort: a fresh pseudo-word that is not a repeat.
-    let w = pseudoWord(model(), letters, rng) + pick(rng, [...letters]);
+    let w = pseudoWord(model(), letters, rng);
+    if (mustContain) w = insert(w, mustContain);
     while (chosen.has(w)) w += pick(rng, [...letters]);
     return w;
   };
@@ -89,8 +98,17 @@ export function generateLessonLine(input: LessonLineInput): string[] {
   };
   const remaining = () => LINE_WORDS - missed.length - body.length;
 
+  const contrast = input.contrast && input.contrast.every((c) => letters.has(c)) ? input.contrast : null;
+  if (contrast) {
+    const [a, b] = contrast;
+    for (let i = 0; i < CONTRAST_WORDS && remaining() > 0; i++) add(candidate(i % 2 === 0 ? a + b : b + a));
+  }
   if (letters.has(focus)) {
-    while (body.length < MIN_FOCUS_WORDS && remaining() > 0) add(candidate(focus));
+    let withFocus = body.filter((w) => w.includes(focus)).length;
+    while (withFocus < MIN_FOCUS_WORDS && remaining() > 0) {
+      add(candidate(focus));
+      withFocus++;
+    }
   }
   if (stage === 'ngrams') {
     const grams = input.ngrams.filter((g) => [...g].every((c) => letters.has(c)));

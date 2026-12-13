@@ -33,7 +33,7 @@ function press(c: string) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: c, code: codeForChar(c), cancelable: true }));
   });
 }
-async function finishLine(repo: Repo, wrongFirst = 0) {
+async function finishLine(repo: Repo, wrongFirst = 0, slip: { want: string; hit: string; times: number } | null = null) {
   const before = (await repo.listLines()).length;
   let wrong = wrongFirst;
   let typed = 0;
@@ -43,6 +43,10 @@ async function finishLine(repo: Repo, wrongFirst = 0) {
     if (wrong > 0) {
       press(c === 'j' ? 'f' : 'j');
       wrong--;
+    }
+    if (slip && slip.times > 0 && c === slip.want) {
+      press(slip.hit);
+      slip.times--;
     }
     press(c);
     typed++;
@@ -133,4 +137,13 @@ test('with restart turned off the cursor stays on the missed letter', async () =
   const c = cursorChar()!;
   press(c === 'j' ? 'f' : 'j');
   expect(cursorChar()).toBe(c);
+});
+
+test('a pair that keeps slipping becomes a contrast drill in the next line', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo, { ...DEFAULT_SETTINGS, restartWordOnError: false });
+  await ready();
+  expect(screen.queryByText(/Drill/)).toBeNull();
+  await finishLine(repo, 0, { want: 'a', hit: 's', times: 2 });
+  await waitFor(() => expect(screen.getByText(/Drill/).textContent).toMatch(/a \/ s/));
 });
