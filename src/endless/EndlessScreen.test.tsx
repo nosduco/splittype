@@ -70,3 +70,21 @@ test('climbing errors show a dismissible fatigue banner', async () => {
   act(() => screen.getByRole('button', { name: /dismiss/i }).click());
   expect(screen.queryByText(/Errors are climbing/)).toBeNull();
 });
+
+// Final review item 3: the log keeps the labels the word ends with, not the provisional ones.
+test('the stroke log stores final labels: transposition and skipped', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  press('teh te ');
+  await repo.strokeWriter.flush();
+  const rows = (await repo.listStrokes()).filter((r) => r.kind === 'char' && r.expected !== ' ');
+  expect(rows.map((r) => r.label)).toEqual([null, 'transposition', 'transposition', null, 'skipped']);
+});
+
+test('strokes of an unfinished word are logged when leaving', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  const { unmount } = setup(repo);
+  press('the th');
+  unmount();
+  await waitFor(async () => expect((await repo.listStrokes()).length).toBe(6));
+});

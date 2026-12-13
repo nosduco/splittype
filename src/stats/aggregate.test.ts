@@ -87,3 +87,7 @@ describe('aggregate', () => {
     expect(keyHeat(stats, board, 'speed').get('2,2')).toBe(1);
   });
 });
+
+test('rollover is not a confusion pair', () => {
+  expect(confusionPairs([row('t', 'h', { label: 'rollover' })], 5)).toEqual([]);
+});

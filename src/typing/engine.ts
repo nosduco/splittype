@@ -45,6 +45,8 @@ export interface Engine {
   append(words: string[]): void;
   subscribe(fn: () => void): () => void;
   nextChar(): string | null;
+  /** Results of the word being typed, with their current labels. */
+  pending(): StrokeResult[];
 }
 
 export interface EngineOptions {
@@ -299,6 +301,7 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    pending: () => [...wordResults],
     nextChar() {
       const target = words[wordIndex];
       if (target === undefined) return null;

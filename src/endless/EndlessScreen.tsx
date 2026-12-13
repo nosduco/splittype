@@ -83,6 +83,19 @@ export function EndlessScreen({
   const lastChunkEnd = useRef<number | null>(null);
   const missed = useRef(new MissedQueue(MISSED_DELAY_WORDS));
   const mounted = useRef(true);
+  // Strokes are logged when their word commits, so the log keeps final labels (transposition, skipped).
+  const logged = useRef({ word: -1, n: 0 });
+
+  function logResults(results: StrokeResult[], wordIdx: number, target: string, keepPending: boolean) {
+    const skip = logged.current.word === wordIdx ? logged.current.n : 0;
+    for (const r of results.slice(skip)) repo.strokeWriter.push(toRow(r, target, 'free', session.at(r.stroke.t)));
+    logged.current = keepPending ? { word: wordIdx, n: results.length } : { word: -1, n: 0 };
+  }
+
+  function logPending() {
+    const v = engine.view();
+    logResults(engine.pending(), v.wordIndex, v.words[v.wordIndex] ?? '', true);
+  }
 
   useEffect(() => {
     void repo.listChunks(50).then((loaded) => {
@@ -113,11 +126,16 @@ export function EndlessScreen({
     mounted.current = true;
     chunkStart.current = 0;
     prevT.current = null;
-    const onHide = () => closeChunk(true);
+    const onHide = () => {
+      logPending();
+      closeChunk(true);
+      void repo.strokeWriter.flush();
+    };
     window.addEventListener('pagehide', onHide);
     return () => {
       mounted.current = false;
       window.removeEventListener('pagehide', onHide);
+      logPending();
       closeChunk(true);
       void repo.strokeWriter.flush();
     };
@@ -142,9 +160,9 @@ export function EndlessScreen({
     const r = engine.apply(stroke);
     if (!r) return;
     const v = engine.view();
-    repo.strokeWriter.push(toRow(r, v.words[r.wordIndex] ?? '', 'free', session.at(r.stroke.t)));
     if (v.committed.length > before) {
       const w = v.committed[v.committed.length - 1];
+      logResults(w.results, v.committed.length - 1, w.target, false);
       if (w.results.some((x) => !x.correct)) missed.current.push(w.target, v.committed.length);
       setTimeout(() => keyStats.record(w.results, 'free'), 0);
       if (v.committed.length - chunkStart.current >= chunkWords) closeChunk(false);

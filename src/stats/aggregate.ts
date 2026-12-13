@@ -56,7 +56,7 @@ export function fingerTable(rows: StrokeRow[], board: Board): FingerRow[] {
 export function confusionPairs(rows: StrokeRow[], n: number): { expected: string; typed: string; count: number }[] {
   const counts = new Map<string, { expected: string; typed: string; count: number }>();
   for (const r of rows) {
-    if (r.correct || r.label === null || !isSpatial(r.label) || r.expected === null || r.typed === null) continue;
+    if (r.correct || !isSpatial(r.label) || r.label === 'rollover' || r.expected === null || r.typed === null) continue;
     const id = `${r.expected}\u0000${r.typed}`;
     const c = counts.get(id) ?? { expected: r.expected, typed: r.typed, count: 0 };
     c.count++;
