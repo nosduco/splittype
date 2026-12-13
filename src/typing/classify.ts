@@ -6,7 +6,9 @@ export function classifySpatial(
   typed: KeyPos,
   typedChar: string,
   nextExpected: string | null,
-): { label: SpatialLabel; crossedGap: boolean } {
+): { label: SpatialLabel | null; crossedGap: boolean } {
+  // The right key with the wrong Shift or layer: a modifier slip, not a technique error of the letter.
+  if (typed.id === expected.id) return { label: null, crossedGap: false };
   if (nextExpected !== null && typedChar === nextExpected) return { label: 'rollover', crossedGap: false };
   if (typed.hand !== expected.hand) {
     return { label: 'wrong-hand', crossedGap: typed.col >= 5 && expected.col >= 5 };

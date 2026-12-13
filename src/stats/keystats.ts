@@ -1,4 +1,4 @@
-import type { StrokeResult } from '../typing/engine';
+import { isModifierMiss, type StrokeResult } from '../typing/engine';
 import { isSpatial } from '../typing/types';
 
 export interface KeySample {
@@ -62,7 +62,8 @@ export function attemptsFromResults(results: StrokeResult[], mode: 'free' | 'sto
   const out: Attempt[] = [];
   const push = (r: StrokeResult, correct: boolean, latencyMs: number | null) => {
     if (r.expected === null || r.expected === ' ') return;
-    out.push({ key: statKey(r.expected), sample: { t: r.stroke.t, correct, latencyMs } });
+    // A modifier slip on the right key counts against Shift, not against the letter.
+    if (correct || !isModifierMiss(r)) out.push({ key: statKey(r.expected), sample: { t: r.stroke.t, correct, latencyMs } });
     if (r.shifted) {
       out.push({ key: SHIFT_KEY, sample: { t: r.stroke.t, correct: correct && !r.sameHandShift, latencyMs } });
     }
@@ -83,7 +84,7 @@ export function attemptsFromResults(results: StrokeResult[], mode: 'free' | 'sto
 
   for (const r of chars) {
     if (r.correct) push(r, true, r.latencyMs);
-    else if (isSpatial(r.label) && r.label !== 'rollover') push(r, false, null);
+    else if ((isSpatial(r.label) && r.label !== 'rollover') || isModifierMiss(r)) push(r, false, null);
   }
   return out;
 }

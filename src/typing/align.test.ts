@@ -34,3 +34,15 @@ test('backspace realigns; the fixed error keeps its label', () => {
 test('typing past the end is extra, then cascade', () => {
   expect(labels('the', s('theab'), true).map((x) => x.label)).toEqual([null, null, null, 'extra', 'cascade']);
 });
+
+// Final review item 2: a substitution does not put the text out of step.
+test('a substitution realigns when the next stroke lands on its own target', () => {
+  const r = labels('something', s('somrthing'), true);
+  expect(r.map((x) => x.label)).toEqual([null, null, null, 'wrong-finger', null, null, null, null, null]);
+  expect(r.map((x) => x.correct)).toEqual([true, true, true, false, true, true, true, true, true]);
+});
+test('a real misalignment still cascades and is relabeled skipped at commit', () => {
+  const r = labels('committee', s('comittee'), true);
+  expect(r[3].label).toBe('skipped');
+  expect(r.slice(4).every((x) => x.label === 'cascade' && !x.correct)).toBe(true);
+});

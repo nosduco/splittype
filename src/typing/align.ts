@@ -78,6 +78,10 @@ export function labelWord(board: Board, target: string, strokes: Stroke[], commi
       out[bufEntries[p - 1]].label = 'transposition';
       out[bufEntries[p - 1]].crossedGap = false;
       runStart = null;
+    } else if (p === runStart + 1 && typed === target[p] && out[bufEntries[runStart]].label !== 'extra') {
+      // A substitution: the very next stroke lands on its own target, so the text never went out of step.
+      entry.correct = true;
+      runStart = null;
     } else {
       entry.label = 'cascade';
     }

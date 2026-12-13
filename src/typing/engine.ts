@@ -55,6 +55,18 @@ export interface EngineOptions {
 const DRIFT_WINDOW = 30;
 const MAX_EXTRA = 8;
 
+/** A wrong stroke that landed on the expected physical key: only the Shift or layer was wrong. */
+export function isModifierMiss(r: StrokeResult): boolean {
+  return (
+    !r.correct &&
+    r.stroke.kind === 'char' &&
+    r.stroke.ch !== r.expected &&
+    r.expectedKey !== null &&
+    r.typedKey !== null &&
+    r.expectedKey.id === r.typedKey.id
+  );
+}
+
 export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: string[], opts: EngineOptions): Engine {
   const words = [...initialWords];
   const committed: CommittedWord[] = [];

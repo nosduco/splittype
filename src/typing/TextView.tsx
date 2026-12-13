@@ -1,4 +1,4 @@
-import type { EngineView, StrokeResult } from './engine';
+import { isModifierMiss, type EngineView, type StrokeResult } from './engine';
 import { LABEL_TEXT } from './types';
 
 type CharState = 'correct' | 'incorrect' | 'extra' | 'pending' | 'cursor';
@@ -41,6 +41,10 @@ export function describeResult(r: StrokeResult | null): string | null {
   if (!r || r.stroke.kind !== 'char') return null;
   const parts: string[] = [];
   if (!r.correct && r.label) parts.push(LABEL_TEXT[r.label]);
+  if (isModifierMiss(r)) {
+    const sameLetter = r.stroke.ch !== null && r.expected !== null && r.stroke.ch.toLowerCase() === r.expected.toLowerCase();
+    parts.push(r.shifted ? 'missed Shift' : sameLetter ? 'Shift or Caps Lock on' : 'wrong layer');
+  }
   if (r.crossedGap) parts.push('crossed the gap');
   if (r.drift) parts.push('hand drift');
   if (r.sameHandShift) parts.push('same-hand Shift');
