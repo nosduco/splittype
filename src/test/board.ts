@@ -1,9 +1,22 @@
+import type { KeymapContextValue } from '../app/KeymapContext';
 import defJson from './fixtures/lotus58-definition.json';
 import keymapJson from './fixtures/keymap-2026-12-12.json';
 import type { VialDefinition } from '../board/kle';
-import { buildBoard, type KeymapData } from '../board/keymap';
+import { buildBoard, type Board, type KeymapData } from '../board/keymap';
 
 export const fixtureDef = defJson as unknown as VialDefinition;
 export const fixtureKeymap = keymapJson as KeymapData;
 export const testBoard = () => buildBoard(fixtureKeymap, fixtureDef);
 export const cloneKeymap = (): KeymapData => structuredClone(fixtureKeymap);
+
+/** A static keymap context for screen tests. */
+export const keymapValue = (board: Board = testBoard()): KeymapContextValue => ({
+  board,
+  source: 'snapshot',
+  readAt: null,
+  version: 0,
+  error: null,
+  hidAvailable: false,
+  setKeymap: () => {},
+  connect: async () => {},
+});

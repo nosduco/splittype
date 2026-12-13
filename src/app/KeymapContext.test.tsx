@@ -1,0 +1,76 @@
+import 'fake-indexeddb/auto';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import type { KeymapData } from '../board/keymap';
+import { openRepo } from '../db/repo';
+import { cloneKeymap } from '../test/board';
+import { KeymapProvider, useKeymap, type CachedKeymap } from './KeymapContext';
+
+let dbn = 0;
+
+function Probe() {
+  const k = useKeymap();
+  return (
+    <div>
+      <span data-testid="source">{k.source}</span>
+      <span data-testid="version">{k.version}</span>
+      <span data-testid="error">{k.error ?? ''}</span>
+      <span data-testid="key">{k.board.byId.get('2,1')?.layers[0].kind === 'basic' ? 'basic' : 'other'}</span>
+      <button type="button" onClick={() => void k.connect()}>
+        connect
+      </button>
+    </div>
+  );
+}
+
+const remapped = (): KeymapData => {
+  const d = cloneKeymap();
+  d.layers[0][2][1] = 0x14;
+  return d;
+};
+
+test('a board read on load replaces the keymap and is cached', async () => {
+  const repo = await openRepo(`km-${dbn++}`);
+  render(
+    <KeymapProvider repo={repo} hid={{ available: true, reconnect: async () => remapped(), connect: async () => remapped() }}>
+      <Probe />
+    </KeymapProvider>,
+  );
+  await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  expect(screen.getByTestId('version').textContent).toBe('1');
+  expect((await repo.getKv<CachedKeymap>('keymap'))?.source).toBe('device');
+});
+
+test('the same keymap read again keeps the version, so screens are not rebuilt', async () => {
+  const repo = await openRepo(`km-${dbn++}`);
+  render(
+    <KeymapProvider repo={repo} hid={{ available: true, reconnect: async () => remapped(), connect: async () => remapped() }}>
+      <Probe />
+    </KeymapProvider>,
+  );
+  await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  await act(async () => screen.getByText('connect').click());
+  expect(screen.getByTestId('version').textContent).toBe('1');
+});
+
+test('a failed connect keeps the current keymap and shows the error', async () => {
+  const repo = await openRepo(`km-${dbn++}`);
+  render(
+    <KeymapProvider
+      repo={repo}
+      hid={{
+        available: true,
+        reconnect: async () => null,
+        connect: async () => {
+          throw new Error('Board did not answer (timeout)');
+        },
+      }}
+    >
+      <Probe />
+    </KeymapProvider>,
+  );
+  await act(async () => screen.getByText('connect').click());
+  await waitFor(() => expect(screen.getByTestId('error').textContent).toMatch(/timeout/));
+  expect(screen.getByTestId('source').textContent).toBe('snapshot');
+  expect(screen.getByTestId('version').textContent).toBe('0');
+});

@@ -36,20 +36,41 @@ function useDays(repo: Repo): DayRow[] {
 const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 function KeymapLine() {
-  const { source, readAt } = useKeymap();
+  const { source, readAt, error, hidAvailable, connect } = useKeymap();
+  const [busy, setBusy] = useState(false);
   const text =
     source === 'snapshot'
       ? 'Keymap: bundled snapshot'
       : source === 'cached'
         ? `Keymap: cached from board (read ${readAt ? hhmm(readAt) : '?'})`
         : `Keymap: board (read ${readAt ? hhmm(readAt) : '?'})`;
-  return <span className="text-xs text-zinc-500">{text}</span>;
+  return (
+    <span className="flex items-center gap-3 text-xs text-zinc-500">
+      <span>{text}</span>
+      {error && <span className="text-rose-400">{error}</span>}
+      {hidAvailable && (
+        <button
+          type="button"
+          disabled={busy}
+          className="rounded border border-zinc-800 px-2 py-0.5 text-zinc-300 hover:border-zinc-600 disabled:opacity-50"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            setBusy(true);
+            void connect().finally(() => setBusy(false));
+          }}
+        >
+          {busy ? 'Reading board' : 'Connect board'}
+        </button>
+      )}
+    </span>
+  );
 }
 
 function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
   const [tab, setTab] = useState<Tab>('endless');
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
+  const { version } = useKeymap();
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
       <header className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
@@ -80,8 +101,8 @@ function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
         </div>
       )}
       <main className="px-8 py-6">
-        {tab === 'endless' && <EndlessScreen repo={repo} settings={settings} session={session} />}
-        {tab === 'lessons' && <LessonScreen repo={repo} settings={settings} session={session} />}
+        {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} />}
+        {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
         {(tab === 'stats' || tab === 'settings') && <div className="text-zinc-500">Coming soon.</div>}
       </main>
     </div>

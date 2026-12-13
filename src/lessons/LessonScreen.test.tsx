@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { KeymapContext } from '../app/KeymapContext';
 import { openRepo, type Repo } from '../db/repo';
 import { DEFAULT_SETTINGS } from '../settings/settings';
-import { testBoard } from '../test/board';
+import { keymapValue, testBoard } from '../test/board';
 import { codeForChar } from '../test/strokes';
 import { LessonScreen } from './LessonScreen';
 
@@ -13,7 +13,7 @@ let dbn = 0;
 
 function setup(repo: Repo) {
   return render(
-    <KeymapContext.Provider value={{ board, source: 'snapshot', readAt: null, setKeymap: () => {} }}>
+    <KeymapContext.Provider value={keymapValue(board)}>
       <LessonScreen repo={repo} settings={DEFAULT_SETTINGS} seed={3} />
     </KeymapContext.Provider>,
   );
