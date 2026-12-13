@@ -44,6 +44,8 @@ export class ViaClient {
       const onReport = (e: HIDInputReportEvent) => {
         const res = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
         if (res[0] !== cmd[0]) return;
+        // A keymap reply echoes its offset; one for another offset is stale and must not be used.
+        if (cmd[0] === CMD_KEYMAP_BUFFER && (res[1] !== cmd[1] || res[2] !== cmd[2])) return;
         done();
         resolve(res.slice());
       };
@@ -88,7 +90,18 @@ function isBoard(d: HIDDevice): boolean {
   );
 }
 
-async function readFrom(device: HIDDevice): Promise<KeymapData> {
+const inFlight = new WeakMap<HIDDevice, Promise<KeymapData>>();
+
+/** One read per device at a time: concurrent callers (StrictMode effects, a Connect click) share it. */
+function readFrom(device: HIDDevice): Promise<KeymapData> {
+  const running = inFlight.get(device);
+  if (running) return running;
+  const read = readSession(device).finally(() => inFlight.delete(device));
+  inFlight.set(device, read);
+  return read;
+}
+
+async function readSession(device: HIDDevice): Promise<KeymapData> {
   const wasOpen = device.opened;
   if (!wasOpen) await device.open();
   try {

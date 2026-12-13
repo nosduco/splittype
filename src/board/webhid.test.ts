@@ -1,47 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fixtureKeymap as fixture } from '../test/board';
+import { FakeDevice } from '../test/fakeHid';
 import { DEVICE_FILTER, readKeymap, reconnectBoard, ViaClient } from './webhid';
-
-type Listener = (e: { data: DataView }) => void;
-
-/** Answers VIA reads from the frozen fixture, like the real board. */
-class FakeDevice {
-  sent: Uint8Array[] = [];
-  opened = false;
-  collections = [{ usagePage: DEVICE_FILTER.usagePage, usage: DEVICE_FILTER.usage }];
-  private listeners = new Set<Listener>();
-  constructor(private silent = false) {}
-  addEventListener(_: 'inputreport', fn: Listener) {
-    this.listeners.add(fn);
-  }
-  removeEventListener(_: 'inputreport', fn: Listener) {
-    this.listeners.delete(fn);
-  }
-  async open() {
-    this.opened = true;
-  }
-  async close() {
-    this.opened = false;
-  }
-  async sendReport(_reportId: number, data: BufferSource) {
-    const req = new Uint8Array(data as ArrayBuffer);
-    this.sent.push(req);
-    if (this.silent) return;
-    const res = new Uint8Array(32);
-    res.set(req.slice(0, 4));
-    if (req[0] === 0x02) new DataView(res.buffer).setUint32(2, fixture.layoutOptions);
-    if (req[0] === 0x11) res[1] = fixture.layers.length;
-    if (req[0] === 0x12) {
-      const flat = fixture.layers.flat(2);
-      const off = (req[1] << 8) | req[2];
-      for (let i = 0; i < req[3]; i++) {
-        const k = Math.floor((off + i) / 2);
-        res[4 + i] = (off + i) % 2 === 0 ? flat[k] >> 8 : flat[k] & 0xff;
-      }
-    }
-    setTimeout(() => this.listeners.forEach((fn) => fn({ data: new DataView(res.buffer) })), 0);
-  }
-}
 
 const asDevice = (d: FakeDevice) => d as unknown as HIDDevice;
 
@@ -88,5 +48,23 @@ describe('reconnectBoard', () => {
     Object.assign(dev, { vendorId: DEVICE_FILTER.vendorId, productId: DEVICE_FILTER.productId });
     expect((await reconnectBoard())?.layers).toEqual(fixture.layers);
     expect(dev.opened).toBe(false);
+  });
+});
+
+// Final review item 4: StrictMode runs the load effect twice; both reads must share one device session.
+describe('single-flight reads', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  test('two reads of the same device at once share one read', async () => {
+    const dev = new FakeDevice();
+    vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
+    const [a, b] = await Promise.all([reconnectBoard(), reconnectBoard()]);
+    expect(a?.layers).toEqual(fixture.layers);
+    expect(b?.layers).toEqual(fixture.layers);
+    expect(dev.opened).toBe(false);
+  });
+  test('a keymap reply for another offset is ignored', async () => {
+    const dev = new FakeDevice();
+    dev.staleReplies = true;
+    expect((await readKeymap(new ViaClient(asDevice(dev)))).layers).toEqual(fixture.layers);
   });
 });

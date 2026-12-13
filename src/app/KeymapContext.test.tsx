@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { StrictMode } from 'react';
+import { expect, test, vi } from 'vitest';
+import { connectBoard, reconnectBoard } from '../board/webhid';
+import { FakeDevice } from '../test/fakeHid';
 import type { KeymapData } from '../board/keymap';
 import { openRepo } from '../db/repo';
 import { cloneKeymap } from '../test/board';
@@ -73,4 +76,22 @@ test('a failed connect keeps the current keymap and shows the error', async () =
   await waitFor(() => expect(screen.getByTestId('error').textContent).toMatch(/timeout/));
   expect(screen.getByTestId('source').textContent).toBe('snapshot');
   expect(screen.getByTestId('version').textContent).toBe('0');
+});
+
+test('under StrictMode the background reconnect still reads the board', async () => {
+  const dev = new FakeDevice();
+  vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
+  try {
+    const repo = await openRepo(`km-${dbn++}`);
+    render(
+      <StrictMode>
+        <KeymapProvider repo={repo} hid={{ available: true, reconnect: reconnectBoard, connect: connectBoard }}>
+          <Probe />
+        </KeymapProvider>
+      </StrictMode>,
+    );
+    await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
