@@ -1,0 +1,78 @@
+import { useEffect, useMemo, useState } from 'react';
+import { openRepo, type Repo } from '../db/repo';
+import { EndlessScreen } from '../endless/EndlessScreen';
+import type { Settings } from '../settings/settings';
+import { KeymapProvider, useKeymap } from './KeymapContext';
+
+type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'endless', label: 'Endless' },
+  { id: 'lessons', label: 'Lessons' },
+  { id: 'stats', label: 'Stats' },
+  { id: 'settings', label: 'Settings' },
+];
+
+const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+function KeymapLine() {
+  const { source, readAt } = useKeymap();
+  const text =
+    source === 'snapshot'
+      ? 'Keymap: bundled snapshot'
+      : source === 'cached'
+        ? `Keymap: cached from board (read ${readAt ? hhmm(readAt) : '?'})`
+        : `Keymap: board (read ${readAt ? hhmm(readAt) : '?'})`;
+  return <span className="text-xs text-zinc-500">{text}</span>;
+}
+
+function Shell({ repo, settings }: { repo: Repo; settings: Settings }) {
+  const [tab, setTab] = useState<Tab>('endless');
+  const sessionId = useMemo(() => crypto.randomUUID(), []);
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-200">
+      <header className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
+        <span className="font-mono text-zinc-100">splittype</span>
+        <nav className="flex gap-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={(e) => {
+                setTab(t.id);
+                e.currentTarget.blur();
+              }}
+              className={`rounded px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <div className="ml-auto flex items-center gap-4">
+          <KeymapLine />
+        </div>
+      </header>
+      {!repo.persistent && (
+        <div className="bg-amber-950/60 px-8 py-1 text-xs text-amber-200">
+          Storage unavailable: progress from this visit will not be saved.
+        </div>
+      )}
+      <main className="px-8 py-6">
+        {tab === 'endless' && <EndlessScreen repo={repo} settings={settings} sessionId={sessionId} />}
+        {tab !== 'endless' && <div className="text-zinc-500">Coming soon.</div>}
+      </main>
+    </div>
+  );
+}
+
+export function App() {
+  const [ready, setReady] = useState<{ repo: Repo; settings: Settings } | null>(null);
+  useEffect(() => {
+    void openRepo().then(async (repo) => setReady({ repo, settings: await repo.loadSettings() }));
+  }, []);
+  if (!ready) return <div className="min-h-screen bg-zinc-950" />;
+  return (
+    <KeymapProvider repo={ready.repo}>
+      <Shell repo={ready.repo} settings={ready.settings} />
+    </KeymapProvider>
+  );
+}

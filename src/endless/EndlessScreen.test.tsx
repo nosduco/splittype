@@ -1,0 +1,60 @@
+import 'fake-indexeddb/auto';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import { KeymapContext } from '../app/KeymapContext';
+import { openRepo, type Repo } from '../db/repo';
+import { DEFAULT_SETTINGS } from '../settings/settings';
+import { testBoard } from '../test/board';
+import { codeForChar } from '../test/strokes';
+import { EndlessScreen } from './EndlessScreen';
+
+const board = testBoard();
+const settings = { ...DEFAULT_SETTINGS, chunkWords: 5 };
+const theSource = () => ({ next: (n: number) => Array(n).fill('the') });
+let dbn = 0;
+
+function setup(repo: Repo) {
+  return render(
+    <KeymapContext.Provider value={{ board, source: 'snapshot', readAt: null, setKeymap: () => {} }}>
+      <EndlessScreen repo={repo} settings={settings} sourceFactory={theSource} />
+    </KeymapContext.Provider>,
+  );
+}
+
+function press(text: string) {
+  for (const c of text) {
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: c, code: codeForChar(c), cancelable: true }));
+    });
+  }
+}
+
+test('closes a chunk after N words and lists it', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  press('the the the the the ');
+  await waitFor(() => expect(screen.getAllByTestId('chunk-row')).toHaveLength(1));
+});
+
+test('leaving mid-chunk saves a partial chunk', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  const { unmount } = setup(repo);
+  press('the the ');
+  unmount();
+  await waitFor(async () => {
+    const chunks = await repo.listChunks();
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toMatchObject({ partial: true, words: 2 });
+  });
+});
+
+test('a code the board cannot produce is ignored, not an error', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'é', code: 'F13', cancelable: true }));
+  });
+  await repo.strokeWriter.flush();
+  expect(await repo.listStrokes()).toHaveLength(0);
+  expect(document.querySelector('[data-state="cursor"]')?.textContent).toBe('t');
+});
