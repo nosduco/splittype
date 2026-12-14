@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { isModifierMiss, type EngineView, type StrokeResult } from './engine';
+import { lineStarts, visibleLines } from './lines';
 import { LABEL_TEXT } from './types';
 
 type CharState = 'correct' | 'incorrect' | 'extra' | 'pending' | 'cursor';
@@ -51,24 +53,38 @@ export function describeResult(r: StrokeResult | null): string | null {
   return parts.length ? parts.join(', ') : null;
 }
 
-const BEHIND = 12;
-const AHEAD = 36;
+/** Characters per line: the text area is 60ch wide, the rest leaves room for extra letters typed past a word. */
+const LINE_CHARS = 54;
+const VISIBLE_LINES = 3;
 
 export function TextView({ view }: { view: EngineView; mode: 'free' | 'stop' }) {
-  const start = Math.max(0, view.wordIndex - BEHIND);
-  const end = view.wordIndex + AHEAD;
+  const wordCount = view.words.length;
+  // the engine appends to the same array, so the length is part of the key
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const starts = useMemo(() => lineStarts(view.words, LINE_CHARS), [view.words, wordCount]);
+  const [first, end] = visibleLines(starts, view.wordIndex, VISIBLE_LINES);
   const note = describeResult(view.lastResult);
+  const lines: number[][] = [];
+  for (let l = first; l < end; l++) {
+    const from = starts[l];
+    const to = starts[l + 1] ?? wordCount;
+    lines.push(Array.from({ length: to - from }, (_, j) => from + j));
+  }
   return (
     <div className="font-mono text-2xl leading-relaxed">
       <div className="h-6 mb-3 text-sm text-amber-300/90" aria-live="polite" data-testid="error-label">
         {note}
       </div>
       <div className="max-w-[60ch]">
-        {view.words.slice(start, end).map((target, j) => {
-          const i = start + j;
-          const typed = i < view.wordIndex ? (view.committed[i]?.typed ?? target) : i === view.wordIndex ? view.buffer : '';
-          return <Word key={i} target={target} typed={typed} active={i === view.wordIndex} />;
-        })}
+        {lines.map((idxs) => (
+          <div key={idxs[0]} data-testid="text-line" className="whitespace-nowrap">
+            {idxs.map((i) => {
+              const target = view.words[i];
+              const typed = i < view.wordIndex ? (view.committed[i]?.typed ?? target) : i === view.wordIndex ? view.buffer : '';
+              return <Word key={i} target={target} typed={typed} active={i === view.wordIndex} />;
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );
