@@ -1,0 +1,278 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BoardView } from '../board/BoardView';
+import type { Finger } from '../board/geometry';
+import { hidToChars } from '../board/hidcodes';
+import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
+import { generateShape, SHAPES } from '../board/shapes';
+import { pressOrder } from './order';
+import { createPressRecorder, layoutMismatch } from './recorder';
+
+type Step = 'shape' | 'press' | 'fingers';
+
+const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+const TICK_MS = 30;
+
+export const LAYOUT_WARNING =
+  "Your computer's keyboard layout is not US English. Typing practice works, but the app cannot tell which finger or hand slipped.";
+
+const blank = (keys: ProfileKey[]) => keys.map((k) => ({ ...k, layers: [0] }));
+
+/** Letters, Space and Shift that no key types on the base layer. */
+function missingKeys(keys: ProfileKey[]): string[] {
+  const chars = new Set<string>();
+  let space = false;
+  let shift = false;
+  for (const k of keys) {
+    const kc = k.layers[0] ?? 0;
+    const hid = kc & 0xff;
+    if (kc > 0xff) continue; // shifted or modified keycodes type no plain letter
+    if (hid === 0x2c) space = true;
+    if (hid === 0xe1 || hid === 0xe5) shift = true;
+    const base = hidToChars(hid)?.base;
+    if (base) chars.add(base);
+  }
+  return [...LETTERS.filter((l) => !chars.has(l)), ...(space ? [] : ['Space']), ...(shift ? [] : ['Shift'])];
+}
+
+export function SetupScreen({
+  initial,
+  onDone,
+  onCancel,
+}: {
+  /** A board already read (Vial): starts at the fingers step. */
+  initial?: BoardProfile;
+  onDone(p: BoardProfile): void;
+  onCancel?(): void;
+}) {
+  const [step, setStep] = useState<Step>(initial ? 'fingers' : 'shape');
+  const [params, setParams] = useState<ShapeParams>(initial?.shape ?? SHAPES['columns-number'].defaults);
+  const [keys, setKeys] = useState<ProfileKey[]>(() => initial?.keys ?? blank(generateShape(SHAPES['columns-number'].defaults)));
+  const [pos, setPos] = useState(0);
+  const [mismatch, setMismatch] = useState(initial ? !initial.layoutTrusted : false);
+  const order = useMemo(() => pressOrder(keys), [keys]);
+
+  const posRef = useRef(0);
+  const orderRef = useRef(order);
+  orderRef.current = order;
+
+  const reshape = (p: ShapeParams) => {
+    setParams(p);
+    setKeys(blank(generateShape(p)));
+  };
+
+  const goTo = (i: number) => {
+    posRef.current = i;
+    setPos(i);
+  };
+
+  const record = (keycode: number) => {
+    const i = posRef.current;
+    const target = orderRef.current[i];
+    if (!target) return;
+    setKeys((ks) => ks.map((k) => (k.id === target.id ? { ...k, layers: [keycode] } : k)));
+    if (i + 1 >= orderRef.current.length) setStep('fingers');
+    else goTo(i + 1);
+  };
+
+  const back = () => {
+    const i = posRef.current;
+    if (i === 0) return;
+    const prev = orderRef.current[i - 1];
+    setKeys((ks) => ks.map((k) => (k.id === prev.id ? { ...k, layers: [0] } : k)));
+    goTo(i - 1);
+  };
+
+  useEffect(() => {
+    if (step !== 'press') return;
+    const rec = createPressRecorder();
+    // Setup owns the keyboard while it runs: no scrolling, focus moves, or shortcuts behind it.
+    const down = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (layoutMismatch(e.code, e.key)) setMismatch(true);
+      rec.down(e.code, Date.now(), e.repeat);
+    };
+    const up = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      rec.up(e.code, Date.now());
+    };
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
+    const tick = setInterval(() => {
+      const press = rec.settle(Date.now());
+      if (press) record(press.kind === 'key' ? press.keycode : 0);
+    }, TICK_MS);
+    return () => {
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
+      clearInterval(tick);
+    };
+    // record reads refs, so the listeners stay valid for the whole pass
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  const board = useMemo(
+    () => boardFromProfile({ id: 'setup', name: '', source: 'manual', keys, encoders: initial?.encoders ?? [], layoutTrusted: true }),
+    [keys, initial],
+  );
+  const lit = step === 'press' ? board.byId.get(order[pos]?.id ?? '') : undefined;
+  const next = lit ? { key: lit, shift: 'none' as const, layerKey: null } : null;
+  const missing = step === 'fingers' ? missingKeys(keys) : [];
+
+  const cycleFinger = (id: string) =>
+    setKeys((ks) =>
+      ks.map((k) => (k.id === id ? { ...k, finger: FINGER_CYCLE[(FINGER_CYCLE.indexOf(k.finger) + 1) % FINGER_CYCLE.length] } : k)),
+    );
+
+  const finish = () =>
+    onDone({
+      id: initial?.id ?? `manual-${Date.now().toString(36)}`,
+      name: initial?.name ?? SHAPES[params.kind].title,
+      source: initial?.source ?? 'manual',
+      keys,
+      encoders: initial?.encoders ?? [],
+      layoutTrusted: !mismatch,
+      ...(initial?.vial ? { vial: initial.vial } : {}),
+      ...(initial ? (initial.shape ? { shape: initial.shape } : {}) : { shape: params }),
+    });
+
+  const columnShape = params.kind !== 'row-split';
+  const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500';
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <h1 className="text-lg text-zinc-100">Set up your board</h1>
+
+      {step === 'shape' && (
+        <section className="space-y-4">
+          <div className="space-y-2">
+            {(Object.keys(SHAPES) as ShapeKind[]).map((kind) => (
+              <div key={kind} className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="shape"
+                  aria-label={SHAPES[kind].title}
+                  checked={params.kind === kind}
+                  onChange={() => reshape(SHAPES[kind].defaults)}
+                  className="accent-amber-400"
+                />
+                <span className="text-zinc-200">{SHAPES[kind].title}</span>
+                <span className="text-xs text-zinc-500">e.g. {SHAPES[kind].examples}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-6 text-sm text-zinc-300">
+            {columnShape && (
+              <span className="flex items-center gap-2">
+                Columns per hand
+                <select
+                  aria-label="Columns per hand"
+                  value={params.columns}
+                  onChange={(e) => reshape({ ...params, columns: Number(e.target.value) as 5 | 6 | 7 })}
+                  className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
+                >
+                  {[5, 6, 7].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            )}
+            <span className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                aria-label="Number row"
+                checked={params.numberRow}
+                onChange={(e) => reshape({ ...params, numberRow: e.target.checked })}
+                className="accent-amber-400"
+              />
+              Number row
+            </span>
+            {columnShape && (
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  aria-label="Extra bottom row"
+                  checked={params.extraBottomRow}
+                  onChange={(e) => reshape({ ...params, extraBottomRow: e.target.checked })}
+                  className="accent-amber-400"
+                />
+                Extra bottom row
+              </span>
+            )}
+            <span className="flex items-center gap-2">
+              Thumb keys per hand
+              <input
+                type="number"
+                aria-label="Thumb keys per hand"
+                min={1}
+                max={6}
+                value={params.thumbs}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isInteger(n) && n >= 1 && n <= 6) reshape({ ...params, thumbs: n });
+                }}
+                className="w-16 rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
+              />
+            </span>
+          </div>
+          <p className="text-xs text-zinc-500">Keys your shape does not draw are not coached.</p>
+        </section>
+      )}
+
+      {step === 'press' && (
+        <p className="text-zinc-200">
+          Press the lit key ({pos + 1} of {order.length})
+        </p>
+      )}
+
+      {step === 'fingers' && <p className="text-zinc-200">Check the fingers. Click a key to change its finger.</p>}
+
+      {mismatch && step !== 'shape' && <p className="text-sm text-amber-300">{LAYOUT_WARNING}</p>}
+      {missing.length > 0 && (
+        <p className="text-sm text-amber-300">Not found: {missing.join(', ')}. Those letters will not be highlighted or coached.</p>
+      )}
+
+      <BoardView
+        board={board}
+        next={next}
+        statuses={new Map()}
+        hesitating={false}
+        visible
+        heatmap={null}
+        onKeyClick={step === 'fingers' ? cycleFinger : undefined}
+      />
+
+      <div className="flex gap-3">
+        {step === 'shape' && (
+          <button type="button" className={button} onClick={() => setStep('press')}>
+            Next
+          </button>
+        )}
+        {step === 'press' && (
+          <>
+            <button type="button" className={button} onClick={() => record(0)}>
+              Skip: this key types nothing
+            </button>
+            <button type="button" className={button} onClick={back}>
+              Back
+            </button>
+          </>
+        )}
+        {step === 'fingers' && (
+          <button type="button" className={button} onClick={finish}>
+            Looks right
+          </button>
+        )}
+        {onCancel && (
+          <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

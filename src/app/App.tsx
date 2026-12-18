@@ -3,6 +3,7 @@ import { openRepo, type DayRow, type Repo } from '../db/repo';
 import { EndlessScreen } from '../endless/EndlessScreen';
 import { LessonScreen } from '../lessons/LessonScreen';
 import { SettingsScreen } from '../settings/SettingsScreen';
+import { SetupScreen } from '../setup/SetupScreen';
 import { StatsScreen } from '../stats/StatsScreen';
 import type { Settings } from '../settings/settings';
 import { DailyBar } from './DailyBar';
@@ -38,10 +39,12 @@ function useDays(repo: Repo): DayRow[] {
 const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 function KeymapLine() {
-  const { source, readAt, error, hidAvailable, connect } = useKeymap();
+  const { source, readAt, error, hidAvailable, connect, profile } = useKeymap();
   const [busy, setBusy] = useState(false);
   const text =
-    source === 'snapshot'
+    profile?.source === 'manual'
+      ? `Board: ${profile.name}`
+      : source === 'snapshot'
       ? 'Keymap: bundled snapshot'
       : source === 'cached'
         ? `Keymap: cached from board (read ${readAt ? hhmm(readAt) : '?'})`
@@ -73,7 +76,22 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
-  const { version } = useKeymap();
+  const { version, loaded, needsSetup, saveProfile } = useKeymap();
+  const [settingUp, setSettingUp] = useState(false);
+  if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
+  if (needsSetup || settingUp) {
+    return (
+      <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
+        <SetupScreen
+          onDone={(p) => {
+            void saveProfile(p);
+            setSettingUp(false);
+          }}
+          onCancel={needsSetup ? undefined : () => setSettingUp(false)}
+        />
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
       <header className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
@@ -107,17 +125,17 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
         {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'stats' && <StatsScreen key={version} repo={repo} />}
-        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} />}
+        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} />}
       </main>
     </div>
   );
 }
 
-export function App() {
+export function App({ dbName }: { dbName?: string } = {}) {
   const [ready, setReady] = useState<{ repo: Repo; settings: Settings } | null>(null);
   useEffect(() => {
-    void openRepo().then(async (repo) => setReady({ repo, settings: await repo.loadSettings() }));
-  }, []);
+    void openRepo(dbName).then(async (repo) => setReady({ repo, settings: await repo.loadSettings() }));
+  }, [dbName]);
   if (!ready) return <div className="min-h-screen bg-zinc-950" />;
   return (
     <KeymapProvider repo={ready.repo}>

@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { localDate } from '../app/days';
+import { useKeymap } from '../app/KeymapContext';
+import type { BoardProfile } from '../board/profile';
 import type { EndlessOptions } from '../content/endlessgen';
 import type { Repo } from '../db/repo';
 import type { Settings } from './settings';
@@ -90,17 +92,27 @@ const ENDLESS_LABELS: Record<keyof EndlessOptions, string> = {
   code: 'Code snippets',
 };
 
+const SOURCE_TEXT: Record<BoardProfile['source'], string> = {
+  manual: 'Set up by hand',
+  vial: 'Vial',
+  lotus: 'Vial',
+};
+
 export function SettingsScreen({
   repo,
   settings,
   onChange,
   download = browserDownload,
+  onSetUpAgain,
 }: {
   repo: Repo;
   settings: Settings;
   onChange(s: Settings): void;
   download?: (filename: string, text: string) => void;
+  onSetUpAgain(): void;
 }) {
+  const { profile, hidAvailable, connect } = useKeymap();
+  const [connecting, setConnecting] = useState(false);
   const [s, setS] = useState(settings);
   const [exporting, setExporting] = useState(false);
 
@@ -171,6 +183,39 @@ export function SettingsScreen({
 
       <section>
         <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Board</h2>
+        {profile && (
+          <div className="space-y-2 py-2">
+            <div className="flex items-center gap-3">
+              <span className="text-zinc-200">Board: {profile.name}</span>
+              <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
+            </div>
+            {profile.source === 'manual' && (
+              <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
+            )}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500"
+                onClick={onSetUpAgain}
+              >
+                Set up again
+              </button>
+              {hidAvailable && (
+                <button
+                  type="button"
+                  disabled={connecting}
+                  className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
+                  onClick={() => {
+                    setConnecting(true);
+                    void connect().finally(() => setConnecting(false));
+                  }}
+                >
+                  {connecting ? 'Reading board' : 'Connect board'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <Toggle label="Show the board" hint="Turn off to practice without looking" checked={s.boardVisible} onChange={(v) => update({ boardVisible: v })} />
         <Row label="Heatmap overlay">
           <select

@@ -2,13 +2,19 @@ import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { openRepo } from '../db/repo';
+import { KeymapContext, type KeymapContextValue } from '../app/KeymapContext';
+import { keymapValue } from '../test/board';
 import { SettingsScreen } from './SettingsScreen';
 
 test('settings save and export', async () => {
   const repo = await openRepo('settings-0');
   const onChange = vi.fn();
   const download = vi.fn();
-  render(<SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={onChange} download={download} />);
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={onChange} download={download} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
 
   await act(async () => {
     fireEvent.change(screen.getByLabelText(/Chunk size/), { target: { value: '50' } });
@@ -45,4 +51,34 @@ test('settings save and export', async () => {
   const [name, text] = download.mock.calls[0];
   expect(name).toMatch(/^splittype-export-\d{4}-\d{2}-\d{2}\.json$/);
   expect(Object.keys(JSON.parse(text)).sort()).toEqual(['chunks', 'days', 'keyStats', 'kv', 'lines', 'strokes']);
+});
+
+test('the Board section shows the board and Set up again', async () => {
+  const repo = await openRepo('settings-board');
+  const onSetUpAgain = vi.fn();
+  const base = keymapValue();
+  const value: KeymapContextValue = { ...base, hidAvailable: true, profile: { ...base.profile!, name: 'My Corne', source: 'manual' } };
+  render(
+    <KeymapContext.Provider value={value}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={onSetUpAgain} />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.getByText('Board: My Corne')).toBeTruthy();
+  expect(screen.getByText('Set up by hand')).toBeTruthy();
+  expect(screen.getByText('Changed your keymap? Set up again so the coaching matches.')).toBeTruthy();
+  expect(screen.getByText('Connect board')).toBeTruthy();
+  fireEvent.click(screen.getByText('Set up again'));
+  expect(onSetUpAgain).toHaveBeenCalled();
+});
+
+test('a Vial board does not show the manual keymap note', async () => {
+  const repo = await openRepo('settings-board-2');
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.getByText('Board: Lotus 58')).toBeTruthy();
+  expect(screen.queryByText('Changed your keymap? Set up again so the coaching matches.')).toBeNull();
+  expect(screen.queryByText('Connect board')).toBeNull();
 });

@@ -1,0 +1,128 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { BoardProfile } from '../board/profile';
+import { pressOrder } from './order';
+import { SETTLE_MS } from './recorder';
+import { SetupScreen } from './SetupScreen';
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+const codeOf = (c: string) => (c === ' ' ? 'Space' : `Key${c.toUpperCase()}`);
+
+function hit(code: string, key = code.startsWith('Key') ? code.slice(3).toLowerCase() : code) {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code, key, cancelable: true }));
+  });
+  act(() => {
+    vi.advanceTimersByTime(SETTLE_MS + 60);
+  });
+}
+
+/** Five columns, no number row, one thumb per hand: 32 keys. */
+function startSmall() {
+  fireEvent.click(screen.getByLabelText('Columns, no number row'));
+  fireEvent.change(screen.getByLabelText('Columns per hand'), { target: { value: '5' } });
+  fireEvent.change(screen.getByLabelText('Thumb keys per hand'), { target: { value: '1' } });
+  fireEvent.click(screen.getByText('Next'));
+}
+
+const skip = (n: number) => {
+  for (let i = 0; i < n; i++) fireEvent.click(screen.getByText('Skip: this key types nothing'));
+};
+
+test('changing the shape redraws the picture', () => {
+  const { container } = render(<SetupScreen onDone={() => {}} />);
+  fireEvent.click(screen.getByLabelText('Columns, no number row'));
+  fireEvent.change(screen.getByLabelText('Columns per hand'), { target: { value: '6' } });
+  const six = container.querySelectorAll('[data-key-id]').length;
+  fireEvent.change(screen.getByLabelText('Columns per hand'), { target: { value: '5' } });
+  expect(container.querySelectorAll('[data-key-id]').length).toBe(six - 6);
+});
+
+test('pressing each lit key builds a profile', () => {
+  const onDone = vi.fn();
+  render(<SetupScreen onDone={onDone} />);
+  startSmall();
+  expect(screen.getByText('Press the lit key (1 of 32)')).toBeTruthy();
+  const pool = [...LETTERS.map(codeOf), 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3'];
+  hit('KeyQ');
+  fireEvent.click(screen.getByText('Back'));
+  expect(screen.getByText('Press the lit key (1 of 32)')).toBeTruthy();
+  for (const code of pool) hit(code);
+  skip(1);
+  fireEvent.click(screen.getByText('Looks right'));
+  const p: BoardProfile = onDone.mock.calls[0][0];
+  const ordered = pressOrder(p.keys);
+  expect(ordered[0].layers).toEqual([0x04]);
+  expect(ordered[26].layers).toEqual([0x2c]);
+  expect(ordered[27].layers).toEqual([0xe1]);
+  expect(ordered[31].layers).toEqual([0]);
+  expect(p.source).toBe('manual');
+  expect(p.layoutTrusted).toBe(true);
+  expect(p.shape?.columns).toBe(5);
+});
+
+test('a non-US layout warns and saves layoutTrusted false', () => {
+  const onDone = vi.fn();
+  render(<SetupScreen onDone={onDone} />);
+  startSmall();
+  hit('KeyZ', 'y');
+  skip(31);
+  expect(
+    screen.getByText(
+      "Your computer's keyboard layout is not US English. Typing practice works, but the app cannot tell which finger or hand slipped.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByText('Looks right'));
+  expect(onDone.mock.calls[0][0].layoutTrusted).toBe(false);
+});
+
+test('missing letters are listed', () => {
+  render(<SetupScreen onDone={() => {}} />);
+  startSmall();
+  for (const c of LETTERS.filter((l) => l !== 'q' && l !== 'x')) hit(codeOf(c));
+  hit('Space');
+  hit('ShiftLeft');
+  skip(6);
+  expect(screen.getByText('Not found: q, x. Those letters will not be highlighted or coached.')).toBeTruthy();
+});
+
+test('clicking a key cycles its finger and Looks right saves', () => {
+  const onDone = vi.fn();
+  const { container } = render(<SetupScreen onDone={onDone} />);
+  startSmall();
+  skip(32);
+  const first = container.querySelector('[data-key-id]') as SVGGElement;
+  const id = first.getAttribute('data-key-id')!;
+  const before = first.getAttribute('data-finger');
+  fireEvent.click(first);
+  const after = container.querySelector(`[data-key-id="${id}"]`)!.getAttribute('data-finger');
+  expect(after).not.toBe(before);
+  fireEvent.click(screen.getByText('Looks right'));
+  expect((onDone.mock.calls[0][0] as BoardProfile).keys.find((k) => k.id === id)!.finger).toBe(after);
+});
+
+test('leaving setup mid-pass saves nothing', () => {
+  const onDone = vi.fn();
+  const { unmount } = render(<SetupScreen onDone={onDone} />);
+  startSmall();
+  hit('KeyA');
+  hit('KeyB');
+  unmount();
+  expect(onDone).not.toHaveBeenCalled();
+});
+
+test('Space, Tab and Backspace have their default prevented during the pass', () => {
+  render(<SetupScreen onDone={() => {}} />);
+  startSmall();
+  for (const code of ['Space', 'Tab', 'Backspace']) {
+    const e = new KeyboardEvent('keydown', { code, key: code, cancelable: true });
+    act(() => {
+      window.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented).toBe(true);
+  }
+});

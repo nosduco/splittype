@@ -56,7 +56,8 @@ export function boardFromProfile(p: BoardProfile): Board {
     finger: k.finger,
     inner: k.inner,
     phys: { id: k.id, cx: k.cx, cy: k.cy, w: k.w, h: k.h, rotation: k.rotation },
-    layers: k.layers.map(decodeKeycode),
+    // a key set up by hand may have no keycode yet
+    layers: k.layers.length ? k.layers.map(decodeKeycode) : [decodeKeycode(0)],
   }));
   return {
     keys,

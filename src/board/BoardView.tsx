@@ -42,6 +42,7 @@ export function BoardView({
   hesitating,
   visible,
   heatmap,
+  onKeyClick,
 }: {
   board: Board;
   next: Route | null;
@@ -49,6 +50,8 @@ export function BoardView({
   hesitating: boolean;
   visible: boolean;
   heatmap: Map<string, number> | null;
+  /** Setup: clicking a key edits it. */
+  onKeyClick?: (id: string) => void;
 }) {
   if (!visible) return null;
   // With a non-US OS layout the app cannot tell which key types what: no hints, no legends.
@@ -79,6 +82,9 @@ export function BoardView({
             data-key-id={key.id}
             data-highlight={isLit ? 'true' : undefined}
             data-legend-hidden={hideLegend ? 'true' : undefined}
+            data-finger={key.finger}
+            onClick={onKeyClick ? () => onKeyClick(key.id) : undefined}
+            style={onKeyClick ? { cursor: 'pointer' } : undefined}
             transform={`translate(${key.phys.cx * U} ${key.phys.cy * U}) rotate(${key.phys.rotation})`}
           >
             <rect
