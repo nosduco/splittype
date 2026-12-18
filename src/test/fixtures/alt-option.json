@@ -1,0 +1,7 @@
+{
+  "matrix": { "rows": 1, "cols": 6 },
+  "layouts": {
+    "labels": [["Bottom row", "2u", "Split"]],
+    "keymap": [["0,0", "0,1", "0,2", { "w": 2 }, "0,3\n\n\n0,0", { "x": 1 }, "0,4\n\n\n0,1", "0,5\n\n\n0,1"]]
+  }
+}

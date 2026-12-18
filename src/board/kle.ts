@@ -1,6 +1,7 @@
 export interface VialDefinition {
   matrix: { rows: number; cols: number };
-  layouts: { labels: (string | string[])[]; keymap: unknown[][] };
+  /** Labels are optional in a Vial definition: no labels, no layout options. */
+  layouts: { labels?: (string | string[])[]; keymap: unknown[][] };
 }
 
 export interface PhysicalKey {
@@ -56,10 +57,30 @@ function rotate(x: number, y: number, ox: number, oy: number, deg: number): [num
   return [ox + dx * Math.cos(a) - dy * Math.sin(a), oy + dx * Math.sin(a) + dy * Math.cos(a)];
 }
 
+/** A key or encoder point as drawn, before layout options are applied. */
+interface Drawn {
+  encoder: boolean;
+  a: number;
+  b: number;
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  rotation: number;
+  /** [group, choice] for keys that belong to a layout option. */
+  option: [number, number] | null;
+  /** Top-left of the drawn shape's bounding box, rotation included. */
+  left: number;
+  top: number;
+}
+
+/**
+ * Keys in a chosen layout option are drawn somewhere else in the definition (often off to the side).
+ * Like Vial and VIA, move them so the option's top-left lines up with option 0's top-left.
+ */
 export function parseKle(def: VialDefinition, layoutOptions: number): { keys: PhysicalKey[]; encoders: Encoder[] } {
-  const choices = decodeLayoutOptions(def.layouts.labels, layoutOptions);
-  const keys: PhysicalKey[] = [];
-  const encoderPoints = new Map<number, [number, number][]>();
+  const choices = decodeLayoutOptions(def.layouts.labels ?? [], layoutOptions);
+  const drawn: Drawn[] = [];
   const cur = { x: 0, y: 0, w: 1, h: 1, r: 0, rx: 0, ry: 0, d: false };
 
   for (const row of def.layouts.keymap) {
@@ -84,19 +105,31 @@ export function parseKle(def: VialDefinition, layoutOptions: number): { keys: Ph
         if (p.d) cur.d = true;
         continue;
       }
-      const labels = String(item).split('\n');
-      const visible = !cur.d && optionMatches(labels[3], choices);
-      if (visible) {
+      if (!cur.d) {
+        const labels = String(item).split('\n');
         let [cx, cy] = [cur.x + cur.w / 2, cur.y + cur.h / 2];
+        const corners: [number, number][] = [
+          [cur.x, cur.y],
+          [cur.x + cur.w, cur.y],
+          [cur.x, cur.y + cur.h],
+          [cur.x + cur.w, cur.y + cur.h],
+        ].map(([x, y]) => (cur.r ? rotate(x, y, cur.rx, cur.ry, cur.r) : [x, y]));
         if (cur.r) [cx, cy] = rotate(cx, cy, cur.rx, cur.ry, cur.r);
         const [a, b] = labels[0].split(',').map(Number);
-        if (labels[9] === 'e') {
-          const pts = encoderPoints.get(a) ?? [];
-          pts.push([cx, cy]);
-          encoderPoints.set(a, pts);
-        } else {
-          keys.push({ id: `${a},${b}`, cx, cy, w: cur.w, h: cur.h, rotation: cur.r });
-        }
+        const opt = labels[3] ? (labels[3].split(',').map(Number) as [number, number]) : null;
+        drawn.push({
+          encoder: labels[9] === 'e',
+          a,
+          b,
+          cx,
+          cy,
+          w: cur.w,
+          h: cur.h,
+          rotation: cur.r,
+          option: opt,
+          left: Math.min(...corners.map((c) => c[0])),
+          top: Math.min(...corners.map((c) => c[1])),
+        });
       }
       cur.x += cur.w;
       cur.w = 1;
@@ -107,6 +140,35 @@ export function parseKle(def: VialDefinition, layoutOptions: number): { keys: Ph
     cur.x = cur.rx;
   }
 
+  const corner = new Map<string, { left: number; top: number }>();
+  for (const d of drawn) {
+    if (!d.option) continue;
+    const k = d.option.join(',');
+    const c = corner.get(k) ?? { left: Infinity, top: Infinity };
+    corner.set(k, { left: Math.min(c.left, d.left), top: Math.min(c.top, d.top) });
+  }
+  const shift = (opt: [number, number] | null): [number, number] => {
+    if (!opt || opt[1] === 0) return [0, 0];
+    const base = corner.get(`${opt[0]},0`);
+    const mine = corner.get(opt.join(','));
+    return base && mine ? [base.left - mine.left, base.top - mine.top] : [0, 0];
+  };
+
+  const keys: PhysicalKey[] = [];
+  const encoderPoints = new Map<number, [number, number][]>();
+  for (const d of drawn) {
+    if (!optionMatches(d.option, choices)) continue;
+    const [dx, dy] = shift(d.option);
+    const [cx, cy] = [d.cx + dx, d.cy + dy];
+    if (d.encoder) {
+      const pts = encoderPoints.get(d.a) ?? [];
+      pts.push([cx, cy]);
+      encoderPoints.set(d.a, pts);
+    } else {
+      keys.push({ id: `${d.a},${d.b}`, cx, cy, w: d.w, h: d.h, rotation: d.rotation });
+    }
+  }
+
   const encoders: Encoder[] = [...encoderPoints.entries()].map(([index, pts]) => ({
     index,
     cx: pts.reduce((s, p) => s + p[0], 0) / pts.length,
@@ -115,8 +177,9 @@ export function parseKle(def: VialDefinition, layoutOptions: number): { keys: Ph
   return { keys, encoders };
 }
 
-function optionMatches(label: string | undefined, choices: number[]): boolean {
-  if (!label) return true;
-  const [group, choice] = label.split(',').map(Number);
-  return choices[group] === choice;
+/** A group the labels do not describe shows its option 0. */
+function optionMatches(option: [number, number] | null, choices: number[]): boolean {
+  if (!option) return true;
+  const [group, choice] = option;
+  return (choices[group] ?? 0) === choice;
 }
