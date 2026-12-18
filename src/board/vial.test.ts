@@ -1,7 +1,22 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
-import { FakeDevice } from '../test/fakeHid';
-import { MAX_COMPRESSED, readVialDefinition, VialError } from './vial';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import crkbdJson from '../test/fixtures/vial-crkbd.json';
+import { fixtureDef, fixtureKeymap } from '../test/board';
+import { FakeDevice, LOTUS_UID, LOTUS_UID_HEX, LOTUS_XZ, lotusRead } from '../test/fakeHid';
+import type { VialDefinition } from './kle';
+import type { KeymapData } from './keymap';
+import { lotusProfile, type BoardProfile } from './profile';
+import {
+  connectAnyBoard,
+  LINUX_OPEN_FAILED,
+  MAX_COMPRESSED,
+  osLayoutTrusted,
+  profileFromVial,
+  readVialDefinition,
+  reconnectProfileBoard,
+  VialError,
+  type VialRead,
+} from './vial';
 import { ViaClient } from './webhid';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(`src/test/fixtures/${name}`));
@@ -81,4 +96,144 @@ test('a missing reply mid-read aborts the whole read', async () => {
 
 test('over 1 MB unpacked is rejected', async () => {
   expect((await failure(readVialDefinition(client(board(fixture('big.xz')))))).kind).toBe('bad-definition');
+});
+
+const crkbd = crkbdJson as unknown as VialDefinition;
+const blankKeymap = (rows: number, cols: number): KeymapData => ({
+  rows,
+  cols,
+  layoutOptions: 0,
+  layers: [Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => 0x04 + ((r * cols + c) % 26)))],
+});
+const crkbdRead = (uid: string): VialRead => ({ vendorId: 0x4653, productId: 0x0001, uid, definition: crkbd, keymap: blankKeymap(8, 6) });
+
+describe('profileFromVial', () => {
+  test('any Vial board becomes a profile from its own layout', () => {
+    const p = profileFromVial(crkbdRead('aa'), null, true);
+    expect(p).toMatchObject({ source: 'vial', name: 'Crkbd', layoutTrusted: true, id: 'vial-aa' });
+    expect(p.keys).toHaveLength(42);
+    expect(p.keys.find((k) => k.id === '1,1')).toMatchObject({ hand: 'L', row: 'home', finger: 'pinky', layers: [0x04 + 7] });
+    expect(p.vial).toMatchObject({ vendorId: 0x4653, productId: 1, uid: 'aa', layoutOptions: 0 });
+  });
+
+  test('finger edits survive a reconnect by key id', () => {
+    const first = profileFromVial(crkbdRead('aa'), null, true);
+    const edited: BoardProfile = { ...first, keys: first.keys.map((k) => (k.id === '1,1' ? { ...k, finger: 'ring' } : k)) };
+    const again = profileFromVial(crkbdRead('aa'), edited, true);
+    expect(again.keys.find((k) => k.id === '1,1')?.finger).toBe('ring');
+    expect(again.id).toBe(edited.id);
+  });
+
+  test('a different uid does not inherit finger edits', () => {
+    const first = profileFromVial(crkbdRead('aa'), null, true);
+    const edited: BoardProfile = { ...first, keys: first.keys.map((k) => (k.id === '1,1' ? { ...k, finger: 'ring' } : k)) };
+    const other = profileFromVial(crkbdRead('bb'), edited, true);
+    expect(other.keys.find((k) => k.id === '1,1')?.finger).toBe('pinky');
+    expect(other.id).not.toBe(edited.id);
+  });
+
+  test('the Lotus profile takes the connected Lotus uid and keeps its keys', () => {
+    const lotus = lotusProfile(fixtureKeymap, fixtureDef);
+    const p = profileFromVial(lotusRead(), lotus, true);
+    expect(p.source).toBe('lotus');
+    expect(p.id).toBe('lotus58');
+    expect(p.keys).toEqual(lotus.keys);
+    expect(p.vial?.uid).toBe(LOTUS_UID_HEX);
+  });
+
+  test('a board with the Lotus ids but another layout is not treated as the Lotus', () => {
+    const lotus = lotusProfile(fixtureKeymap, fixtureDef);
+    const p = profileFromVial({ ...crkbdRead('cc'), vendorId: lotus.vial!.vendorId, productId: lotus.vial!.productId }, lotus, true);
+    expect(p.source).toBe('vial');
+  });
+});
+
+describe('board sessions', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const lotusDevice = (uid = LOTUS_UID) => {
+    const dev = new FakeDevice();
+    dev.vial = { protocol: 6, uid, xz: LOTUS_XZ };
+    return dev;
+  };
+  const lotus = () => lotusProfile(fixtureKeymap, fixtureDef);
+
+  test('no WebHID: null, no crash', async () => {
+    vi.stubGlobal('navigator', {});
+    expect(await reconnectProfileBoard(lotus())).toBeNull();
+  });
+
+  test('a profile set up by hand never reads a board', async () => {
+    const dev = lotusDevice();
+    vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
+    const { vial: _vial, ...manual } = lotus();
+    expect(await reconnectProfileBoard({ ...manual, source: 'manual' })).toBeNull();
+    expect(dev.sent).toHaveLength(0);
+  });
+
+  test('on load only a board matching the profile is read', async () => {
+    const other = lotusDevice();
+    other.vendorId = 0x1234;
+    const dev = lotusDevice();
+    vi.stubGlobal('navigator', { hid: { getDevices: async () => [other, dev] } });
+    const read = await reconnectProfileBoard(lotus());
+    expect(read?.keymap.layers).toEqual(fixtureKeymap.layers);
+    expect(read?.definition).toEqual(fixtureDef);
+    expect(read?.uid).toBe(LOTUS_UID_HEX);
+    expect(other.sent).toHaveLength(0);
+    expect(dev.opened).toBe(false);
+  });
+
+  test('a board with another uid is not read as the profile board', async () => {
+    const dev = lotusDevice(new Uint8Array(8).fill(9));
+    vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
+    const p = lotus();
+    expect(await reconnectProfileBoard({ ...p, vial: { ...p.vial!, uid: LOTUS_UID_HEX } })).toBeNull();
+  });
+
+  test('two reads of the same device at once share one read', async () => {
+    const dev = lotusDevice();
+    vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
+    const [a, b] = await Promise.all([reconnectProfileBoard(lotus()), reconnectProfileBoard(lotus())]);
+    expect(a?.keymap.layers).toEqual(fixtureKeymap.layers);
+    expect(b?.keymap.layers).toEqual(fixtureKeymap.layers);
+    expect(dev.sent.filter((r) => r[0] === 0xfe && r[1] === 0x01)).toHaveLength(1);
+  });
+
+  test('connect asks for any VIA or Vial board and reads it', async () => {
+    const dev = lotusDevice();
+    dev.vendorId = 0x4321;
+    const requestDevice = vi.fn(async () => [dev]);
+    vi.stubGlobal('navigator', { hid: { requestDevice } });
+    const read = await connectAnyBoard();
+    expect(requestDevice).toHaveBeenCalledWith({ filters: [{ usagePage: 0xff60, usage: 0x61 }] });
+    expect(read).toMatchObject({ vendorId: 0x4321, uid: LOTUS_UID_HEX });
+    expect(read.keymap.rows).toBe(10);
+  });
+
+  test('on Linux a board Chrome cannot open gets the udev hint', async () => {
+    const dev = lotusDevice();
+    dev.failOpen = true;
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', hid: { requestDevice: async () => [dev] } });
+    await expect(connectAnyBoard()).rejects.toThrow(LINUX_OPEN_FAILED);
+    expect(LINUX_OPEN_FAILED).toBe('On Linux, Chrome needs permission to read the board. Install the Vial udev rule, then reconnect.');
+  });
+});
+
+describe('osLayoutTrusted', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const layout = (overrides: Record<string, string>) =>
+    new Map([...'abcdefghijklmnopqrstuvwxyz'].map((c) => [`Key${c.toUpperCase()}`, overrides[c] ?? c]));
+
+  test('US letters: trusted', async () => {
+    vi.stubGlobal('navigator', { keyboard: { getLayoutMap: async () => layout({}) } });
+    expect(await osLayoutTrusted()).toBe(true);
+  });
+  test('AZERTY letters: not trusted', async () => {
+    vi.stubGlobal('navigator', { keyboard: { getLayoutMap: async () => layout({ a: 'q', q: 'a', z: 'w', w: 'z' }) } });
+    expect(await osLayoutTrusted()).toBe(false);
+  });
+  test('no layout API: trusted', async () => {
+    vi.stubGlobal('navigator', {});
+    expect(await osLayoutTrusted()).toBe(true);
+  });
 });

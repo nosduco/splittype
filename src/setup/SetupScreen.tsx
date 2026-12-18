@@ -39,11 +39,16 @@ export function SetupScreen({
   initial,
   onDone,
   onCancel,
+  onConnect,
+  connectError,
 }: {
   /** A board already read (Vial): starts at the fingers step. */
   initial?: BoardProfile;
   onDone(p: BoardProfile): void;
   onCancel?(): void;
+  /** Reads a Vial board instead of setting one up by hand. */
+  onConnect?(): void;
+  connectError?: string | null;
 }) {
   const [step, setStep] = useState<Step>(initial ? 'fingers' : 'shape');
   const [params, setParams] = useState<ShapeParams>(initial?.shape ?? SHAPES['columns-number'].defaults);
@@ -220,6 +225,15 @@ export function SetupScreen({
             </span>
           </div>
           <p className="text-xs text-zinc-500">Keys your shape does not draw are not coached.</p>
+          {onConnect && (
+            <div className="flex items-center gap-3 border-t border-zinc-900 pt-4 text-sm">
+              <span className="text-zinc-400">Vial board?</span>
+              <button type="button" className={button} onClick={onConnect}>
+                Connect board
+              </button>
+              {connectError && <span className="text-rose-400">{connectError}</span>}
+            </div>
+          )}
         </section>
       )}
 

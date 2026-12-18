@@ -1,5 +1,22 @@
+import { readFileSync } from 'node:fs';
+import type { KeymapData } from '../board/keymap';
+import { LOTUS_PRODUCT, LOTUS_VENDOR } from '../board/profile';
+import type { VialRead } from '../board/vial';
 import { DEVICE_FILTER } from '../board/webhid';
-import { fixtureKeymap as fixture } from './board';
+import { fixtureDef, fixtureKeymap as fixture } from './board';
+
+export const LOTUS_XZ = new Uint8Array(readFileSync('src/test/fixtures/lotus58-definition.xz'));
+export const LOTUS_UID = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+export const LOTUS_UID_HEX = '0102030405060708';
+
+/** What reading a Lotus over Vial returns. */
+export const lotusRead = (keymap: KeymapData = fixture, uid = LOTUS_UID_HEX): VialRead => ({
+  vendorId: LOTUS_VENDOR,
+  productId: LOTUS_PRODUCT,
+  uid,
+  definition: fixtureDef,
+  keymap,
+});
 
 type Listener = (e: { data: DataView }) => void;
 
@@ -7,8 +24,10 @@ type Listener = (e: { data: DataView }) => void;
 export class FakeDevice {
   sent: Uint8Array[] = [];
   opened = false;
-  vendorId = DEVICE_FILTER.vendorId;
-  productId = DEVICE_FILTER.productId;
+  vendorId = LOTUS_VENDOR;
+  productId = LOTUS_PRODUCT;
+  /** Like a board Chrome may not open (Linux without the udev rule). */
+  failOpen = false;
   /** Like Chromium: open() and close() reject while another state change is in progress. */
   private changing = false;
   /** Sends a keymap reply for the wrong offset before each real one. */
@@ -35,6 +54,7 @@ export class FakeDevice {
     this.changing = false;
   }
   open() {
+    if (this.failOpen) return Promise.reject(new DOMException('Failed to open the device.', 'NotAllowedError'));
     return this.change(true);
   }
   close() {

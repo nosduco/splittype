@@ -4,7 +4,8 @@ import type { KeymapData } from './keymap';
  * Read-only VIA/Vial client. The app never writes to the keyboard: `request` is the only
  * function that sends a report, and it refuses every command except these reads.
  */
-export const DEVICE_FILTER = { vendorId: 0xfeed, productId: 0x23b0, usagePage: 0xff60, usage: 0x61 };
+/** The raw HID interface every VIA and Vial board exposes. */
+export const DEVICE_FILTER = { usagePage: 0xff60, usage: 0x61 };
 
 const REPORT_SIZE = 32;
 const CMD_GET_LAYOUT_OPTIONS = [0x02, 0x02];
@@ -101,49 +102,19 @@ export async function readKeymap(client: ViaClient, rows = 10, cols = 6): Promis
   return { rows, cols, layoutOptions, layers };
 }
 
-function isBoard(d: HIDDevice): boolean {
-  return (
-    d.vendorId === DEVICE_FILTER.vendorId &&
-    d.productId === DEVICE_FILTER.productId &&
-    d.collections.some((c) => c.usagePage === DEVICE_FILTER.usagePage && c.usage === DEVICE_FILTER.usage)
-  );
+export function isBoard(d: HIDDevice): boolean {
+  return d.collections.some((c) => c.usagePage === DEVICE_FILTER.usagePage && c.usage === DEVICE_FILTER.usage);
 }
 
-const inFlight = new WeakMap<HIDDevice, Promise<KeymapData>>();
-
-/** One read per device at a time: concurrent callers (StrictMode effects, a Connect click) share it. */
-function readFrom(device: HIDDevice): Promise<KeymapData> {
-  const running = inFlight.get(device);
-  if (running) return running;
-  const read = readSession(device).finally(() => inFlight.delete(device));
-  inFlight.set(device, read);
-  return read;
-}
-
-async function readSession(device: HIDDevice): Promise<KeymapData> {
+/** Opens the device if needed, runs `fn`, and closes it again only if this call opened it. */
+export async function withOpenDevice<T>(device: HIDDevice, fn: (client: ViaClient) => Promise<T>): Promise<T> {
   const wasOpen = device.opened;
   if (!wasOpen) await device.open();
   try {
-    return await readKeymap(new ViaClient(device));
+    return await fn(new ViaClient(device));
   } finally {
     if (!wasOpen) await device.close().catch(() => undefined);
   }
 }
 
 export const webHidAvailable = () => typeof navigator !== 'undefined' && 'hid' in navigator && !!navigator.hid;
-
-/** Asks the browser for the board (shows Chrome's device picker), then reads the keymap. */
-export async function connectBoard(): Promise<KeymapData> {
-  if (!webHidAvailable()) throw new Error('WebHID is not available in this browser');
-  const devices = await navigator.hid.requestDevice({ filters: [DEVICE_FILTER] });
-  const device = devices.find(isBoard);
-  if (!device) throw new Error('No board selected');
-  return readFrom(device);
-}
-
-/** Reads from a board the user granted before, without a prompt. Null when there is none. */
-export async function reconnectBoard(): Promise<KeymapData | null> {
-  if (!webHidAvailable()) return null;
-  const device = (await navigator.hid.getDevices()).find(isBoard);
-  return device ? readFrom(device) : null;
-}

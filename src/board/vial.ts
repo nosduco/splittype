@@ -1,6 +1,8 @@
-import { XzReadableStream } from 'xz-decompress';
-import type { VialDefinition } from './kle';
-import { HidTimeout, type ViaClient } from './webhid';
+import { inferKeyPos } from './infer';
+import { parseKle, type VialDefinition } from './kle';
+import type { KeymapData } from './keymap';
+import { lotusProfile, type BoardProfile, type ProfileKey } from './profile';
+import { DEVICE_FILTER, HidTimeout, isBoard, readKeymap, webHidAvailable, withOpenDevice, type ViaClient } from './webhid';
 
 export type VialErrorKind = 'via-only' | 'too-old' | 'bad-size' | 'bad-definition' | 'timeout';
 
@@ -46,6 +48,8 @@ async function unpack(xz: Uint8Array): Promise<string> {
       c.close();
     },
   });
+  // loaded on first use: only people who connect a Vial board download the decoder
+  const { XzReadableStream } = await import('xz-decompress');
   const reader = new XzReadableStream(input).getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -101,9 +105,9 @@ async function readOnce(client: ViaClient): Promise<VialDefinition> {
  */
 export async function readVialDefinition(client: ViaClient): Promise<{ protocol: number; uid: string; definition: VialDefinition }> {
   const id = await ask(client, CMD_KEYBOARD_ID);
-  if (id[0] === 0xff) throw new VialError('via-only', 'This board runs VIA, not Vial, so it cannot describe its own layout.');
+  if (id[0] === 0xff) throw new VialError('via-only', 'This board uses VIA, not Vial. Set it up by shape instead.');
   const protocol = u32(id, 0);
-  if (protocol < MIN_PROTOCOL) throw new VialError('too-old', 'This board runs an old Vial version. Update its firmware, or set it up by hand.');
+  if (protocol < MIN_PROTOCOL) throw new VialError('too-old', "This board's firmware is too old for auto-detect. Set it up by shape instead.");
   const uid = hex(id.slice(4, 12));
   for (let attempt = 0; ; attempt++) {
     try {
@@ -112,5 +116,141 @@ export async function readVialDefinition(client: ViaClient): Promise<{ protocol:
       if (!(err instanceof Unreadable)) throw err;
       if (attempt >= 1) throw new VialError('bad-definition', 'The board sent a layout that could not be read.');
     }
+  }
+}
+
+/** Everything one connect learns about a Vial board. */
+export interface VialRead {
+  vendorId: number;
+  productId: number;
+  uid: string;
+  definition: VialDefinition;
+  keymap: KeymapData;
+}
+
+export const LINUX_OPEN_FAILED = 'On Linux, Chrome needs permission to read the board. Install the Vial udev rule, then reconnect.';
+
+const onLinux = () => typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent ?? '') && !/Android/.test(navigator.userAgent ?? '');
+
+const inFlight = new WeakMap<HIDDevice, Promise<VialRead>>();
+
+/** Definition, then keymap, in one device session. Concurrent callers on one device share the read. */
+function readBoard(device: HIDDevice): Promise<VialRead> {
+  const running = inFlight.get(device);
+  if (running) return running;
+  const read = (async () => {
+    const run = (client: ViaClient) => readFromClient(device, client);
+    try {
+      return await withOpenDevice(device, run);
+    } catch (err) {
+      // Chrome on Linux cannot open hidraw devices without a udev rule
+      if (err instanceof DOMException && !device.opened && onLinux()) throw new Error(LINUX_OPEN_FAILED);
+      throw err;
+    }
+  })().finally(() => inFlight.delete(device));
+  inFlight.set(device, read);
+  return read;
+}
+
+async function readFromClient(device: HIDDevice, client: ViaClient): Promise<VialRead> {
+  const { uid, definition } = await readVialDefinition(client);
+  const keymap = await readKeymap(client, definition.matrix.rows, definition.matrix.cols);
+  return { vendorId: device.vendorId, productId: device.productId, uid, definition, keymap };
+}
+
+/** Shows Chrome's device picker for any VIA or Vial board, then reads it. */
+export async function connectAnyBoard(): Promise<VialRead> {
+  if (!webHidAvailable()) throw new Error('WebHID is not available in this browser');
+  const devices = await navigator.hid.requestDevice({ filters: [DEVICE_FILTER] });
+  const device = devices.find(isBoard);
+  if (!device) throw new Error('No board selected');
+  return readBoard(device);
+}
+
+/**
+ * Reads the profile's own board if the browser already granted it: same vendor and product, and
+ * the same keyboard UID when the profile has one. Other boards are never opened. Null when absent.
+ */
+export async function reconnectProfileBoard(p: BoardProfile): Promise<VialRead | null> {
+  const want = p.vial;
+  if (!want || !webHidAvailable()) return null;
+  const candidates = (await navigator.hid.getDevices()).filter(
+    (d) => isBoard(d) && d.vendorId === want.vendorId && d.productId === want.productId,
+  );
+  for (const device of candidates) {
+    const read = await readBoard(device);
+    if (!want.uid || read.uid === want.uid) return read;
+  }
+  return null;
+}
+
+const idSet = (ids: string[]) => JSON.stringify([...ids].sort());
+
+/**
+ * A board profile from a Vial read. The migrated Lotus keeps its own key map and gains the UID.
+ * Reading the same board again (same UID) keeps the person's finger edits by key id.
+ */
+export function profileFromVial(read: VialRead, previous: BoardProfile | null, layoutTrusted: boolean): BoardProfile {
+  const options = read.keymap.layoutOptions;
+  const { keys: phys, encoders } = parseKle(read.definition, options);
+  const vial = { vendorId: read.vendorId, productId: read.productId, uid: read.uid, definition: read.definition, layoutOptions: options };
+
+  const prevVial = previous?.vial;
+  if (
+    previous?.source === 'lotus' &&
+    prevVial &&
+    prevVial.vendorId === read.vendorId &&
+    prevVial.productId === read.productId &&
+    idSet(phys.map((k) => k.id)) === idSet(parseKle(prevVial.definition, options).keys.map((k) => k.id))
+  ) {
+    const fresh = lotusProfile(read.keymap, read.definition);
+    return { ...fresh, id: previous.id, name: previous.name, layoutTrusted, vial };
+  }
+
+  const inferred = inferKeyPos(phys, read.definition.matrix.rows);
+  const sameBoard = !!prevVial?.uid && prevVial.uid === read.uid;
+  const before = new Map(sameBoard ? previous!.keys.map((k) => [k.id, k]) : []);
+  const keys: ProfileKey[] = phys.map((ph) => {
+    const pos = inferred.get(ph.id)!;
+    const [r, c] = ph.id.split(',').map(Number);
+    return {
+      id: ph.id,
+      ...pos,
+      finger: before.get(ph.id)?.finger ?? pos.finger,
+      cx: ph.cx,
+      cy: ph.cy,
+      w: ph.w,
+      h: ph.h,
+      rotation: ph.rotation,
+      layers: read.keymap.layers.map((layer) => layer[r]?.[c] ?? 0),
+    };
+  });
+  return {
+    id: sameBoard ? previous!.id : `vial-${read.uid}`,
+    name: read.definition.name || 'Vial board',
+    source: 'vial',
+    keys,
+    encoders,
+    layoutTrusted,
+    vial,
+  };
+}
+
+interface KeyboardLayoutApi {
+  getLayoutMap(): Promise<Map<string, string>>;
+}
+
+/** False when the OS keyboard layout does not type US letters. Browsers without the API pass. */
+export async function osLayoutTrusted(): Promise<boolean> {
+  const kb = (typeof navigator !== 'undefined' ? (navigator as { keyboard?: KeyboardLayoutApi }).keyboard : undefined) ?? null;
+  if (!kb?.getLayoutMap) return true;
+  try {
+    const map = await kb.getLayoutMap();
+    return [...'abcdefghijklmnopqrstuvwxyz'].every((c) => {
+      const got = map.get(`Key${c.toUpperCase()}`);
+      return got === undefined || got.toLowerCase() === c;
+    });
+  } catch {
+    return true;
   }
 }

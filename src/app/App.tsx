@@ -44,7 +44,9 @@ function KeymapLine() {
   const text =
     profile?.source === 'manual'
       ? `Board: ${profile.name}`
-      : source === 'snapshot'
+      : profile?.source === 'vial'
+        ? `Board: ${profile.name}${source === 'device' && readAt ? ` (read ${hhmm(readAt)})` : ''}`
+        : source === 'snapshot'
       ? 'Keymap: bundled snapshot'
       : source === 'cached'
         ? `Keymap: cached from board (read ${readAt ? hhmm(readAt) : '?'})`
@@ -76,18 +78,23 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
-  const { version, loaded, needsSetup, saveProfile } = useKeymap();
+  const { version, loaded, needsSetup, saveProfile, pendingSetup, closeSetup, hidAvailable, connect, error } = useKeymap();
   const [settingUp, setSettingUp] = useState(false);
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
-  if (needsSetup || settingUp) {
+  if (needsSetup || settingUp || pendingSetup) {
+    const cancel = pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
     return (
       <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
         <SetupScreen
+          key={pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
+          initial={pendingSetup ?? undefined}
           onDone={(p) => {
             void saveProfile(p);
             setSettingUp(false);
           }}
-          onCancel={needsSetup ? undefined : () => setSettingUp(false)}
+          onCancel={cancel}
+          onConnect={hidAvailable ? () => void connect() : undefined}
+          connectError={error}
         />
       </div>
     );

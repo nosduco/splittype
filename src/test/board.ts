@@ -22,6 +22,7 @@ export const keymapValue = (board: Board = testBoard()): KeymapContextValue => (
   version: 0,
   error: null,
   hidAvailable: false,
-  setKeymap: () => {},
+  pendingSetup: null,
+  closeSetup: () => {},
   connect: async () => {},
 });

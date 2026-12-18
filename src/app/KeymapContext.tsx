@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import defJson from '../board/data/lotus58-definition.json';
 import snapshotJson from '../board/data/keymap-snapshot.json';
 import type { Board, KeymapData } from '../board/keymap';
-import { boardFromProfile, lotusProfile, withKeymap, type BoardProfile } from '../board/profile';
+import { boardFromProfile, lotusProfile, type BoardProfile } from '../board/profile';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import type { VialDefinition } from '../board/kle';
-import { connectBoard, reconnectBoard, webHidAvailable } from '../board/webhid';
+import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type VialRead } from '../board/vial';
+import { webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';
 
 export const DEFINITION = defJson as unknown as VialDefinition;
@@ -26,23 +27,29 @@ export interface KeymapContextValue {
   version: number;
   error: string | null;
   hidAvailable: boolean;
-  setKeymap(data: KeymapData, source: 'device'): void;
+  /** Reads any VIA or Vial board the person picks. A new board opens setup at the fingers step. */
   connect(): Promise<void>;
+  /** A board read by connect, waiting for the person to confirm its fingers. Not saved yet. */
+  pendingSetup: BoardProfile | null;
+  closeSetup(): void;
   saveProfile(p: BoardProfile): Promise<void>;
 }
 
 export interface HidAccess {
   available: boolean;
-  connect(): Promise<KeymapData>;
-  reconnect(): Promise<KeymapData | null>;
+  connect(): Promise<VialRead>;
+  /** The profile's own board, if already granted; null otherwise. */
+  reconnect(p: BoardProfile): Promise<VialRead | null>;
+  layoutTrusted(): Promise<boolean>;
 }
 
 const BROWSER_HID: HidAccess = {
   get available() {
     return webHidAvailable();
   },
-  connect: connectBoard,
-  reconnect: reconnectBoard,
+  connect: connectAnyBoard,
+  reconnect: reconnectProfileBoard,
+  layoutTrusted: osLayoutTrusted,
 };
 
 export const sameKeymap = (a: KeymapData, b: KeymapData) =>
@@ -71,6 +78,7 @@ interface State {
   readAt: number | null;
   version: number;
   error: string | null;
+  pendingSetup: BoardProfile | null;
 }
 
 /** Until a board is saved the app still needs a board model: the bundled Lotus. */
@@ -78,18 +86,16 @@ const FALLBACK = lotusProfile(SNAPSHOT, DEFINITION);
 const content = (p: BoardProfile | null) => JSON.stringify(p ? [p.keys, p.encoders, p.layoutTrusted] : null);
 const sameBoard = (a: BoardProfile | null, b: BoardProfile | null) => content(a ?? FALLBACK) === content(b ?? FALLBACK);
 
-/** A keymap read from the board, applied to the saved profile. */
-function applyKeymap(p: BoardProfile | null, data: KeymapData): BoardProfile {
-  if (!p || p.source === 'lotus') {
-    // the Lotus profile is rebuilt whole, so a layout-option change moves its keys as before
-    const fresh = lotusProfile(data, DEFINITION);
-    return p ? { ...fresh, id: p.id, name: p.name, layoutTrusted: p.layoutTrusted, vial: { ...fresh.vial!, uid: p.vial?.uid ?? null } } : fresh;
-  }
-  return withKeymap(p, data);
-}
-
 export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Repo; hid?: HidAccess; children: ReactNode }) {
-  const [state, setState] = useState<State>({ profile: null, loaded: false, source: 'snapshot', readAt: null, version: 0, error: null });
+  const [state, setState] = useState<State>({
+    profile: null,
+    loaded: false,
+    source: 'snapshot',
+    readAt: null,
+    version: 0,
+    error: null,
+    pendingSetup: null,
+  });
   const current = useRef<BoardProfile | null>(null);
 
   const setProfile = (next: BoardProfile, patch: Partial<State> = {}) => {
@@ -103,11 +109,11 @@ export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Re
     }));
   };
 
-  const saveDevice = (data: KeymapData) => {
+  /** A read of the profile's own board: applied and saved without asking. */
+  const saveRead = (read: VialRead, next: BoardProfile) => {
     const readAt = Date.now();
-    const next = applyKeymap(current.current, data);
     void saveProfileTo(repo, next);
-    void repo.setKv('keymap', { data, source: 'device', readAt } satisfies CachedKeymap);
+    if (next.source === 'lotus') void repo.setKv('keymap', { data: read.keymap, source: 'device', readAt } satisfies CachedKeymap);
     setProfile(next, { source: 'device', readAt, error: null });
   };
 
@@ -118,10 +124,11 @@ export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Re
       if (!live) return;
       if (profile) setProfile(profile, cached ? { source: 'cached', readAt: cached.readAt } : {});
       else setState((s) => ({ ...s, loaded: true }));
-      // the board is read after the saved profile is known, so the read applies to it
-      if (!hid.available) return;
-      const data = await hid.reconnect().catch(() => null); // a silent background read; the saved board stays
-      if (live && data) saveDevice(data);
+      // only the saved profile's own board is read, so the read applies to it
+      if (!hid.available || !profile?.vial) return;
+      const read = await hid.reconnect(profile).catch(() => null); // a silent background read; the saved board stays
+      const prev = current.current;
+      if (live && read && prev) saveRead(read, profileFromVial(read, prev, prev.layoutTrusted));
     })();
     return () => {
       live = false;
@@ -142,16 +149,23 @@ export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Re
       version: state.version,
       error: state.error,
       hidAvailable: hid.available,
-      setKeymap: (data) => saveDevice(data),
+      pendingSetup: state.pendingSetup,
+      closeSetup: () => setState((s) => ({ ...s, pendingSetup: null })),
       async connect() {
         try {
-          saveDevice(await hid.connect());
+          const read = await hid.connect();
+          const trusted = await hid.layoutTrusted();
+          const prev = current.current;
+          const next = profileFromVial(read, prev, trusted);
+          // the profile's own board refreshes in place; any other board is confirmed first
+          if (prev && next.id === prev.id) saveRead(read, next);
+          else setState((s) => ({ ...s, pendingSetup: next, error: null }));
         } catch (err) {
           setState((s) => ({ ...s, error: message(err) }));
         }
       },
       async saveProfile(p) {
-        setProfile(p);
+        setProfile(p, { pendingSetup: null, error: null });
         await saveProfileTo(repo, p);
       },
     }),

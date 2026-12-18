@@ -126,3 +126,27 @@ test('Space, Tab and Backspace have their default prevented during the pass', ()
     expect(e.defaultPrevented).toBe(true);
   }
 });
+
+test('the shape step offers Connect board for Vial boards and shows why a read failed', () => {
+  const onConnect = vi.fn();
+  render(<SetupScreen onDone={() => {}} onConnect={onConnect} connectError="This board uses VIA, not Vial. Set it up by shape instead." />);
+  fireEvent.click(screen.getByText('Connect board'));
+  expect(onConnect).toHaveBeenCalled();
+  expect(screen.getByText('This board uses VIA, not Vial. Set it up by shape instead.')).toBeTruthy();
+});
+
+test('a board read over Vial starts at the fingers step', () => {
+  const onDone = vi.fn();
+  const initial: BoardProfile = {
+    id: 'vial-aa',
+    name: 'Crkbd',
+    source: 'vial',
+    keys: [{ id: '1,1', hand: 'L', row: 'home', col: 1, finger: 'pinky', inner: false, cx: 1, cy: 1, w: 1, h: 1, rotation: 0, layers: [0x04] }],
+    encoders: [],
+    layoutTrusted: true,
+  };
+  render(<SetupScreen initial={initial} onDone={onDone} />);
+  expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Looks right'));
+  expect(onDone).toHaveBeenCalledWith(initial);
+});

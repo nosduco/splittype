@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { fixtureKeymap as fixture } from '../test/board';
 import { FakeDevice } from '../test/fakeHid';
-import { DEVICE_FILTER, readKeymap, reconnectBoard, ViaClient } from './webhid';
+import { readKeymap, ViaClient } from './webhid';
 
 const asDevice = (d: FakeDevice) => d as unknown as HIDDevice;
 
@@ -40,36 +40,7 @@ describe('ViaClient', () => {
   });
 });
 
-describe('reconnectBoard', () => {
-  afterEach(() => vi.unstubAllGlobals());
-  test('no WebHID: null, no crash', async () => {
-    vi.stubGlobal('navigator', {});
-    expect(await reconnectBoard()).toBeNull();
-  });
-  test('no granted device: null', async () => {
-    vi.stubGlobal('navigator', { hid: { getDevices: async () => [] } });
-    expect(await reconnectBoard()).toBeNull();
-  });
-  test('granted device: reads it and closes it', async () => {
-    const dev = new FakeDevice();
-    vi.stubGlobal('navigator', { hid: { getDevices: async () => [{ ...dev, vendorId: 0x1234 }, dev] } });
-    Object.assign(dev, { vendorId: DEVICE_FILTER.vendorId, productId: DEVICE_FILTER.productId });
-    expect((await reconnectBoard())?.layers).toEqual(fixture.layers);
-    expect(dev.opened).toBe(false);
-  });
-});
-
-// Final review item 4: StrictMode runs the load effect twice; both reads must share one device session.
-describe('single-flight reads', () => {
-  afterEach(() => vi.unstubAllGlobals());
-  test('two reads of the same device at once share one read', async () => {
-    const dev = new FakeDevice();
-    vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
-    const [a, b] = await Promise.all([reconnectBoard(), reconnectBoard()]);
-    expect(a?.layers).toEqual(fixture.layers);
-    expect(b?.layers).toEqual(fixture.layers);
-    expect(dev.opened).toBe(false);
-  });
+describe('keymap reads', () => {
   test('a keymap reply for another offset is ignored', async () => {
     const dev = new FakeDevice();
     dev.staleReplies = true;

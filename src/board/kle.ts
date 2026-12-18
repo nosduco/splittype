@@ -1,4 +1,5 @@
 export interface VialDefinition {
+  name?: string;
   matrix: { rows: number; cols: number };
   /** Labels are optional in a Vial definition: no labels, no layout options. */
   layouts: { labels?: (string | string[])[]; keymap: unknown[][] };
