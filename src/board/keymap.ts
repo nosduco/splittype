@@ -1,7 +1,8 @@
-import { posInfo, type Hand, type KeyPos } from './geometry';
+import type { Hand, KeyPos } from './geometry';
 import { codeToHid, hidToChars, SHIFT_HIDS } from './hidcodes';
-import { decodeKeycode, MOD_SHIFT, tapHid, type Keycode } from './keycodes';
-import { parseKle, type Encoder, type PhysicalKey, type VialDefinition } from './kle';
+import { MOD_SHIFT, tapHid, type Keycode } from './keycodes';
+import type { Encoder, PhysicalKey, VialDefinition } from './kle';
+import { boardFromProfile, lotusProfile } from './profile';
 
 export interface KeymapData {
   rows: number;
@@ -20,6 +21,8 @@ export interface Board {
   keys: BoardKey[];
   byId: Map<string, BoardKey>;
   encoders: Encoder[];
+  /** False when setup found a non-US OS keyboard layout: keys cannot be located, so no technique claims. */
+  layoutTrusted: boolean;
 }
 
 export interface Route {
@@ -29,13 +32,9 @@ export interface Route {
   layerKey: BoardKey | null;
 }
 
+/** The Lotus board from a keymap read and the Lotus definition. */
 export function buildBoard(data: KeymapData, def: VialDefinition): Board {
-  const { keys: phys, encoders } = parseKle(def, data.layoutOptions);
-  const keys: BoardKey[] = phys.map((p) => {
-    const [r, c] = p.id.split(',').map(Number);
-    return { ...posInfo(r, c), phys: p, layers: data.layers.map((layer) => decodeKeycode(layer[r][c])) };
-  });
-  return { keys, byId: new Map(keys.map((k) => [k.id, k])), encoders };
+  return boardFromProfile(lotusProfile(data, def));
 }
 
 function isShiftKey(k: Keycode): boolean {
