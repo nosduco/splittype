@@ -17,6 +17,7 @@ const COUNT_COLORS: [keyof DayCounts, string, string][] = [
   ['wrong-finger', LABEL_TEXT['wrong-finger'], '#facc15'],
   ['stray', LABEL_TEXT.stray, '#a3a3a3'],
   ['rollover', LABEL_TEXT.rollover, '#60a5fa'],
+  ['wrong-key', LABEL_TEXT['wrong-key'], '#71717a'],
   ['transposition', LABEL_TEXT.transposition, '#a78bfa'],
   ['extra', LABEL_TEXT.extra, '#e879f9'],
   ['skipped', LABEL_TEXT.skipped, '#2dd4bf'],

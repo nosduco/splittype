@@ -32,5 +32,5 @@ export function labelWrongKey(
 ): { label: SpatialLabel | null; crossedGap: boolean } {
   if (board.layoutTrusted && expected && typed) return classifySpatial(expected, typed, typedChar, nextExpected);
   if (nextExpected !== null && typedChar === nextExpected) return { label: 'rollover', crossedGap: false };
-  return { label: null, crossedGap: false };
+  return { label: 'wrong-key', crossedGap: false };
 }

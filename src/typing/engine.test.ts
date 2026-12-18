@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { buildBoard } from '../board/profile';
 import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
 import { BS, ch } from '../test/strokes';
+import { attemptsFromResults } from '../stats/keystats';
 import { createEngine, type Engine } from './engine';
 
 const board = testBoard();
@@ -105,12 +106,12 @@ describe('labels only where the board model backs them', () => {
     expect(off.sameHandShift).toBe(false);
   });
 
-  test('an ambiguous wrong key is an error with no label', () => {
+  test('an ambiguous wrong key is an error with no technique label', () => {
     const d = cloneKeymap();
     d.layers[1][7][2] = 0x1b;
     const r = createEngine(buildBoard(d, fixtureDef), 'stop', ['d'], opts).apply(ch('x'))!;
     expect(r.correct).toBe(false);
-    expect(r.label).toBeNull();
+    expect(r.label).toBe('wrong-key');
   });
 
   test('an untrusted OS layout gives no technique flags', () => {
@@ -118,10 +119,19 @@ describe('labels only where the board model backs them', () => {
     const untrusted = { ...board, layoutTrusted: false };
     const r = createEngine(untrusted, 'stop', ['ad'], opts).apply(ch('f'))!;
     expect(r.correct).toBe(false);
-    expect(r.label).toBeNull();
+    expect(r.label).toBe('wrong-key');
     expect(r.drift).toBe(false);
     const free = createEngine(untrusted, 'free', ['ad', 'x'], opts);
     type(free, 'fd ');
-    expect(free.view().committed[0].results[0].label).toBeNull();
+    expect(free.view().committed[0].results[0].label).toBe('wrong-key');
+  });
+
+  test('a wrong key with no technique label still counts as a miss in Endless key stats', () => {
+    const untrusted = { ...board, layoutTrusted: false };
+    const free = createEngine(untrusted, 'free', ['ad', 'x'], opts);
+    type(free, 'fd ');
+    const attempts = attemptsFromResults(free.view().committed[0].results, 'free');
+    expect(attempts.filter((a) => a.key === 'a').map((a) => a.sample.correct)).toEqual([false]);
+    expect(attempts.filter((a) => a.key === 'd').map((a) => a.sample.correct)).toEqual([true]);
   });
 });

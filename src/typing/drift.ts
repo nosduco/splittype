@@ -29,6 +29,7 @@ export function markDrift(items: DriftItem[]): boolean[] {
     const counts =
       isSpatial(item.label) &&
       item.label !== 'rollover' &&
+      item.label !== 'wrong-key' &&
       e !== null &&
       t !== null &&
       e.hand === t.hand &&
