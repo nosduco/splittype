@@ -16,6 +16,8 @@ export interface PressRecorder {
   up(code: string, t: number): void;
   /** The committed press once every key is up and no event arrived for SETTLE_MS; else null. */
   settle(now: number): Press | null;
+  /** Forgets everything held or seen: a release that went to another window never arrives. */
+  reset(): void;
 }
 
 function commit(codes: string[]): Press {
@@ -52,6 +54,10 @@ export function createPressRecorder(): PressRecorder {
       const press = commit(seen);
       seen = [];
       return press;
+    },
+    reset() {
+      seen = [];
+      held.clear();
     },
   };
 }

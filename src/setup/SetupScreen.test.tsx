@@ -150,3 +150,28 @@ test('a board read over Vial starts at the fingers step', () => {
   fireEvent.click(screen.getByText('Looks right'));
   expect(onDone).toHaveBeenCalledWith(initial);
 });
+
+test('a key whose release went elsewhere does not block the pass', () => {
+  const onDone = vi.fn();
+  render(<SetupScreen onDone={onDone} />);
+  startSmall();
+  // Super opens an OS overlay and its keyup never reaches the page
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'MetaLeft', key: 'Meta', cancelable: true }));
+  });
+  act(() => {
+    window.dispatchEvent(new Event('blur'));
+  });
+  hit('KeyA');
+  expect(screen.getByText('Press the lit key (2 of 32)')).toBeTruthy();
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ControlLeft', key: 'Control', cancelable: true }));
+  });
+  fireEvent.click(screen.getByText('Skip: this key types nothing'));
+  hit('KeyB');
+  expect(screen.getByText('Press the lit key (4 of 32)')).toBeTruthy();
+  skip(29);
+  fireEvent.click(screen.getByText('Looks right'));
+  const ordered = pressOrder((onDone.mock.calls[0][0] as BoardProfile).keys);
+  expect(ordered.slice(0, 3).map((k) => k.layers)).toEqual([[0x04], [0], [0x05]]);
+});

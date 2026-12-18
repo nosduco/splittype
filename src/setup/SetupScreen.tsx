@@ -5,7 +5,7 @@ import { hidToChars } from '../board/hidcodes';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
 import { generateShape, SHAPES } from '../board/shapes';
 import { pressOrder } from './order';
-import { createPressRecorder, layoutMismatch } from './recorder';
+import { createPressRecorder, layoutMismatch, type PressRecorder } from './recorder';
 
 type Step = 'shape' | 'press' | 'fingers';
 
@@ -58,6 +58,7 @@ export function SetupScreen({
   const order = useMemo(() => pressOrder(keys), [keys]);
 
   const posRef = useRef(0);
+  const recorder = useRef<PressRecorder | null>(null);
   const orderRef = useRef(order);
   orderRef.current = order;
 
@@ -72,6 +73,7 @@ export function SetupScreen({
   };
 
   const record = (keycode: number) => {
+    recorder.current?.reset();
     const i = posRef.current;
     const target = orderRef.current[i];
     if (!target) return;
@@ -81,6 +83,7 @@ export function SetupScreen({
   };
 
   const back = () => {
+    recorder.current?.reset();
     const i = posRef.current;
     if (i === 0) return;
     const prev = orderRef.current[i - 1];
@@ -91,6 +94,12 @@ export function SetupScreen({
   useEffect(() => {
     if (step !== 'press') return;
     const rec = createPressRecorder();
+    recorder.current = rec;
+    // a key that took focus away (Super, Alt-Tab) never sends its release here
+    const lost = () => rec.reset();
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') rec.reset();
+    };
     // Setup owns the keyboard while it runs: no scrolling, focus moves, or shortcuts behind it.
     const down = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -105,6 +114,8 @@ export function SetupScreen({
     };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
+    window.addEventListener('blur', lost);
+    document.addEventListener('visibilitychange', hidden);
     const tick = setInterval(() => {
       const press = rec.settle(Date.now());
       if (press) record(press.kind === 'key' ? press.keycode : 0);
@@ -112,6 +123,9 @@ export function SetupScreen({
     return () => {
       window.removeEventListener('keydown', down, true);
       window.removeEventListener('keyup', up, true);
+      window.removeEventListener('blur', lost);
+      document.removeEventListener('visibilitychange', hidden);
+      recorder.current = null;
       clearInterval(tick);
     };
     // record reads refs, so the listeners stay valid for the whole pass
