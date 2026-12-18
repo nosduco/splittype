@@ -20,6 +20,9 @@ export const MAX_COMPRESSED = 64 * 1024;
 export const MAX_DEFINITION = 1024 * 1024;
 /** Protocol 6 and up use today's keycodes; older boards would decode wrong. */
 const MIN_PROTOCOL = 6;
+/** Vial matrices are well under this; a bigger one would mean minutes of keymap reads. */
+const MAX_MATRIX = 32;
+const MAX_NAME = 40;
 const PAGE = 32;
 
 const CMD_KEYBOARD_ID = [0xfe, 0x00];
@@ -83,12 +86,23 @@ function parse(text: string): VialDefinition {
   } catch {
     throw new Unreadable('not JSON');
   }
-  const def = d as { matrix?: { rows?: unknown; cols?: unknown }; layouts?: { keymap?: unknown; labels?: unknown } };
-  if (typeof def?.matrix?.rows !== 'number' || typeof def.matrix.cols !== 'number' || !Array.isArray(def.layouts?.keymap)) {
-    throw new Unreadable('missing matrix or keymap');
+  const def = d as { name?: unknown; matrix?: { rows?: unknown; cols?: unknown }; layouts?: { keymap?: unknown; labels?: unknown } };
+  const size = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MAX_MATRIX;
+  if (!size(def?.matrix?.rows) || !size(def.matrix!.cols) || !Array.isArray(def.layouts?.keymap)) {
+    throw new Unreadable('missing or implausible matrix or keymap');
   }
   const labels = Array.isArray(def.layouts.labels) ? def.layouts.labels : [];
-  return { ...(d as VialDefinition), layouts: { ...(d as VialDefinition).layouts, labels } };
+  const name = typeof def.name === 'string' && def.name.trim() ? def.name.trim().slice(0, MAX_NAME) : undefined;
+  const out: VialDefinition = { ...(d as VialDefinition), name, layouts: { ...(d as VialDefinition).layouts, labels } };
+  if (name === undefined) delete out.name;
+  let keys = 0;
+  try {
+    keys = parseKle(out, 0).keys.length;
+  } catch {
+    throw new Unreadable('layout does not parse');
+  }
+  if (keys === 0) throw new Unreadable('layout has no keys');
+  return out;
 }
 
 async function readOnce(client: ViaClient): Promise<VialDefinition> {

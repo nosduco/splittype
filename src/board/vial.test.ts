@@ -17,7 +17,7 @@ import {
   VialError,
   type VialRead,
 } from './vial';
-import { ViaClient } from './webhid';
+import { readKeymap, ViaClient } from './webhid';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(`src/test/fixtures/${name}`));
 const lotusXz = fixture('lotus58-definition.xz');
@@ -85,6 +85,26 @@ test('valid JSON without a keymap is a bad definition', async () => {
 test('a definition without labels gets an empty list', async () => {
   const { definition } = await readVialDefinition(client(board(fixture('no-labels.xz'))));
   expect(definition.layouts.labels).toEqual([]);
+});
+
+test('a matrix too big for a keyboard is a bad definition', async () => {
+  expect((await failure(readVialDefinition(client(board(fixture('huge-matrix.xz')))))).kind).toBe('bad-definition');
+});
+
+test('a layout with no keys is a bad definition', async () => {
+  expect((await failure(readVialDefinition(client(board(fixture('empty-layout.xz')))))).kind).toBe('bad-definition');
+});
+
+test('a name that is not text is dropped, a long one is cut', async () => {
+  expect((await readVialDefinition(client(board(fixture('odd-name.xz'))))).definition.name).toBeUndefined();
+  expect((await readVialDefinition(client(board(fixture('long-name.xz'))))).definition.name).toBe('K'.repeat(40));
+});
+
+test('a board reporting more than 32 layers is not read', async () => {
+  const dev = new FakeDevice();
+  dev.layerCount = 200;
+  await expect(readKeymap(client(dev))).rejects.toThrow('The board reported 200 layers.');
+  expect(dev.sent.filter((r) => r[0] === 0x12)).toHaveLength(0);
 });
 
 test('a missing reply mid-read aborts the whole read', async () => {

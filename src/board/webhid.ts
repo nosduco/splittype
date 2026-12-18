@@ -12,6 +12,8 @@ const CMD_GET_LAYOUT_OPTIONS = [0x02, 0x02];
 const CMD_LAYER_COUNT = 0x11;
 const CMD_KEYMAP_BUFFER = 0x12;
 const MAX_CHUNK = 28;
+/** Vial allows at most 32 layers; more would mean a garbled reply and a very long read. */
+const MAX_LAYERS = 32;
 /** Vial's own command prefix. Only its three reads are allowed: keyboard id, definition size, definition page. */
 const CMD_VIAL = 0xfe;
 const VIAL_READS = [0x00, 0x01, 0x02];
@@ -86,6 +88,7 @@ export async function readKeymap(client: ViaClient, rows = 10, cols = 6): Promis
   const opts = await client.request(CMD_GET_LAYOUT_OPTIONS);
   const layoutOptions = new DataView(opts.buffer, opts.byteOffset).getUint32(2);
   const layerCount = (await client.request([CMD_LAYER_COUNT]))[1];
+  if (layerCount > MAX_LAYERS) throw new Error(`The board reported ${layerCount} layers.`);
   const total = layerCount * rows * cols * 2;
   const bytes = new Uint8Array(total);
   for (let off = 0; off < total; off += MAX_CHUNK) {
