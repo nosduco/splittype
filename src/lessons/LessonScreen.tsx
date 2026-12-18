@@ -27,6 +27,7 @@ import {
   focusKey,
   INITIAL_PROGRESS,
   LESSON_KEYS,
+  progressFromStats,
   slippedKeys,
   unlockGroups,
   unlockedKeys,
@@ -42,7 +43,11 @@ const NGRAM_WINDOW_MS = 30 * 86400000;
 interface Loaded {
   progress: LessonProgress;
   lastLineEnd: number | null;
+  /** The board the saved progress belongs to; null for progress saved before boards had ids. */
+  owner: string | null;
 }
+
+type SavedProgress = LessonProgress & { profileId?: string };
 
 const STATUS_CLASS: Record<KeyStatus, string> = {
   locked: 'text-zinc-700 border-zinc-900',
@@ -61,7 +66,8 @@ export function LessonScreen({
   session?: SessionClock;
   seed?: number;
 }) {
-  const { board } = useKeymap();
+  const { board, profile } = useKeymap();
+  const profileId = profile?.id ?? 'lotus58';
   const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
   const [lineRates, setLineRates] = useState<{ sessionId: string; rate: number }[]>([]);
   const [ngrams, setNgrams] = useState<string[]>([]);
@@ -76,12 +82,27 @@ export function LessonScreen({
   const groups = useMemo(() => unlockGroups(board), [board]);
 
   useEffect(() => {
-    void Promise.all([repo.getKv<LessonProgress>('lessonProgress'), repo.listLines(1)]).then(([progress, lines]) =>
-      setLoaded({ progress: progress ?? INITIAL_PROGRESS, lastLineEnd: lines[0]?.endedAt ?? null }),
+    void Promise.all([repo.getKv<SavedProgress>('lessonProgress'), repo.listLines(1)]).then(([saved, lines]) =>
+      setLoaded({
+        progress: saved ? { groupIndex: saved.groupIndex, stage: saved.stage } : INITIAL_PROGRESS,
+        lastLineEnd: lines[0]?.endedAt ?? null,
+        owner: saved?.profileId ?? null,
+      }),
     );
   }, [repo]);
 
-  const ready = loaded !== null && keyStats.loaded;
+  const loadedAll = loaded !== null && keyStats.loaded;
+  const foreign = loadedAll && loaded.owner !== null && loaded.owner !== profileId;
+  const ready = loadedAll && !foreign;
+
+  // Progress saved on another board: rebuild it from per-key stats, which belong to the letters.
+  useEffect(() => {
+    if (!foreign || !loaded) return;
+    const progress = progressFromStats(groups, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated, loaded.progress);
+    setLoaded({ ...loaded, progress, owner: profileId });
+    void repo.setKv('lessonProgress', { ...progress, profileId } satisfies SavedProgress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foreign]);
   const stage = loaded?.progress.stage;
 
   // Loaded once on entering the stage, from a bounded window, so a long log never stalls the next line.
@@ -150,10 +171,10 @@ export function LessonScreen({
     void repo.addDayTime(localDate(endedAt), active);
 
     const progress = advance(groups, loaded.progress, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated);
-    if (progress !== loaded.progress) void repo.setKv('lessonProgress', progress);
+    if (progress !== loaded.progress) void repo.setKv('lessonProgress', { ...progress, profileId } satisfies SavedProgress);
 
     setSlowDown(accuracy < targetAccuracy ? accuracy : null);
-    setLoaded({ progress, lastLineEnd: endedAt });
+    setLoaded({ progress, lastLineEnd: endedAt, owner: profileId });
     setLineIndex((i) => i + 1);
   }
 

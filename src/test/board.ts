@@ -3,7 +3,7 @@ import defJson from './fixtures/lotus58-definition.json';
 import keymapJson from './fixtures/keymap-2026-12-12.json';
 import type { VialDefinition } from '../board/kle';
 import type { Board, KeymapData } from '../board/keymap';
-import { buildBoard } from '../board/profile';
+import { buildBoard, lotusProfile } from '../board/profile';
 
 export const fixtureDef = defJson as unknown as VialDefinition;
 export const fixtureKeymap = keymapJson as KeymapData;
@@ -13,6 +13,10 @@ export const cloneKeymap = (): KeymapData => structuredClone(fixtureKeymap);
 /** A static keymap context for screen tests. */
 export const keymapValue = (board: Board = testBoard()): KeymapContextValue => ({
   board,
+  profile: lotusProfile(fixtureKeymap, fixtureDef),
+  loaded: true,
+  needsSetup: false,
+  saveProfile: async () => {},
   source: 'snapshot',
   readAt: null,
   version: 0,

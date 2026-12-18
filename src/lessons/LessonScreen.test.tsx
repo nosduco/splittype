@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from '../settings/settings';
 import { keymapValue, testBoard } from '../test/board';
 import { codeForChar } from '../test/strokes';
 import { LessonScreen } from './LessonScreen';
+import { addAttempt, type KeyStat } from '../stats/keystats';
 
 const board = testBoard();
 let dbn = 0;
@@ -146,4 +147,21 @@ test('a pair that keeps slipping becomes a contrast drill in the next line', asy
   expect(screen.queryByText(/Drill/)).toBeNull();
   await finishLine(repo, 0, { want: 'a', hit: 's', times: 2 });
   await waitFor(() => expect(screen.getByText(/Drill/).textContent).toMatch(/a \/ s/));
+});
+
+test('a new board recomputes lesson progress from key stats', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  await repo.setKv('lessonProgress', { groupIndex: 5, stage: 'letters', profileId: 'another-board' });
+  const fast = (char: string) => {
+    let st: KeyStat = { char, samples: [] };
+    for (let i = 0; i < 25; i++) st = addAttempt(st, { t: i, correct: true, latencyMs: 150 });
+    return st;
+  };
+  await repo.saveKeyStats([...'asdfjkl;'].map(fast));
+  const { container } = setup(repo);
+  await waitFor(() => expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('learning'));
+  expect(container.querySelector('[data-strip-key="t"]')?.getAttribute('data-status')).toBe('locked');
+  await waitFor(async () =>
+    expect(await repo.getKv('lessonProgress')).toEqual({ groupIndex: 1, stage: 'letters', profileId: 'lotus58' }),
+  );
 });
