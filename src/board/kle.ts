@@ -84,6 +84,8 @@ export function parseKle(def: VialDefinition, layoutOptions: number): { keys: Ph
   const cur = { x: 0, y: 0, w: 1, h: 1, r: 0, rx: 0, ry: 0, d: false };
 
   for (const row of def.layouts.keymap) {
+    // KLE allows a metadata object (name, author) before the first row
+    if (!Array.isArray(row)) continue;
     for (const item of row) {
       if (typeof item === 'object' && item !== null) {
         const p = item as KleProps;

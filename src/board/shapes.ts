@@ -32,6 +32,13 @@ const FINGERS: Record<5 | 6 | 7, Finger[]> = {
   7: ['pinky', 'pinky', 'ring', 'middle', 'index', 'index', 'index'],
 };
 
+/** The column finger rule for any column count: extra outer columns are pinky, fewer drop the outer ones. */
+export function fingersFor(columns: number): Finger[] {
+  if (columns === 5 || columns === 6 || columns === 7) return FINGERS[columns];
+  if (columns < 5) return FINGERS[5].slice(5 - Math.max(0, columns));
+  return [...new Array<Finger>(columns - 7).fill('pinky'), ...FINGERS[7]];
+}
+
 /** Cosmetic column stagger in key units, by finger: the middle finger sits highest. */
 const COLUMN_DROP: Record<Finger, number> = { pinky: 0.35, ring: 0.12, middle: 0, index: 0.18, thumb: 0 };
 /** Row stagger of a regular keyboard, in key units. */
