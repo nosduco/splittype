@@ -1,3 +1,4 @@
+import type { RowName } from '../board/geometry';
 import { charOfKey, resolveChar, type Board } from '../board/keymap';
 import { isGraduated, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat } from '../stats/keystats';
 
@@ -12,34 +13,84 @@ export interface LessonProgress {
 
 export const INITIAL_PROGRESS: LessonProgress = { groupIndex: 0, stage: 'letters' };
 
-/** Home row first (both pinkies), then inner home keys, top row, bottom row; mirrored pairs. */
-const POSITION_GROUPS: string[][] = [
-  ['2,1', '2,2', '2,3', '2,4', '7,4', '7,3', '7,2', '7,1'],
-  ['2,5', '7,5'],
-  ['1,3', '6,3'],
-  ['1,4', '6,4'],
-  ['1,2', '6,2'],
-  ['1,5', '6,5'],
-  ['1,1', '6,1'],
-  ['3,3', '8,3'],
-  ['3,4', '8,4'],
-  ['3,2', '8,2'],
-  ['3,5', '8,5'],
-  ['3,1', '8,1'],
-  ['6,0'],
+/** Lesson characters this board types on its base layer. Layer characters are not taught. */
+export function lessonKeys(board: Board): string[] {
+  const onBase = new Set(board.keys.map(charOfKey));
+  return LESSON_KEYS.filter((c) => onBase.has(c));
+}
+
+type Slot = [RowName, number[]];
+
+/**
+ * Positions by row and by column counted from the index finger's home column (d = 0, + inward):
+ * the four home fingers, the inner index key, then the top and bottom rows from the strongest
+ * fingers outward. Both hands unlock together.
+ */
+const UNLOCK_ORDER: Slot[] = [
+  ['home', [-3, -2, -1, 0]],
+  ['home', [1]],
+  ['top', [-1]],
+  ['top', [0]],
+  ['top', [-2]],
+  ['top', [1]],
+  ['top', [-3]],
+  ['bottom', [-1]],
+  ['bottom', [0]],
+  ['bottom', [-2]],
+  ['bottom', [1]],
+  ['bottom', [-3]],
 ];
+const LEFTOVER_ROWS: RowName[] = ['top', 'home', 'bottom', 'number', 'extra', 'thumb'];
 
 export function unlockGroups(board: Board): string[][] {
+  const teach = new Set(lessonKeys(board));
+  const indexHome = new Map<string, number>();
+  for (const k of board.keys) {
+    if (k.finger !== 'index' || k.row !== 'home') continue;
+    indexHome.set(k.hand, Math.min(indexHome.get(k.hand) ?? Infinity, k.col));
+  }
+  const slots = board.keys.flatMap((k) => {
+    const ch = charOfKey(k);
+    const home = indexHome.get(k.hand);
+    return ch !== null && teach.has(ch) && home !== undefined ? [{ ch, hand: k.hand, row: k.row, d: k.col - home }] : [];
+  });
+  type Slotted = (typeof slots)[number];
+  // left hand outer to inner, then right hand inner to outer, as the hands sit on the board
+  const ordered = (xs: Slotted[]) => [
+    ...xs.filter((x) => x.hand === 'L').sort((a, b) => a.d - b.d),
+    ...xs.filter((x) => x.hand === 'R').sort((a, b) => b.d - a.d),
+  ];
   const placed = new Set<string>();
-  const groups = POSITION_GROUPS.map((ids) =>
-    ids
-      .map((id) => board.byId.get(id))
-      .map((k) => (k ? charOfKey(k) : null))
-      .filter((c): c is string => c !== null && LESSON_KEYS.includes(c) && !placed.has(c) && (placed.add(c), true)),
-  ).filter((g) => g.length > 0);
-  const rest = LESSON_KEYS.filter((c) => !placed.has(c));
-  if (rest.length) groups.push(rest);
-  return groups;
+  const take = (xs: Slotted[]) =>
+    ordered(xs)
+      .map((x) => x.ch)
+      .filter((c) => !placed.has(c) && (placed.add(c), true));
+  const groups = UNLOCK_ORDER.map(([row, ds]) => take(slots.filter((x) => x.row === row && ds.includes(x.d))));
+  const rest = slots.filter((x) => !placed.has(x.ch));
+  const pairs = [...new Set(rest.map((x) => `${x.row}|${x.d}`))]
+    .map((id) => id.split('|'))
+    .map(([row, d]) => ({ row: row as RowName, d: Number(d) }))
+    .sort((a, b) => LEFTOVER_ROWS.indexOf(a.row) - LEFTOVER_ROWS.indexOf(b.row) || Math.abs(a.d) - Math.abs(b.d));
+  for (const { row, d } of pairs) groups.push(take(rest.filter((x) => x.row === row && x.d === d)));
+  return groups.filter((g) => g.length > 0);
+}
+
+/**
+ * Lesson progress rebuilt from per-key stats, for a board the saved progress does not belong to:
+ * every leading group whose letters are all graduated counts as unlocked.
+ */
+export function progressFromStats(
+  groups: string[][],
+  stats: Map<string, KeyStat>,
+  targetWpm: number,
+  targetAcc: number,
+  everGraduated: Set<string>,
+  prev: LessonProgress,
+): LessonProgress {
+  let done = 0;
+  while (done < groups.length && groups[done].every((k) => isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)))) done++;
+  if (done === groups.length) return { groupIndex: Math.max(0, groups.length - 1), stage: prev.stage };
+  return { groupIndex: Math.min(done, Math.max(0, groups.length - 1)), stage: 'letters' };
 }
 
 export function unlockedKeys(groups: string[][], p: LessonProgress): string[] {

@@ -2,7 +2,16 @@ import { describe, expect, test } from 'vitest';
 import { buildBoard } from '../board/profile';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
-import { advance, focusKey, INITIAL_PROGRESS, slippedKeys, unlockGroups, unlockedKeys } from './curriculum';
+import {
+  advance,
+  focusKey,
+  INITIAL_PROGRESS,
+  lessonKeys,
+  progressFromStats,
+  slippedKeys,
+  unlockGroups,
+  unlockedKeys,
+} from './curriculum';
 
 const board = testBoard();
 const T = { wpm: 35, acc: 0.95 };
@@ -39,6 +48,27 @@ describe('unlockGroups', () => {
     const groups = unlockGroups(buildBoard(data, fixtureDef));
     expect(groups[0][0]).toBe('q');
     expect(groups[6]).toEqual(['a', 'p']);
+  });
+});
+
+test('characters off the base layer are left out of lessons', () => {
+  const data = cloneKeymap();
+  data.layers[0][7][1] = 0x00; // the ; key types nothing
+  const b = buildBoard(data, fixtureDef);
+  expect(lessonKeys(b)).not.toContain(';');
+  expect(unlockGroups(b).flat()).not.toContain(';');
+  expect(lessonKeys(board)).toContain(';');
+});
+
+test('progress resumes after the last fully graduated group', () => {
+  const groups = unlockGroups(board);
+  const stats = graduatedAll([...groups[0], ...groups[1]]);
+  expect(progressFromStats(groups, stats, T.wpm, T.acc, new Set(), INITIAL_PROGRESS)).toEqual({ groupIndex: 2, stage: 'letters' });
+  expect(progressFromStats(groups, new Map(), T.wpm, T.acc, new Set(), { groupIndex: 5, stage: 'letters' })).toEqual(INITIAL_PROGRESS);
+  const all = graduatedAll(groups.flat());
+  expect(progressFromStats(groups, all, T.wpm, T.acc, new Set(), { groupIndex: 0, stage: 'shift' })).toEqual({
+    groupIndex: groups.length - 1,
+    stage: 'shift',
   });
 });
 
