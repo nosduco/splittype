@@ -175,3 +175,37 @@ test('a key whose release went elsewhere does not block the pass', () => {
   const ordered = pressOrder((onDone.mock.calls[0][0] as BoardProfile).keys);
   expect(ordered.slice(0, 3).map((k) => k.layers)).toEqual([[0x04], [0], [0x05]]);
 });
+
+test('mod-tap and layer-tap keys from a Vial board are not reported missing', () => {
+  const hidOf = (c: string) => 0x04 + c.charCodeAt(0) - 97;
+  const codes = [
+    0x2104, // LCTL_T(KC_A)
+    ...'bcdefghijklmnopqrstuvwxy'.split('').map(hidOf),
+    0x221d, // LSFT_T(KC_Z)
+    0x412c, // LT(1, KC_SPC)
+  ];
+  const initial: BoardProfile = {
+    id: 'vial-hrm',
+    name: 'Home row mods',
+    source: 'vial',
+    keys: codes.map((kc, i) => ({
+      id: `0,${i}`,
+      hand: i < 14 ? 'L' : 'R',
+      row: 'home',
+      col: i % 6,
+      finger: 'index',
+      inner: false,
+      cx: i,
+      cy: 1,
+      w: 1,
+      h: 1,
+      rotation: 0,
+      layers: [kc],
+    })),
+    encoders: [],
+    layoutTrusted: true,
+  };
+  render(<SetupScreen initial={initial} onDone={() => {}} />);
+  expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
+  expect(screen.queryByText(/Not found/)).toBeNull();
+});

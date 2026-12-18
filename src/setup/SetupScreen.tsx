@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BoardView } from '../board/BoardView';
 import type { Finger } from '../board/geometry';
-import { hidToChars } from '../board/hidcodes';
+import { charOfKey, shiftKeys, type Board } from '../board/keymap';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
 import { generateShape, SHAPES } from '../board/shapes';
 import { pressOrder } from './order';
@@ -18,21 +18,14 @@ export const LAYOUT_WARNING =
 
 const blank = (keys: ProfileKey[]) => keys.map((k) => ({ ...k, layers: [0] }));
 
-/** Letters, Space and Shift that no key types on the base layer. */
-function missingKeys(keys: ProfileKey[]): string[] {
-  const chars = new Set<string>();
-  let space = false;
-  let shift = false;
-  for (const k of keys) {
-    const kc = k.layers[0] ?? 0;
-    const hid = kc & 0xff;
-    if (kc > 0xff) continue; // shifted or modified keycodes type no plain letter
-    if (hid === 0x2c) space = true;
-    if (hid === 0xe1 || hid === 0xe5) shift = true;
-    const base = hidToChars(hid)?.base;
-    if (base) chars.add(base);
-  }
-  return [...LETTERS.filter((l) => !chars.has(l)), ...(space ? [] : ['Space']), ...(shift ? [] : ['Shift'])];
+/** Letters, Space and Shift that no key types on the base layer (mod-tap and layer-tap keys count by their tap). */
+function missingKeys(board: Board): string[] {
+  const chars = new Set(board.keys.map(charOfKey));
+  return [
+    ...LETTERS.filter((l) => !chars.has(l)),
+    ...(chars.has(' ') ? [] : ['Space']),
+    ...(shiftKeys(board).length ? [] : ['Shift']),
+  ];
 }
 
 export function SetupScreen({
@@ -138,7 +131,7 @@ export function SetupScreen({
   );
   const lit = step === 'press' ? board.byId.get(order[pos]?.id ?? '') : undefined;
   const next = lit ? { key: lit, shift: 'none' as const, layerKey: null } : null;
-  const missing = step === 'fingers' ? missingKeys(keys) : [];
+  const missing = step === 'fingers' ? missingKeys(board) : [];
 
   const cycleFinger = (id: string) =>
     setKeys((ks) =>
