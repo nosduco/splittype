@@ -1,6 +1,6 @@
 # splittype
 
-Personal typing trainer for a Lotus 58 Glow split keyboard (Vial firmware).
+Personal typing trainer for split keyboards, built on Tony's Lotus 58 Glow (Vial firmware).
 
 - Read `SPEC.md` before any work. It is the source of truth for behavior.
 - Board reference data and a read-only dump script live in `docs/board/`.
