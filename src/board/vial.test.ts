@@ -17,7 +17,7 @@ import {
   VialError,
   type VialRead,
 } from './vial';
-import { readKeymap, ViaClient } from './webhid';
+import { BOARD_LOST, readKeymap, ViaClient } from './webhid';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(`src/test/fixtures/${name}`));
 const lotusXz = fixture('lotus58-definition.xz');
@@ -252,6 +252,18 @@ describe('board sessions', () => {
     vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', hid: { requestDevice: async () => [dev] } });
     await expect(connectAnyBoard()).rejects.toThrow(LINUX_OPEN_FAILED);
     expect(LINUX_OPEN_FAILED).toBe('On Linux, Chrome needs permission to read the board. Install the Vial udev rule, then reconnect.');
+  });
+});
+
+describe('unplugged mid-read', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  test('a board lost after opening says so, even on Linux', async () => {
+    const dev = new FakeDevice();
+    dev.vial = { protocol: 6, uid: LOTUS_UID, xz: LOTUS_XZ };
+    dev.failSend = true;
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', hid: { requestDevice: async () => [dev] } });
+    await expect(connectAnyBoard()).rejects.toThrow(BOARD_LOST);
+    expect(BOARD_LOST).toBe('Lost the connection to the board. Plug it in and connect again.');
   });
 });
 

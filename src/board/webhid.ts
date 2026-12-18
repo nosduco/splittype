@@ -27,6 +27,16 @@ function allowed(cmd: number[]): boolean {
   );
 }
 
+export const BOARD_LOST = 'Lost the connection to the board. Plug it in and connect again.';
+
+/** Chrome could not open the device at all (on Linux: no permission without a udev rule). */
+export class DeviceOpenError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'DeviceOpenError';
+  }
+}
+
 /** The board sent no answer in time. */
 export class HidTimeout extends Error {
   constructor() {
@@ -76,9 +86,10 @@ export class ViaClient {
         reject(new HidTimeout());
       }, this.timeoutMs);
       this.device.addEventListener('inputreport', onReport);
-      this.device.sendReport(0, data).catch((err: unknown) => {
+      // the device was open, so a failed send means it went away (unplugged, asleep)
+      this.device.sendReport(0, data).catch(() => {
         done();
-        reject(err instanceof Error ? err : new Error(String(err)));
+        reject(new Error(BOARD_LOST));
       });
     });
   }
@@ -112,7 +123,13 @@ export function isBoard(d: HIDDevice): boolean {
 /** Opens the device if needed, runs `fn`, and closes it again only if this call opened it. */
 export async function withOpenDevice<T>(device: HIDDevice, fn: (client: ViaClient) => Promise<T>): Promise<T> {
   const wasOpen = device.opened;
-  if (!wasOpen) await device.open();
+  if (!wasOpen) {
+    try {
+      await device.open();
+    } catch (err) {
+      throw new DeviceOpenError(err);
+    }
+  }
   try {
     return await fn(new ViaClient(device));
   } finally {

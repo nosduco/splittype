@@ -2,7 +2,7 @@ import { inferKeyPos } from './infer';
 import { parseKle, type VialDefinition } from './kle';
 import type { KeymapData } from './keymap';
 import { lotusProfile, type BoardProfile, type ProfileKey } from './profile';
-import { DEVICE_FILTER, HidTimeout, isBoard, readKeymap, webHidAvailable, withOpenDevice, type ViaClient } from './webhid';
+import { DEVICE_FILTER, DeviceOpenError, HidTimeout, isBoard, readKeymap, webHidAvailable, withOpenDevice, type ViaClient } from './webhid';
 
 export type VialErrorKind = 'via-only' | 'too-old' | 'bad-size' | 'bad-definition' | 'timeout';
 
@@ -169,7 +169,7 @@ function readBoard(device: HIDDevice): Promise<VialRead> {
       return await withOpenDevice(device, run);
     } catch (err) {
       // Chrome on Linux cannot open hidraw devices without a udev rule
-      if (err instanceof DOMException && !device.opened && onLinux()) throw new Error(LINUX_OPEN_FAILED);
+      if (err instanceof DeviceOpenError && onLinux()) throw new Error(LINUX_OPEN_FAILED);
       throw err;
     }
   })().finally(() => inFlight.delete(device));

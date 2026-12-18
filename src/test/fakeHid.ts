@@ -28,6 +28,8 @@ export class FakeDevice {
   productId = LOTUS_PRODUCT;
   /** Like a board Chrome may not open (Linux without the udev rule). */
   failOpen = false;
+  /** Like a board unplugged after it was opened: every send fails. */
+  failSend = false;
   /** Like Chromium: open() and close() reject while another state change is in progress. */
   private changing = false;
   /** Sends a keymap reply for the wrong offset before each real one. */
@@ -66,6 +68,7 @@ export class FakeDevice {
   }
   async sendReport(_reportId: number, data: BufferSource) {
     const req = new Uint8Array(data as ArrayBuffer);
+    if (this.failSend) throw new DOMException('Failed to write the report.', 'NotAllowedError');
     this.sent.push(req);
     if (this.silent) return;
     if (req[0] === 0xfe) return this.vialReply(req);
