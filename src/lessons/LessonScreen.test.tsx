@@ -165,3 +165,16 @@ test('a new board recomputes lesson progress from key stats', async () => {
     expect(await repo.getKv('lessonProgress')).toEqual({ groupIndex: 1, stage: 'letters', profileId: 'lotus58' }),
   );
 });
+
+test('progress saved before boards had ids belongs to the Lotus and is recomputed on another board', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  await repo.setKv('lessonProgress', { groupIndex: 5, stage: 'letters' });
+  const { container } = render(
+    <KeymapContext.Provider value={{ ...keymapValue(), profile: { ...keymapValue().profile!, id: 'manual-x', source: 'manual' } }}>
+      <LessonScreen repo={repo} settings={DEFAULT_SETTINGS} seed={1} />
+    </KeymapContext.Provider>,
+  );
+  await waitFor(() => expect(container.querySelector('[data-strip-key="a"]')?.getAttribute('data-status')).toBe('learning'));
+  expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
+  await waitFor(async () => expect(await repo.getKv('lessonProgress')).toEqual({ groupIndex: 0, stage: 'letters', profileId: 'manual-x' }));
+});

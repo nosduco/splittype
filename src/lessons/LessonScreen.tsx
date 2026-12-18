@@ -43,7 +43,7 @@ const NGRAM_WINDOW_MS = 30 * 86400000;
 interface Loaded {
   progress: LessonProgress;
   lastLineEnd: number | null;
-  /** The board the saved progress belongs to; null for progress saved before boards had ids. */
+  /** The board the saved progress belongs to; null when nothing is saved yet. */
   owner: string | null;
 }
 
@@ -86,7 +86,8 @@ export function LessonScreen({
       setLoaded({
         progress: saved ? { groupIndex: saved.groupIndex, stage: saved.stage } : INITIAL_PROGRESS,
         lastLineEnd: lines[0]?.endedAt ?? null,
-        owner: saved?.profileId ?? null,
+        // progress saved before boards had ids was made on the Lotus (the migration's profile)
+        owner: saved ? (saved.profileId ?? 'lotus58') : null,
       }),
     );
   }, [repo]);
