@@ -1,8 +1,7 @@
 import type { Hand, KeyPos } from './geometry';
 import { codeToHid, hidToChars, SHIFT_HIDS } from './hidcodes';
 import { MOD_SHIFT, tapHid, type Keycode } from './keycodes';
-import type { Encoder, PhysicalKey, VialDefinition } from './kle';
-import { boardFromProfile, lotusProfile } from './profile';
+import type { Encoder, PhysicalKey } from './kle';
 
 export interface KeymapData {
   rows: number;
@@ -23,6 +22,8 @@ export interface Board {
   encoders: Encoder[];
   /** False when setup found a non-US OS keyboard layout: keys cannot be located, so no technique claims. */
   layoutTrusted: boolean;
+  /** Same-hand Shift can only be judged when each hand's Shift sends its own side's code. */
+  shiftChecks: boolean;
 }
 
 export interface Route {
@@ -32,10 +33,6 @@ export interface Route {
   layerKey: BoardKey | null;
 }
 
-/** The Lotus board from a keymap read and the Lotus definition. */
-export function buildBoard(data: KeymapData, def: VialDefinition): Board {
-  return boardFromProfile(lotusProfile(data, def));
-}
 
 function isShiftKey(k: Keycode): boolean {
   if (k.kind === 'basic') return k.mods === 0 && (k.hid === SHIFT_HIDS.L || k.hid === SHIFT_HIDS.R);
@@ -46,7 +43,27 @@ export function shiftKeys(board: Board): BoardKey[] {
   return board.keys.filter((k) => isShiftKey(k.layers[0]));
 }
 
+function shiftSideOf(k: Keycode): Hand | null {
+  if (k.kind === 'basic' && k.mods === 0) return k.hid === SHIFT_HIDS.L ? 'L' : k.hid === SHIFT_HIDS.R ? 'R' : null;
+  if (k.kind === 'modtap' && (k.mods & MOD_SHIFT) !== 0) return (k.mods & 0x10) !== 0 ? 'R' : 'L';
+  return null;
+}
+
+/**
+ * True only when each hand has a non-thumb Shift key and every Shift key sends its own hand's side.
+ * Otherwise the Shift side the browser reports says nothing about which hand pressed it.
+ */
+export function computeShiftChecks(keys: BoardKey[]): boolean {
+  const shifts = keys.flatMap((k) => {
+    const side = shiftSideOf(k.layers[0]);
+    return side ? [{ key: k, side }] : [];
+  });
+  const has = (hand: Hand) => shifts.some((s) => s.key.hand === hand && s.key.finger !== 'thumb');
+  return has('L') && has('R') && shifts.every((s) => s.side === s.key.hand);
+}
+
 function correctShift(board: Board, key: BoardKey): Hand | 'any' {
+  if (!board.shiftChecks) return 'any';
   const opposite: Hand = key.hand === 'L' ? 'R' : 'L';
   return shiftKeys(board).some((k) => k.hand === opposite) ? opposite : 'any';
 }
@@ -104,18 +121,37 @@ export function resolveChar(board: Board, ch: string): Route | null {
   return null;
 }
 
-export function locateStroke(board: Board, code: string, shiftHeld: boolean, prefer?: BoardKey | null): BoardKey | null {
+/**
+ * The key a wrong stroke landed on, for technique labels: the expected key when it sends this code,
+ * else the only candidate (or several that agree on hand, finger and row). Null when candidates
+ * disagree, so no label is claimed.
+ */
+export function spatialKey(board: Board, code: string, shiftHeld: boolean, expected: BoardKey | null): BoardKey | null {
+  const candidates = strokeCandidates(board, code, shiftHeld);
+  if (expected && candidates.includes(expected)) return expected;
+  const [first] = candidates;
+  if (!first) return null;
+  return candidates.every((c) => c.hand === first.hand && c.finger === first.finger && c.row === first.row) ? first : null;
+}
+
+function strokeCandidates(board: Board, code: string, shiftHeld: boolean): BoardKey[] {
   const hid = codeToHid(code);
-  if (hid === null) return null;
+  if (hid === null) return [];
   const layerCount = board.keys[0]?.layers.length ?? 0;
   const candidates: BoardKey[] = [];
   for (let layer = 0; layer < layerCount; layer++) {
     for (const key of board.keys) {
       const kc = key.layers[layer];
+      if (!kc) continue;
       const sends = kc.kind === 'gesc' ? (shiftHeld ? 0x35 : 0x29) : tapHid(kc);
       if (sends === hid && !candidates.includes(key)) candidates.push(key);
     }
   }
+  return candidates;
+}
+
+export function locateStroke(board: Board, code: string, shiftHeld: boolean, prefer?: BoardKey | null): BoardKey | null {
+  const candidates = strokeCandidates(board, code, shiftHeld);
   if (prefer && candidates.includes(prefer)) return prefer;
   return candidates[0] ?? null;
 }

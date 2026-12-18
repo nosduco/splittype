@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { testBoard } from '../test/board';
+import { buildBoard } from '../board/profile';
+import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
 import { BS, ch } from '../test/strokes';
 import { createEngine, type Engine } from './engine';
 
@@ -90,5 +91,37 @@ describe('stop mode: restart the word after a mistake', () => {
     for (const c of 'sad') e.apply(ch(c));
     e.apply(ch('l'));
     expect(e.nextChar()).toBe('s');
+  });
+});
+
+describe('labels only where the board model backs them', () => {
+  test('no same-hand Shift label when Shift checks are off', () => {
+    const on = createEngine(board, 'stop', ['A'], opts).apply(ch('A', 'L'))!;
+    expect(on.sameHandShift).toBe(true);
+    const d = cloneKeymap();
+    d.layers[0][8][0] = 0xe1;
+    const off = createEngine(buildBoard(d, fixtureDef), 'stop', ['A'], opts).apply(ch('A', 'L'))!;
+    expect(off.correct).toBe(true);
+    expect(off.sameHandShift).toBe(false);
+  });
+
+  test('an ambiguous wrong key is an error with no label', () => {
+    const d = cloneKeymap();
+    d.layers[1][7][2] = 0x1b;
+    const r = createEngine(buildBoard(d, fixtureDef), 'stop', ['d'], opts).apply(ch('x'))!;
+    expect(r.correct).toBe(false);
+    expect(r.label).toBeNull();
+  });
+
+  test('an untrusted OS layout gives no technique flags', () => {
+    expect(createEngine(board, 'stop', ['ad'], opts).apply(ch('f'))!.label).toBe('wrong-finger');
+    const untrusted = { ...board, layoutTrusted: false };
+    const r = createEngine(untrusted, 'stop', ['ad'], opts).apply(ch('f'))!;
+    expect(r.correct).toBe(false);
+    expect(r.label).toBeNull();
+    expect(r.drift).toBe(false);
+    const free = createEngine(untrusted, 'free', ['ad', 'x'], opts);
+    type(free, 'fd ');
+    expect(free.view().committed[0].results[0].label).toBeNull();
   });
 });

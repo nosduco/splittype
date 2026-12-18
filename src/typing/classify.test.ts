@@ -23,3 +23,10 @@ test('stray: other finger and other row', () => {
 test('rollover: typed the next expected char', () => {
   expect(classifySpatial(k('h'), k('e'), 'e', 'e').label).toBe('rollover');
 });
+
+test('crossing the gap uses the inner flag, not the column number', () => {
+  const a = { ...k('b'), col: 5, inner: false };
+  const b = { ...k('n'), col: 5, inner: false };
+  expect(classifySpatial(a, b, 'n', null).crossedGap).toBe(false);
+  expect(classifySpatial({ ...a, inner: true }, { ...b, inner: true }, 'n', null).crossedGap).toBe(true);
+});

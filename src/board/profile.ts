@@ -1,7 +1,7 @@
 import { posInfo, type KeyPos } from './geometry';
 import { decodeKeycode } from './keycodes';
 import { parseKle, type Encoder, type VialDefinition } from './kle';
-import type { Board, BoardKey, KeymapData } from './keymap';
+import { computeShiftChecks, type Board, type BoardKey, type KeymapData } from './keymap';
 
 export type ShapeKind = 'row-split' | 'columns-number' | 'columns' | 'thumb-cluster';
 
@@ -58,7 +58,18 @@ export function boardFromProfile(p: BoardProfile): Board {
     phys: { id: k.id, cx: k.cx, cy: k.cy, w: k.w, h: k.h, rotation: k.rotation },
     layers: k.layers.map(decodeKeycode),
   }));
-  return { keys, byId: new Map(keys.map((k) => [k.id, k])), encoders: p.encoders, layoutTrusted: p.layoutTrusted };
+  return {
+    keys,
+    byId: new Map(keys.map((k) => [k.id, k])),
+    encoders: p.encoders,
+    layoutTrusted: p.layoutTrusted,
+    shiftChecks: computeShiftChecks(keys),
+  };
+}
+
+/** The Lotus board from a keymap read and the Lotus definition. */
+export function buildBoard(data: KeymapData, def: VialDefinition): Board {
+  return boardFromProfile(lotusProfile(data, def));
 }
 
 export function lotusProfile(data: KeymapData, def: VialDefinition): BoardProfile {

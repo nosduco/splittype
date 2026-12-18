@@ -51,7 +51,8 @@ export function BoardView({
   heatmap: Map<string, number> | null;
 }) {
   if (!visible) return null;
-  const lit = highlighted(board, next, statuses, hesitating);
+  // With a non-US OS layout the app cannot tell which key types what: no hints, no legends.
+  const lit = board.layoutTrusted ? highlighted(board, next, statuses, hesitating) : new Set<string>();
   const maxX = Math.max(...board.keys.map((k) => k.phys.cx + k.phys.w / 2)) + 0.3;
   const maxY = Math.max(...board.keys.map((k) => k.phys.cy + k.phys.h / 2)) + 0.4;
   return (
@@ -66,7 +67,7 @@ export function BoardView({
       ))}
       {board.keys.map((key) => {
         const ch = charOfKey(key);
-        const hideLegend = ch !== null && ch !== ' ' && statuses.get(ch) === 'graduated';
+        const hideLegend = !board.layoutTrusted || (ch !== null && ch !== ' ' && statuses.get(ch) === 'graduated');
         const isLit = lit.has(key.id);
         const color = FINGER_COLOR[key.finger];
         const heat = heatmap?.get(key.id);

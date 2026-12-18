@@ -1,6 +1,6 @@
-import { locateStroke, resolveChar, type Board, type BoardKey } from '../board/keymap';
+import { resolveChar, spatialKey, type Board, type BoardKey } from '../board/keymap';
 import { labelWord, type LabeledStroke } from './align';
-import { classifySpatial } from './classify';
+import { labelWrongKey } from './classify';
 import { markDrift } from './drift';
 import type { Label, Stroke } from './types';
 
@@ -103,7 +103,7 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     if (expected === null) return { shifted: false, sameHandShift: false };
     const r = route(expected);
     if (!r || r.shift === 'none') return { shifted: false, sameHandShift: false };
-    if (r.shift === 'any' || stroke.ch !== expected) return { shifted: true, sameHandShift: false };
+    if (r.shift === 'any' || stroke.ch !== expected || !board.layoutTrusted) return { shifted: true, sameHandShift: false };
     const wrongSide = r.shift === 'L' ? 'R' : 'L';
     return { shifted: true, sameHandShift: stroke.shiftSide === wrongSide };
   }
@@ -127,6 +127,7 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
   }
 
   function updateDrift(current: StrokeResult[]) {
+    if (!board.layoutTrusted) return;
     const window = [...recentChars, ...current].slice(-DRIFT_WINDOW);
     const flags = markDrift(window);
     const offset = window.length - current.length;
@@ -232,18 +233,16 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     const expected = atSpace ? ' ' : target[stopPos];
     const next = atSpace ? (words[wordIndex + 1]?.[0] ?? null) : (target[stopPos + 1] ?? (isLastWord ? null : ' '));
     const expectedKey = route(expected)?.key ?? null;
-    const typedKey = locateStroke(board, stroke.code, stroke.shiftSide !== 'none', expectedKey);
+    const typedKey = spatialKey(board, stroke.code, stroke.shiftSide !== 'none', expectedKey);
     const { shifted, sameHandShift } = shiftInfo(expected, stroke);
     const typedRight = stroke.ch === expected;
     const correct = typedRight && !(opts.strictShift && sameHandShift);
     let label: Label | null = null;
     let crossedGap = false;
-    if (!typedRight && expectedKey && typedKey) {
-      const c = classifySpatial(expectedKey, typedKey, stroke.ch ?? '', next);
+    if (!typedRight) {
+      const c = labelWrongKey(board, expectedKey, typedKey, stroke.ch ?? '', next);
       label = c.label;
       crossedGap = c.crossedGap;
-    } else if (!typedRight) {
-      label = 'stray';
     }
     const result: StrokeResult = {
       stroke,

@@ -2,7 +2,8 @@ import type { KeymapContextValue } from '../app/KeymapContext';
 import defJson from './fixtures/lotus58-definition.json';
 import keymapJson from './fixtures/keymap-2026-12-12.json';
 import type { VialDefinition } from '../board/kle';
-import { buildBoard, type Board, type KeymapData } from '../board/keymap';
+import type { Board, KeymapData } from '../board/keymap';
+import { buildBoard } from '../board/profile';
 
 export const fixtureDef = defJson as unknown as VialDefinition;
 export const fixtureKeymap = keymapJson as KeymapData;

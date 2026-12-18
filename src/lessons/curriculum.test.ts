@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildBoard } from '../board/keymap';
+import { buildBoard } from '../board/profile';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
 import { advance, focusKey, INITIAL_PROGRESS, slippedKeys, unlockGroups, unlockedKeys } from './curriculum';

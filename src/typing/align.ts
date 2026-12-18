@@ -1,5 +1,5 @@
-import { locateStroke, resolveChar, type Board, type BoardKey } from '../board/keymap';
-import { classifySpatial } from './classify';
+import { resolveChar, spatialKey, type Board, type BoardKey } from '../board/keymap';
+import { labelWrongKey } from './classify';
 import type { Label, Stroke } from './types';
 
 export interface LabeledStroke {
@@ -42,7 +42,7 @@ export function labelWord(board: Board, target: string, strokes: Stroke[], commi
     const p = buffer.length;
     const expected = p < target.length ? target[p] : null;
     const expectedKey = expected !== null ? (resolveChar(board, expected)?.key ?? null) : null;
-    const typedKey = locateStroke(board, stroke.code, stroke.shiftSide !== 'none', expectedKey);
+    const typedKey = spatialKey(board, stroke.code, stroke.shiftSide !== 'none', expectedKey);
     const entry: LabeledStroke = {
       strokeIndex,
       pos: p,
@@ -64,13 +64,11 @@ export function labelWord(board: Board, target: string, strokes: Stroke[], commi
         runStart = p;
         if (p > 0 && typed === buffer[p - 1]) {
           entry.label = 'extra';
-        } else if (expectedKey && typedKey) {
+        } else {
           const next = p + 1 < target.length ? target[p + 1] : null;
-          const c = classifySpatial(expectedKey, typedKey, typed, next);
+          const c = labelWrongKey(board, expectedKey, typedKey, typed, next);
           entry.label = c.label;
           entry.crossedGap = c.crossedGap;
-        } else {
-          entry.label = 'stray';
         }
       }
     } else if (p > 0 && buffer[p - 1] === target[p] && typed === target[p - 1]) {

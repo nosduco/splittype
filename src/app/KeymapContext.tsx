@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import defJson from '../board/data/lotus58-definition.json';
 import snapshotJson from '../board/data/keymap-snapshot.json';
-import { buildBoard, type Board, type KeymapData } from '../board/keymap';
+import type { Board, KeymapData } from '../board/keymap';
+import { buildBoard } from '../board/profile';
 import type { VialDefinition } from '../board/kle';
 import { connectBoard, reconnectBoard, webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';

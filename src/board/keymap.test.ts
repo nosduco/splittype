@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
-import { buildBoard, locateStroke, resolveChar } from './keymap';
+import { locateStroke, resolveChar, spatialKey } from './keymap';
+import { buildBoard } from './profile';
 
 const board = testBoard();
 
@@ -42,4 +43,35 @@ test('locateStroke', () => {
   expect(locateStroke(board, 'Slash', false)?.id).toBe('6,0');
   expect(locateStroke(board, 'F13', false)).toBeNull();
   expect(locateStroke(board, 'MediaPlayPause', false)).toBeNull();
+});
+
+describe('shift-side checks', () => {
+  test('are on for the Lotus', () => {
+    expect(testBoard().shiftChecks).toBe(true);
+  });
+
+  test('the same Shift on both hands turns them off and any Shift is correct', () => {
+    const d = cloneKeymap();
+    d.layers[0][8][0] = 0xe1;
+    const b = buildBoard(d, fixtureDef);
+    expect(b.shiftChecks).toBe(false);
+    expect(resolveChar(b, 'A')!.shift).toBe('any');
+  });
+
+  test('Shift only on a thumb turns them off', () => {
+    const d = cloneKeymap();
+    d.layers[0][3][0] = 0x00;
+    d.layers[0][4][1] = 0xe1;
+    expect(buildBoard(d, fixtureDef).shiftChecks).toBe(false);
+  });
+});
+
+test('an ambiguous key gives no spatial key', () => {
+  const d = cloneKeymap();
+  d.layers[1][7][2] = 0x1b; // x, also on a right-hand key on layer 1
+  const b = buildBoard(d, fixtureDef);
+  const key = (c: string) => resolveChar(b, c)!.key;
+  expect(spatialKey(b, 'KeyX', false, key('d'))).toBeNull();
+  expect(spatialKey(b, 'KeyS', false, key('d'))!.id).toBe(key('s').id);
+  expect(spatialKey(b, 'KeyX', false, key('x'))!.id).toBe(key('x').id);
 });

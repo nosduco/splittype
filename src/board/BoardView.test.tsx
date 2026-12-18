@@ -48,3 +48,13 @@ describe('BoardView', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 });
+
+test('an untrusted layout shows no next key and no legends', () => {
+  const { key, container } = setup({
+    board: { ...board, layoutTrusted: false },
+    next: route('a'),
+    statuses: new Map([['a', 'learning']]),
+  });
+  expect(key('2,1').dataset.highlight).toBeUndefined();
+  expect(container.querySelectorAll('text')).toHaveLength(0);
+});
