@@ -20,6 +20,9 @@ export const MAX_COMPRESSED = 64 * 1024;
 export const MAX_DEFINITION = 1024 * 1024;
 /** Protocol 6 and up use today's keycodes; older boards would decode wrong. */
 const MIN_PROTOCOL = 6;
+/** Vial is at protocol 6; a number this large is not a keyboard id. */
+const MAX_PROTOCOL = 255;
+const RETRY_PAUSE_MS = 100;
 /** Vial matrices are well under this; a bigger one would mean minutes of keymap reads. */
 const MAX_MATRIX = 32;
 const MAX_NAME = 40;
@@ -118,19 +121,27 @@ async function readOnce(client: ViaClient): Promise<VialDefinition> {
  * A garbled definition is read once more before giving up.
  */
 export async function readVialDefinition(client: ViaClient): Promise<{ protocol: number; uid: string; definition: VialDefinition }> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await readAll(client);
+    } catch (err) {
+      // a timeout means the board is gone; anything else may be another app's reply landing in ours
+      const retryable = err instanceof Unreadable || (err instanceof VialError && err.kind !== 'timeout');
+      if (!retryable) throw err;
+      if (attempt >= 1) throw err instanceof Unreadable ? new VialError('bad-definition', 'The board sent a layout that could not be read.') : err;
+      // replies still on their way arrive while nothing listens, so the next read starts in step
+      await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
+    }
+  }
+}
+
+async function readAll(client: ViaClient): Promise<{ protocol: number; uid: string; definition: VialDefinition }> {
   const id = await ask(client, CMD_KEYBOARD_ID);
   if (id[0] === 0xff) throw new VialError('via-only', 'This board uses VIA, not Vial. Set it up by shape instead.');
   const protocol = u32(id, 0);
+  if (protocol > MAX_PROTOCOL) throw new Unreadable(`implausible protocol ${protocol}`);
   if (protocol < MIN_PROTOCOL) throw new VialError('too-old', "This board's firmware is too old for auto-detect. Set it up by shape instead.");
-  const uid = hex(id.slice(4, 12));
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return { protocol, uid, definition: await readOnce(client) };
-    } catch (err) {
-      if (!(err instanceof Unreadable)) throw err;
-      if (attempt >= 1) throw new VialError('bad-definition', 'The board sent a layout that could not be read.');
-    }
-  }
+  return { protocol, uid: hex(id.slice(4, 12)), definition: await readOnce(client) };
 }
 
 /** Everything one connect learns about a Vial board. */

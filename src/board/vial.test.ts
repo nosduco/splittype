@@ -107,6 +107,22 @@ test('a board reporting more than 32 layers is not read', async () => {
   expect(dev.sent.filter((r) => r[0] === 0x12)).toHaveLength(0);
 });
 
+test("another app's reply taken as the keyboard id is read again", async () => {
+  const dev = board(lotusXz);
+  dev.strayBefore = [0x00];
+  const out = await readVialDefinition(client(dev));
+  expect(out.uid).toBe('123456789abcdef0');
+  expect(out.protocol).toBe(6);
+  expect(dev.sent.filter((r) => r[0] === 0xfe && r[1] === 0x00)).toHaveLength(2);
+});
+
+test("another app's reply taken as the size is read again", async () => {
+  const dev = board(lotusXz);
+  dev.strayBefore = [0x01];
+  expect((await readVialDefinition(client(dev))).definition).toEqual(lotusJson);
+  expect(sizeReads(dev)).toBe(2);
+});
+
 test('a missing reply mid-read aborts the whole read', async () => {
   const dev = board(lotusXz);
   dev.dropPage = 3;

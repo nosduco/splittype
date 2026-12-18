@@ -36,6 +36,8 @@ export class FakeDevice {
   vial: { protocol: number; uid: Uint8Array; xz: Uint8Array } | 'via' | undefined;
   /** A definition page that never gets an answer, like a board unplugged mid-read. */
   dropPage: number | null = null;
+  /** Vial subcommands (0x00 id, 0x01 size) whose next answer is preceded once by another app's reply. */
+  strayBefore: number[] = [];
   /** Overrides the layer count the board reports. */
   layerCount: number | null = null;
   collections = [{ usagePage: DEVICE_FILTER.usagePage, usage: DEVICE_FILTER.usage }];
@@ -92,6 +94,13 @@ export class FakeDevice {
   }
   /** No command echo, like real Vial firmware. */
   private vialReply(req: Uint8Array) {
+    const stray = this.strayBefore.indexOf(req[1]);
+    if (stray >= 0) {
+      this.strayBefore.splice(stray, 1);
+      const junk = new Uint8Array(32).fill(0xee);
+      junk.set([0x12, 0x00, 0x1c, 0x1c]);
+      this.reply(junk);
+    }
     const res = new Uint8Array(32);
     const v = this.vial;
     if (!v || v === 'via') {
