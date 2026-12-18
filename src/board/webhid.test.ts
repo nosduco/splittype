@@ -24,7 +24,15 @@ describe('ViaClient', () => {
     await expect(c.request([0x05, 0, 0, 0, 0x04])).rejects.toThrow(/not allowed/);
     await expect(c.request([0x03, 0x02])).rejects.toThrow(/not allowed/);
     await expect(c.request([0x02, 0x03])).rejects.toThrow(/not allowed/);
-    await expect(c.request([0xfe, 0x00])).rejects.toThrow(/not allowed/);
+    expect(dev.sent).toHaveLength(0);
+  });
+  test('0xFE 0x04 and 0x01 are not allowed', async () => {
+    const dev = new FakeDevice();
+    const c = new ViaClient(asDevice(dev));
+    await expect(c.request([0xfe, 0x04])).rejects.toThrow(/not allowed/);
+    await expect(c.request([0xfe, 0x05, 0, 0])).rejects.toThrow(/not allowed/);
+    await expect(c.request([0xfe])).rejects.toThrow(/not allowed/);
+    await expect(c.request([0x01])).rejects.toThrow(/not allowed/);
     expect(dev.sent).toHaveLength(0);
   });
   test('times out when the board does not answer', async () => {

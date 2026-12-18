@@ -11,9 +11,25 @@ const CMD_GET_LAYOUT_OPTIONS = [0x02, 0x02];
 const CMD_LAYER_COUNT = 0x11;
 const CMD_KEYMAP_BUFFER = 0x12;
 const MAX_CHUNK = 28;
+/** Vial's own command prefix. Only its three reads are allowed: keyboard id, definition size, definition page. */
+const CMD_VIAL = 0xfe;
+const VIAL_READS = [0x00, 0x01, 0x02];
 
 function allowed(cmd: number[]): boolean {
-  return cmd[0] === CMD_LAYER_COUNT || cmd[0] === CMD_KEYMAP_BUFFER || (cmd[0] === 0x02 && cmd[1] === 0x02);
+  return (
+    cmd[0] === CMD_LAYER_COUNT ||
+    cmd[0] === CMD_KEYMAP_BUFFER ||
+    (cmd[0] === 0x02 && cmd[1] === 0x02) ||
+    (cmd[0] === CMD_VIAL && VIAL_READS.includes(cmd[1]))
+  );
+}
+
+/** The board sent no answer in time. */
+export class HidTimeout extends Error {
+  constructor() {
+    super('Board did not answer (timeout)');
+    this.name = 'HidTimeout';
+  }
 }
 
 export class ViaClient {
@@ -24,7 +40,10 @@ export class ViaClient {
     private timeoutMs = 1000,
   ) {}
 
-  /** Sends one read command and resolves with the board's 32-byte answer. Requests run one at a time. */
+  /**
+   * Sends one read command and resolves with the board's 32-byte answer. Requests run one at a time.
+   * Vial replies do not echo the command, so for those the next report is the answer.
+   */
   request(cmd: number[]): Promise<Uint8Array> {
     if (!allowed(cmd)) return Promise.reject(new Error(`HID command 0x${(cmd[0] ?? 0).toString(16)} not allowed`));
     const run = () => this.send(cmd);
@@ -43,7 +62,7 @@ export class ViaClient {
       };
       const onReport = (e: HIDInputReportEvent) => {
         const res = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
-        if (res[0] !== cmd[0]) return;
+        if (cmd[0] !== CMD_VIAL && res[0] !== cmd[0]) return;
         // A keymap reply echoes its offset; one for another offset is stale and must not be used.
         if (cmd[0] === CMD_KEYMAP_BUFFER && (res[1] !== cmd[1] || res[2] !== cmd[2])) return;
         done();
@@ -51,7 +70,7 @@ export class ViaClient {
       };
       const timer = setTimeout(() => {
         done();
-        reject(new Error('Board did not answer (timeout)'));
+        reject(new HidTimeout());
       }, this.timeoutMs);
       this.device.addEventListener('inputreport', onReport);
       this.device.sendReport(0, data).catch((err: unknown) => {

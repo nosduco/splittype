@@ -13,6 +13,10 @@ export class FakeDevice {
   private changing = false;
   /** Sends a keymap reply for the wrong offset before each real one. */
   staleReplies = false;
+  /** Answers Vial's 0xFE reads like a Vial board, or like a VIA-only board (0xFF). Unset: VIA-only. */
+  vial: { protocol: number; uid: Uint8Array; xz: Uint8Array } | 'via' | undefined;
+  /** A definition page that never gets an answer, like a board unplugged mid-read. */
+  dropPage: number | null = null;
   collections = [{ usagePage: DEVICE_FILTER.usagePage, usage: DEVICE_FILTER.usage }];
   private listeners = new Set<Listener>();
   constructor(private silent = false) {}
@@ -40,6 +44,7 @@ export class FakeDevice {
     const req = new Uint8Array(data as ArrayBuffer);
     this.sent.push(req);
     if (this.silent) return;
+    if (req[0] === 0xfe) return this.vialReply(req);
     const res = new Uint8Array(32);
     res.set(req.slice(0, 4));
     if (req[0] === 0x02) new DataView(res.buffer).setUint32(2, fixture.layoutOptions);
@@ -58,7 +63,31 @@ export class FakeDevice {
       stale.fill(0xee, 4);
       setTimeout(() => this.listeners.forEach((fn) => fn({ data: new DataView(stale.buffer) })), 0);
     }
+    this.reply(res);
+  }
+  private reply(res: Uint8Array) {
     setTimeout(() => this.listeners.forEach((fn) => fn({ data: new DataView(res.buffer) })), 0);
+  }
+  /** No command echo, like real Vial firmware. */
+  private vialReply(req: Uint8Array) {
+    const res = new Uint8Array(32);
+    const v = this.vial;
+    if (!v || v === 'via') {
+      res[0] = 0xff;
+      return this.reply(res);
+    }
+    const view = new DataView(res.buffer);
+    if (req[1] === 0x00) {
+      view.setUint32(0, v.protocol, true);
+      res.set(v.uid, 4);
+    }
+    if (req[1] === 0x01) view.setUint32(0, v.xz.length, true);
+    if (req[1] === 0x02) {
+      const page = new DataView(req.buffer, req.byteOffset).getUint32(2, true);
+      if (page === this.dropPage) return;
+      res.set(v.xz.slice(page * 32, page * 32 + 32));
+    }
+    this.reply(res);
   }
 }
 
