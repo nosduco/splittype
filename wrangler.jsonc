@@ -1,0 +1,8 @@
+// Cloudflare Workers static-assets deploy: the built site in dist/, no server code.
+{
+  "name": "splittype",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./dist"
+  }
+}
