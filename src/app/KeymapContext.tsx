@@ -7,7 +7,8 @@ import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
-import { VIA_CATALOG_DOWN } from '../board/via';
+import { CatalogError } from '../board/catalog';
+import { matchVia, VIA_CATALOG_DOWN, type ViaDevice, type ViaMatch } from '../board/via';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';
@@ -40,6 +41,16 @@ export interface KeymapContextValue {
   skipSetup(): Promise<void>;
   /** QMK's catalog, one instance so setup screens share its cache. */
   catalog: Catalog;
+  /** A VIA board picked in Chrome, waiting for setup to find its catalog entry. */
+  pendingVia: PendingVia | null;
+  closeVia(): void;
+}
+
+/** A connected VIA board and what the catalog said about its USB id. */
+export interface PendingVia {
+  device: ViaDevice;
+  trusted: boolean;
+  match: ViaMatch;
 }
 
 export interface HidAccess {
@@ -50,14 +61,20 @@ export interface HidAccess {
   layoutTrusted(): Promise<boolean>;
 }
 
-const BROWSER_HID: HidAccess = {
-  get available() {
-    return webHidAvailable();
-  },
-  connect: () => connectAnyBoard(),
-  reconnect: reconnectProfileBoard,
-  layoutTrusted: osLayoutTrusted,
-};
+/** The browser's WebHID. `forceVia` (dev only) treats any board as VIA. */
+export function browserHid(opts: { forceVia?: boolean } = {}): HidAccess {
+  return {
+    get available() {
+      return webHidAvailable();
+    },
+    connect: () => connectAnyBoard(opts),
+    reconnect: reconnectProfileBoard,
+    layoutTrusted: osLayoutTrusted,
+  };
+}
+
+/** Module-level so the provider's effects see the same instance on every render. */
+const BROWSER_HID = browserHid();
 
 export const sameKeymap = (a: KeymapData, b: KeymapData) =>
   a.rows === b.rows && a.cols === b.cols && a.layoutOptions === b.layoutOptions && JSON.stringify(a.layers) === JSON.stringify(b.layers);
@@ -86,6 +103,7 @@ interface State {
   version: number;
   error: string | null;
   pendingSetup: BoardProfile | null;
+  pendingVia: PendingVia | null;
 }
 
 /** Until a board is saved the app still needs a board model: the bundled Lotus. */
@@ -115,6 +133,7 @@ export function KeymapProvider({
     version: 0,
     error: null,
     pendingSetup: null,
+    pendingVia: null,
   });
   const current = useRef<BoardProfile | null>(null);
 
@@ -175,26 +194,32 @@ export function KeymapProvider({
       async connect() {
         try {
           const result = await hid.connect();
-          // VIA boards get their own setup step (next task); until then they say the catalog is needed
-          if (result.kind === 'via') return setState((s) => ({ ...s, error: VIA_CATALOG_DOWN }));
+          if (result.kind === 'via') {
+            const trusted = await hid.layoutTrusted();
+            const match = await matchVia(result.device, catalog);
+            setState((s) => ({ ...s, pendingVia: { device: result.device, trusted, match }, pendingSetup: null, error: null }));
+            return;
+          }
           const { read } = result;
           const trusted = await hid.layoutTrusted();
           const prev = current.current;
           const next = profileFromVial(read, prev, trusted);
           // the profile's own board refreshes in place; any other board is confirmed first
           if (prev && next.id === prev.id) saveRead(read, next);
-          else setState((s) => ({ ...s, pendingSetup: next, error: null }));
+          else setState((s) => ({ ...s, pendingSetup: next, pendingVia: null, error: null }));
         } catch (err) {
-          setState((s) => ({ ...s, error: message(err) }));
+          setState((s) => ({ ...s, error: err instanceof CatalogError ? VIA_CATALOG_DOWN : message(err) }));
         }
       },
+      pendingVia: state.pendingVia,
+      closeVia: () => setState((s) => ({ ...s, pendingVia: null })),
       async saveProfile(p) {
-        setProfile(p, { pendingSetup: null, error: null });
+        setProfile(p, { pendingSetup: null, pendingVia: null, error: null });
         await saveProfileTo(repo, p);
       },
       async skipSetup() {
         const p = standardKeyboard(await hid.layoutTrusted());
-        setProfile(p, { pendingSetup: null, error: null });
+        setProfile(p, { pendingSetup: null, pendingVia: null, error: null });
         await saveProfileTo(repo, p);
       },
     }),

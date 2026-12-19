@@ -20,6 +20,8 @@ export const keymapValue = (board: Board = testBoard()): KeymapContextValue => (
   saveProfile: async () => {},
   skipSetup: async () => {},
   catalog: fixtureCatalog(),
+  pendingVia: null,
+  closeVia: () => {},
   source: 'snapshot',
   readAt: null,
   version: 0,

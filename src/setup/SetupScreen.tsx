@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BoardView } from '../board/BoardView';
 import type { Finger } from '../board/geometry';
-import { charOfKey, shiftKeys, type Board } from '../board/keymap';
+import { charOfKey, shiftKeys, type Board, type KeymapData } from '../board/keymap';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
 import { generateShape, SHAPES } from '../board/shapes';
 import { CATALOG_DOWN, type Catalog } from '../board/catalog';
-import { BAD_LAYOUT, largestLayout, profileFromQmk, QmkError, type QmkBoard } from '../board/qmk';
+import { BAD_LAYOUT, largestLayout, profileFromQmk, QmkError } from '../board/qmk';
 import { pressOrder } from './order';
 import { createPressRecorder, layoutMismatch, type PressRecorder } from './recorder';
 import { StartStep } from './StartStep';
+import { ViaStep, type Picked, type ViaReady } from './ViaStep';
+import type { PendingVia } from '../app/KeymapContext';
+import type { ViaMatch } from '../board/via';
 
-type Step = 'start' | 'shape' | 'press' | 'fingers';
+type Step = 'start' | 'via' | 'shape' | 'press' | 'fingers';
 
-/** A board picked from QMK's catalog, and which of its layouts is drawn. */
-interface Picked {
-  board: QmkBoard;
-  layout: string;
-}
+export const VIA_WRONG = 'Wrong board? Find it again';
 
 const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -41,6 +40,7 @@ function missingKeys(board: Board): string[] {
 
 export function SetupScreen({
   initial,
+  via,
   catalog,
   onDone,
   onCancel,
@@ -50,6 +50,8 @@ export function SetupScreen({
 }: {
   /** A board already read (Vial): starts at the fingers step. */
   initial?: BoardProfile;
+  /** A VIA board just connected: starts by finding its catalog entry. */
+  via?: PendingVia;
   catalog: Catalog;
   onDone(p: BoardProfile): void;
   onCancel?(): void;
@@ -59,8 +61,11 @@ export function SetupScreen({
   /** Skips setup with the standard keyboard. */
   onSkip?(): void;
 }) {
-  const [step, setStep] = useState<Step>(initial ? 'fingers' : 'start');
+  const [step, setStep] = useState<Step>(via ? 'via' : initial ? 'fingers' : 'start');
   const [picked, setPicked] = useState<Picked | null>(null);
+  // a VIA board: where its catalog search starts, and its read once done
+  const [viaMatch, setViaMatch] = useState<{ match: ViaMatch; n: number } | null>(via ? { match: via.match, n: 0 } : null);
+  const [viaRead, setViaRead] = useState<(Picked & { keymap: KeymapData; meta: BoardProfile }) | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [params, setParams] = useState<ShapeParams>(initial?.shape ?? SHAPES['columns-number'].defaults);
   const [keys, setKeys] = useState<ProfileKey[]>(() => initial?.keys ?? blank(generateShape(SHAPES['columns-number'].defaults)));
@@ -82,6 +87,7 @@ export function SetupScreen({
   /** Draws one layout of a catalog board and starts the press pass over it. */
   const drawPicked = (next: Picked) => {
     recorder.current?.reset();
+    setViaRead(null);
     setPicked(next);
     setKeys(profileFromQmk(next.board, next.layout, null, true).keys);
     posRef.current = 0;
@@ -95,6 +101,28 @@ export function SetupScreen({
       (board) => drawPicked({ board, layout: largestLayout(board) }),
       (err: unknown) => setPickError(err instanceof QmkError ? BAD_LAYOUT : CATALOG_DOWN),
     );
+  };
+
+  const viaReady = (r: ViaReady) => {
+    setViaRead({ board: r.board, layout: r.layout, keymap: r.keymap, meta: r.profile });
+    setKeys(r.profile.keys);
+    setMismatch(!r.profile.layoutTrusted);
+    setStep('fingers');
+  };
+
+  /** Redraws a VIA board on another of its layouts, from the keymap already read. */
+  const viaLayout = (layout: string) => {
+    if (!viaRead || !via) return;
+    const meta = profileFromQmk(viaRead.board, layout, viaRead.keymap, via.trusted, via.device);
+    setViaRead({ ...viaRead, layout, meta });
+    setKeys(meta.keys);
+  };
+
+  const wrongBoard = () => {
+    if (!via) return;
+    setViaRead(null);
+    setViaMatch((m) => ({ match: { kind: 'search', query: via.device.productName }, n: (m?.n ?? 0) + 1 }));
+    setStep('via');
   };
 
   const goTo = (i: number) => {
@@ -188,12 +216,14 @@ export function SetupScreen({
   const finish = () => {
     const { keys: _drawn, layoutTrusted: _trusted, ...meta }: BoardProfile =
       initial ??
+      viaRead?.meta ??
       (picked
         ? profileFromQmk(picked.board, picked.layout, null, true)
         : { id: `manual-${Date.now().toString(36)}`, name: SHAPES[params.kind].title, source: 'manual', keys: [], encoders: [], layoutTrusted: true, shape: params });
     onDone({ ...meta, keys, layoutTrusted: !mismatch });
   };
   const layouts = picked ? Object.keys(picked.board.layouts) : [];
+  const viaLayouts = viaRead ? Object.keys(viaRead.board.layouts) : [];
 
   const columnShape = params.kind !== 'row-split';
   const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500';
@@ -211,6 +241,18 @@ export function SetupScreen({
           pickError={pickError}
           onShapes={() => setStep('shape')}
           onSkip={onSkip}
+        />
+      )}
+
+      {step === 'via' && via && viaMatch && (
+        <ViaStep
+          key={viaMatch.n}
+          via={via}
+          match={viaMatch.match}
+          catalog={catalog}
+          onReady={viaReady}
+          onPress={drawPicked}
+          onShapes={() => setStep('shape')}
         />
       )}
 
@@ -321,13 +363,37 @@ export function SetupScreen({
       )}
 
       {step === 'fingers' && <p className="text-zinc-200">Check the fingers. Click a key to change its finger.</p>}
+      {step === 'fingers' && viaRead && (
+        <div className="flex items-center gap-6 text-sm">
+          {viaLayouts.length > 1 && (
+            <label className="flex items-center gap-2 text-zinc-300">
+              Layout
+              <select
+                aria-label="Layout"
+                value={viaRead.layout}
+                onChange={(e) => viaLayout(e.target.value)}
+                className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
+              >
+                {viaLayouts.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" onClick={wrongBoard} className="text-zinc-400 hover:text-zinc-200">
+            {VIA_WRONG}
+          </button>
+        </div>
+      )}
 
       {mismatch && step !== 'shape' && <p className="text-sm text-amber-300">{LAYOUT_WARNING}</p>}
       {missing.length > 0 && (
         <p className="text-sm text-amber-300">Not found: {missing.join(', ')}. Those letters will not be highlighted or coached.</p>
       )}
 
-      {step !== 'start' && (
+      {step !== 'start' && step !== 'via' && (
         <BoardView
           board={board}
           next={next}

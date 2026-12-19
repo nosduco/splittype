@@ -79,16 +79,18 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
-  const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, hidAvailable, connect, error, catalog } = useKeymap();
+  const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog } =
+    useKeymap();
   const [settingUp, setSettingUp] = useState(false);
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
-  if (needsSetup || settingUp || pendingSetup) {
-    const cancel = pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
+  if (needsSetup || settingUp || pendingSetup || pendingVia) {
+    const cancel = pendingVia ? closeVia : pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
     return (
       <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
         <SetupScreen
-          key={pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
+          key={pendingVia ? 'via' : pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
           initial={pendingSetup ?? undefined}
+          via={pendingVia ?? undefined}
           catalog={catalog}
           onDone={(p) => {
             void saveProfile(p);

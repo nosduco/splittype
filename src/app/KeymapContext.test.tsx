@@ -10,6 +10,9 @@ import { reconnectProfileBoard, connectAnyBoard, VialError, type VialRead } from
 import { openRepo, type Repo } from '../db/repo';
 import { cloneKeymap, fixtureDef, fixtureKeymap } from '../test/board';
 import { FakeDevice, LOTUS_UID, LOTUS_UID_HEX, LOTUS_XZ, lotusRead } from '../test/fakeHid';
+import type { Catalog } from '../board/catalog';
+import type { ViaDevice } from '../board/via';
+import { deadCatalog, fixtureCatalog } from '../test/catalog';
 import { KeymapProvider, useKeymap, type CachedKeymap, type HidAccess } from './KeymapContext';
 
 let dbn = 0;
@@ -25,6 +28,7 @@ function Probe() {
       <span data-testid="setup">{k.loaded ? String(k.needsSetup) : 'loading'}</span>
       <span data-testid="profile">{k.profile?.id ?? ''}</span>
       <span data-testid="uid">{k.profile?.vial?.uid ?? ''}</span>
+      <span data-testid="via">{k.pendingVia ? `${k.pendingVia.match.kind}:${k.pendingVia.match.kind === 'choose' ? k.pendingVia.match.candidates.length : ''}` : ''}</span>
       <span data-testid="pending">{k.pendingSetup ? `${k.pendingSetup.source}:${k.pendingSetup.name}:${k.pendingSetup.layoutTrusted}` : ''}</span>
       <span data-testid="hid21">{(k.board.byId.get('2,1')?.layers[0] as { hid?: number } | undefined)?.hid ?? ''}</span>
       <button type="button" onClick={() => void k.saveProfile({ ...lotusProfile(remapped(), fixtureDef), id: 'mine', source: 'manual' })}>
@@ -71,9 +75,9 @@ async function lotusUser(): Promise<Repo> {
   return repo;
 }
 
-const renderWith = (repo: Repo, access: HidAccess) =>
+const renderWith = (repo: Repo, access: HidAccess, catalog: Catalog = fixtureCatalog()) =>
   render(
-    <KeymapProvider repo={repo} hid={access}>
+    <KeymapProvider repo={repo} hid={access} catalog={catalog}>
       <Probe />
     </KeymapProvider>,
   );
@@ -198,4 +202,24 @@ test('Skip saves the standard keyboard', async () => {
   const saved = await repo.getKv<BoardProfile>('boardProfile');
   expect(saved?.id).toBe('standard');
   expect(saved?.layoutTrusted).toBe(false);
+});
+
+const lotusVia: ViaDevice = { vendorId: 0xfeed, productId: 0x23b0, productName: 'Lotus 58 Glow VIAL', readKeymap: async () => fixtureKeymap };
+
+test('a VIA board waits in pendingVia', async () => {
+  const repo = await lotusUser();
+  renderWith(repo, hid({ connect: async () => ({ kind: 'via', device: lotusVia }) }));
+  await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('lotus58'));
+  await act(async () => screen.getByText('connect').click());
+  await waitFor(() => expect(screen.getByTestId('via').textContent).toBe('choose:4'));
+  expect(screen.getByTestId('error').textContent).toBe('');
+});
+
+test('a VIA board with the catalog down shows the error', async () => {
+  const repo = await lotusUser();
+  renderWith(repo, hid({ connect: async () => ({ kind: 'via', device: lotusVia }) }), deadCatalog());
+  await waitFor(() => expect(screen.getByTestId('profile').textContent).toBe('lotus58'));
+  await act(async () => screen.getByText('connect').click());
+  await waitFor(() => expect(screen.getByTestId('error').textContent).toBe('Could not reach the QMK catalog to draw this board. Pick a shape instead.'));
+  expect(screen.getByTestId('via').textContent).toBe('');
 });

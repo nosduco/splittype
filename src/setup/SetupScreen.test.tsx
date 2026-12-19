@@ -7,6 +7,9 @@ import { SETTLE_MS } from './recorder';
 import { deadCatalog, fixtureCatalog } from '../test/catalog';
 import { CatalogError, type Catalog } from '../board/catalog';
 import { QmkError } from '../board/qmk';
+import { BOARD_LOST } from '../board/webhid';
+import type { ViaDevice, ViaMatch } from '../board/via';
+import { cloneKeymap, fixtureKeymap } from '../test/board';
 import { SetupScreen } from './SetupScreen';
 
 beforeEach(() => vi.useFakeTimers());
@@ -351,4 +354,103 @@ test('thumb keys are named in the prompt', () => {
   expect(screen.queryByText(/thumb: key/)).toBeNull();
   skip(15);
   expect(screen.getByText('Left thumb: key 1 of 1, outside to inside')).toBeTruthy();
+});
+
+const LOTUS_CANDIDATES = ['tweetydabird/chameleon', 'tweetydabird/lbs4', 'tweetydabird/lbs6', 'tweetydabird/lotus58'];
+const viaLotus = (over: Partial<ViaDevice> = {}): ViaDevice => ({
+  vendorId: 0xfeed,
+  productId: 0x23b0,
+  productName: 'Lotus 58 Glow VIAL',
+  readKeymap: async () => fixtureKeymap,
+  ...over,
+});
+const renderVia = (match: ViaMatch, device = viaLotus(), onDone = vi.fn()) => ({
+  onDone,
+  ...render(<SetupScreen catalog={fixtureCatalog()} via={{ device, trusted: true, match }} onDone={onDone} />),
+});
+const emptyKeymap = () => {
+  const empty = cloneKeymap();
+  empty.layers = empty.layers.map((l) => l.map((row) => row.map(() => 0)));
+  return empty;
+};
+const pickLotus = async (container: HTMLElement) => {
+  fireEvent.click(container.querySelector('[data-board-path="tweetydabird/lotus58"]')!);
+  await flush();
+};
+
+test('choosing the board reads its keys', async () => {
+  const { container, onDone } = renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES });
+  expect(screen.getByText('Which one is yours?')).toBeTruthy();
+  await pickLotus(container);
+  expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
+  expect(screen.getByText('Wrong board? Find it again')).toBeTruthy();
+  fireEvent.click(screen.getByText('Looks right'));
+  const p: BoardProfile = onDone.mock.calls[0][0];
+  expect(p.source).toBe('via');
+  expect(p.via?.path).toBe('tweetydabird/lotus58');
+  expect(p.via?.rows).toBe(10);
+  expect(p.keys.find((k) => k.id === '2,1')!.layers).toEqual(fixtureKeymap.layers.map((l) => l[2][1]));
+});
+
+test('a match of one board reads it straight away', async () => {
+  const board = await fixtureCatalog().board('tweetydabird/lotus58');
+  renderVia({ kind: 'board', board });
+  await flush();
+  expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
+});
+
+test('a mismatch offers another board', async () => {
+  const { container } = renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES }, viaLotus({ readKeymap: async () => emptyKeymap() }));
+  await pickLotus(container);
+  expect(screen.getByText('The keys read from your board do not match this layout.')).toBeTruthy();
+  fireEvent.click(screen.getByText('Pick a different board'));
+  expect(screen.getByText('Find your board in the list and splittype reads its keys.')).toBeTruthy();
+  expect((screen.getByLabelText('Find your board') as HTMLInputElement).value).toBe('Lotus 58 Glow VIAL');
+});
+
+test('pressing the keys instead of a mismatched read', async () => {
+  const { container, onDone } = renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES }, viaLotus({ readKeymap: async () => emptyKeymap() }));
+  await pickLotus(container);
+  fireEvent.click(screen.getByText('Press the keys instead'));
+  expect(screen.getByText('Press the lit key (1 of 60)')).toBeTruthy();
+  skip(60);
+  fireEvent.click(screen.getByText('Looks right'));
+  const p: BoardProfile = onDone.mock.calls[0][0];
+  expect(p.source).toBe('manual');
+  expect(p.catalog?.path).toBe('tweetydabird/lotus58');
+});
+
+test('Wrong board? Find it again', async () => {
+  const { container } = renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES });
+  await pickLotus(container);
+  fireEvent.click(screen.getByText('Wrong board? Find it again'));
+  expect((screen.getByLabelText('Find your board') as HTMLInputElement).value).toBe('Lotus 58 Glow VIAL');
+});
+
+test('search for a VIA board', async () => {
+  const { container } = renderVia({ kind: 'search', query: 'Lotus 58 Glow VIAL' });
+  expect(screen.getByText('Find your board in the list and splittype reads its keys.')).toBeTruthy();
+  await flush();
+  expect(results(container)[0]).toBe('tweetydabird/lotus58');
+  await pickLotus(container);
+  expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
+});
+
+test('an unplugged board while choosing', async () => {
+  const { container, onDone } = renderVia(
+    { kind: 'choose', candidates: LOTUS_CANDIDATES },
+    viaLotus({ readKeymap: () => Promise.reject(new Error(BOARD_LOST)) }),
+  );
+  await pickLotus(container);
+  expect(screen.getByText(BOARD_LOST)).toBeTruthy();
+  fireEvent.click(screen.getByText(TO_SHAPES));
+  expect(screen.getByLabelText('Columns, no number row')).toBeTruthy();
+  expect(onDone).not.toHaveBeenCalled();
+});
+
+test('a board in the list that cannot be fetched says so', async () => {
+  const { container } = renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES });
+  fireEvent.click(container.querySelector('[data-board-path="tweetydabird/chameleon"]')!);
+  await flush();
+  expect(screen.getByText('Could not reach the QMK catalog to draw this board. Pick a shape instead.')).toBeTruthy();
 });
