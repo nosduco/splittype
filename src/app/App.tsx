@@ -80,6 +80,12 @@ function Shell({
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
   if (needsSetup || settingUp || pendingSetup || pendingVia) {
     const cancel = pendingVia ? closeVia : pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
+    if (about)
+      return (
+        <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
+          <AboutPage onStart={leaveAbout} />
+        </div>
+      );
     return (
       <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
         <SetupScreen
@@ -99,6 +105,7 @@ function Shell({
           onCancel={cancel}
           onConnect={hidAvailable ? () => void connect() : undefined}
           connectError={error}
+          onAbout={needsSetup ? openAbout : undefined}
         />
       </div>
     );

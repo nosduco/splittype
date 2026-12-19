@@ -13,6 +13,7 @@ import { StartStep } from './StartStep';
 import { PRESS_INSTEAD, ViaStep, type Picked, type ViaReady } from './ViaStep';
 import type { PendingVia } from '../app/KeymapContext';
 import type { ViaMatch } from '../board/via';
+import { ABOUT_PATH } from '../app/route';
 
 type Step = 'start' | 'via' | 'shape' | 'space' | 'press' | 'fingers';
 
@@ -64,6 +65,7 @@ export function SetupScreen({
   connectError,
   onSkip,
   osLayoutTrusted,
+  onAbout,
 }: {
   /** A board already read (Vial): starts at the fingers step. */
   initial?: BoardProfile;
@@ -77,6 +79,8 @@ export function SetupScreen({
   connectError?: string | null;
   /** Skips setup with the standard keyboard. */
   onSkip?(): void;
+  /** Opens the How it works page. Given only before any board is set up. */
+  onAbout?(): void;
   /** Whether the computer's keyboard layout is US; guessed boards have no presses to tell. */
   osLayoutTrusted?(): Promise<boolean>;
 }) {
@@ -281,6 +285,23 @@ export function SetupScreen({
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="text-lg text-zinc-100">Set up your board</h1>
+      {step === 'start' && onAbout && (
+        <p className="text-sm text-zinc-400">
+          New here?{' '}
+          <a
+            href={ABOUT_PATH + location.search}
+            className="text-zinc-200 underline hover:text-zinc-100"
+            onClick={(e) => {
+              // a new tab or window still opens the address as usual
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              onAbout();
+            }}
+          >
+            How splittype works
+          </a>
+        </p>
+      )}
 
       {step === 'start' && (
         <StartStep

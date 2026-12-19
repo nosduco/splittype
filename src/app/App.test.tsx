@@ -225,3 +225,33 @@ test('/about/ opened directly shows the page', async () => {
   expect(await screen.findByText('Board: Mine')).toBeTruthy();
   expect(navCurrent()).toEqual(['Lessons']);
 });
+
+test('setup links to How it works', async () => {
+  render(<App dbName="app-about-setup" catalog={fixtureCatalog()} />);
+  await screen.findByText('Set up your board');
+  expect(screen.getByText(/New here\?/)).toBeTruthy();
+  const link = screen.getByRole('link', { name: 'How splittype works' });
+  expect(link.getAttribute('href')).toMatch(/\/about$/);
+  fireEvent.click(link);
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  expect(screen.queryByText('Set up your board')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Typing' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  expect(await screen.findByText('Set up your board')).toBeTruthy();
+  expect(location.pathname).toBe('/');
+});
+
+test('a fresh install opened at /about shows the page', async () => {
+  history.replaceState(null, '', '/about');
+  render(<App dbName="app-about-fresh" catalog={fixtureCatalog()} />);
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  expect(screen.queryByText('Set up your board')).toBeNull();
+});
+
+test('Set up again from Settings has no New here line', async () => {
+  await skipToPractice('app-about-again');
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByText('Set up again'));
+  await screen.findByText('Set up your board');
+  expect(screen.queryByText(/New here\?/)).toBeNull();
+});
