@@ -22,7 +22,7 @@ export function PracticeFrame({ children }: { children: ReactNode }) {
 const SLOT_CLASS: Record<FrameArea, string> = {
   top: 'flex min-w-0 items-center motion-safe:animate-fade-in',
   message: 'flex h-10 min-w-0 items-center overflow-hidden',
-  main: 'min-w-0 space-y-10 pt-4',
+  main: '@container min-w-0 space-y-10 pt-4',
   panel: 'min-w-0 motion-safe:animate-fade-in',
 };
 

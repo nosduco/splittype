@@ -50,3 +50,12 @@ test('useFatigueNotice stays hidden when not fatigued', () => {
   const { result } = renderHook(() => useFatigueNotice(false, 1));
   expect(result.current.show).toBe(false);
 });
+
+test('the main slot is a size container for the text', () => {
+  const { container } = render(
+    <PracticeFrame>
+      <FrameSlot area="main" />
+    </PracticeFrame>,
+  );
+  expect(container.querySelector('[data-slot="main"]')!.className).toContain('@container');
+});

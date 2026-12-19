@@ -71,7 +71,8 @@ export function TextView({ view }: { view: EngineView; mode: 'free' | 'stop' }) 
     lines.push(Array.from({ length: to - from }, (_, j) => from + j));
   }
   return (
-    <div className="font-mono text-2xl leading-relaxed">
+    // the size follows the column (60ch of mono is about 36em), at most text-2xl, so a full line fits beside the side panel
+    <div className="font-mono text-[length:clamp(1rem,calc(100cqw/36),1.5rem)] leading-relaxed">
       <div className="h-6 mb-3 text-sm text-amber-300/90" aria-live="polite" data-testid="error-label">
         {note}
       </div>

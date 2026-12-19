@@ -71,3 +71,10 @@ test('the text box keeps the height of three lines when fewer show', () => {
   const box = screen.getAllByTestId('text-line')[0].parentElement!;
   expect(box.style.minHeight).toBe('4.875em');
 });
+
+test('the text shrinks to fit its column, so a full line never runs into the side panel', () => {
+  const e = createEngine(board, 'stop', ['short', 'line'], { strictShift: false, idleMs: 5000 });
+  const { container } = render(<TextView view={e.view()} mode="stop" />);
+  // 60ch of a mono font is about 36em: the size follows the container's width, at most text-2xl
+  expect((container.firstElementChild as HTMLElement).className).toContain('text-[length:clamp(1rem,calc(100cqw/36),1.5rem)]');
+});

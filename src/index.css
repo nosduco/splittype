@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* a scrollbar showing on one tab and not another must not shift the centered practice frame */
+html {
+  scrollbar-gutter: stable;
+}
+
 @theme {
   --animate-fade-in: fade-in 150ms ease-out;
 
