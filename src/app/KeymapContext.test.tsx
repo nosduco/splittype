@@ -265,3 +265,15 @@ test('a refresh without the letters keeps the saved board', async () => {
   expect(screen.getByTestId('hid21').textContent).toBe(String(fixtureKeymap.layers[0][2][1]));
   expect(screen.getByTestId('error').textContent).toBe('');
 });
+
+test("connecting the saved VIA board again refreshes it in place", async () => {
+  const repo = await viaUser();
+  // a dead catalog proves the refresh never asks QMK
+  renderWith(repo, hid({ connect: async () => ({ kind: 'via', device: { ...lotusVia, readKeymap: async () => swapped() } }) }), deadCatalog());
+  await waitFor(() => expect(screen.getByTestId('profile').textContent).toMatch(/^via-/));
+  await act(async () => screen.getByText('connect').click());
+  await waitFor(() => expect(screen.getByTestId('hid21').textContent).toBe(String(0x14)));
+  expect(screen.getByTestId('source').textContent).toBe('device');
+  expect(screen.getByTestId('via').textContent).toBe('');
+  expect(screen.getByTestId('error').textContent).toBe('');
+});

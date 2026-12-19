@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { BoardProfile } from '../board/profile';
-import { generateShape } from '../board/shapes';
+import { generateShape, SHAPES } from '../board/shapes';
 import { pressOrder } from './order';
 import { SETTLE_MS } from './recorder';
 import { deadCatalog, fixtureCatalog } from '../test/catalog';
@@ -453,4 +453,75 @@ test('a board in the list that cannot be fetched says so', async () => {
   fireEvent.click(container.querySelector('[data-board-path="tweetydabird/chameleon"]')!);
   await flush();
   expect(screen.getByText('Could not reach the QMK catalog to draw this board. Pick a shape instead.')).toBeTruthy();
+});
+
+test('a wrong catalog pick goes back to the board list', async () => {
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} onSkip={() => {}} />);
+  await pickCorne(container);
+  skip(3);
+  fireEvent.click(screen.getByText('Pick a different board'));
+  expect(screen.getByLabelText('Find your board')).toBeTruthy();
+  expect(screen.getByText('Skip: use a standard keyboard')).toBeTruthy();
+});
+
+test('pressing instead of a VIA read can go back to the board choice', async () => {
+  const { container } = renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES }, viaLotus({ readKeymap: async () => emptyKeymap() }));
+  await pickLotus(container);
+  fireEvent.click(screen.getByText('Press the keys instead'));
+  fireEvent.click(screen.getByText('Pick a different board'));
+  expect(screen.getByText('Which one is yours?')).toBeTruthy();
+});
+
+/** A catalog whose board answers arrive when the test says. */
+function slowBoards() {
+  const base = fixtureCatalog();
+  const waiting = new Map<string, () => void>();
+  const catalog: Catalog = {
+    ...base,
+    board: (path) => new Promise((resolve, reject) => waiting.set(path, () => base.board(path).then(resolve, reject))),
+  };
+  return { catalog, answer: (path: string) => waiting.get(path)!() };
+}
+
+test('a board answer that arrives after leaving the list is ignored', async () => {
+  const { catalog, answer } = slowBoards();
+  const { container } = render(<SetupScreen catalog={catalog} onDone={() => {}} />);
+  await flush();
+  search('crkbd');
+  fireEvent.click(container.querySelector('[data-board-path="crkbd/rev1"]')!);
+  fireEvent.click(screen.getByText(TO_SHAPES));
+  answer('crkbd/rev1');
+  await flush();
+  expect(screen.getByLabelText('Columns, no number row')).toBeTruthy();
+  expect(screen.queryByText(/Press the lit key/)).toBeNull();
+});
+
+test('the last board clicked wins', async () => {
+  const { catalog, answer } = slowBoards();
+  const { container } = render(<SetupScreen catalog={catalog} onDone={() => {}} />);
+  await flush();
+  search('lotus58 crkbd');
+  fireEvent.click(container.querySelector('[data-board-path="crkbd/rev1"]')!);
+  fireEvent.click(container.querySelector('[data-board-path="tweetydabird/lotus58"]')!);
+  answer('tweetydabird/lotus58');
+  await flush();
+  answer('crkbd/rev1');
+  await flush();
+  expect(screen.getByText('Press the lit key (1 of 60)')).toBeTruthy();
+});
+
+test('Back from the shapes returns to the VIA board choice', () => {
+  renderVia({ kind: 'choose', candidates: LOTUS_CANDIDATES });
+  fireEvent.click(screen.getByText(TO_SHAPES));
+  fireEvent.click(screen.getByText('Back'));
+  expect(screen.getByText('Which one is yours?')).toBeTruthy();
+});
+
+test('after a wrong pick, the shapes draw a shape, not the board', async () => {
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  await pickCorne(container);
+  fireEvent.click(screen.getByText('Pick a different board'));
+  fireEvent.click(screen.getByText(TO_SHAPES));
+  fireEvent.click(screen.getByText('Next'));
+  expect(screen.getByText(`Press the lit key (1 of ${generateShape(SHAPES['columns-number'].defaults).length})`)).toBeTruthy();
 });

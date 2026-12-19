@@ -8,8 +8,7 @@ import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore
 import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
 import { CatalogError } from '../board/catalog';
-import { allLettersOnBase } from '../board/qmk';
-import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, type ViaDevice, type ViaMatch } from '../board/via';
+import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, viaReadMatches, type ViaDevice, type ViaMatch } from '../board/via';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';
@@ -175,7 +174,7 @@ export function KeymapProvider({
         if (!live || !keymap || prev?.source !== 'via') return;
         const next = withKeymap(prev, keymap);
         // a board reflashed to another matrix reads scrambled: keep the saved keymap
-        if (allLettersOnBase(next)) {
+        if (viaReadMatches(next)) {
           void saveProfileTo(repo, next);
           setProfile(next, { source: 'device', readAt: Date.now(), error: null });
         }
@@ -212,6 +211,17 @@ export function KeymapProvider({
         try {
           const result = await hid.connect();
           if (result.kind === 'via') {
+            const { device } = result;
+            const own = current.current;
+            // the profile's own VIA board refreshes in place, without the catalog
+            if (own?.via && own.via.vendorId === device.vendorId && own.via.productId === device.productId) {
+              const next = withKeymap(own, await device.readKeymap(own.via.rows, own.via.cols));
+              if (viaReadMatches(next)) {
+                void saveProfileTo(repo, next);
+                setProfile(next, { source: 'device', readAt: Date.now(), error: null });
+                return;
+              }
+            }
             const trusted = await hid.layoutTrusted();
             const match = await matchVia(result.device, catalog);
             setState((s) => ({ ...s, pendingVia: { device: result.device, trusted, match }, pendingSetup: null, error: null }));

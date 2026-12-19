@@ -7,7 +7,7 @@ import { CatalogError } from './catalog';
 import type { KeymapData } from './keymap';
 import { LOTUS_PRODUCT, LOTUS_VENDOR } from './profile';
 import { parseQmkInfo, profileFromQmk, QmkError } from './qmk';
-import { matchVia, readVia, refreshViaBoard, viaDevice, type ViaDevice } from './via';
+import { matchVia, readVia, refreshViaBoard, viaDevice, viaReadMatches, type ViaDevice } from './via';
 import { connectAnyBoard } from './vial';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -122,5 +122,31 @@ describe('refreshViaBoard', () => {
     expect(await refreshViaBoard(plain)).toBeNull();
     vi.stubGlobal('navigator', {});
     expect(await refreshViaBoard(viaProfile())).toBeNull();
+  });
+});
+
+describe('a wrong board with a bigger matrix', () => {
+  test('reading a Lotus as an Ergodox is a mismatch', async () => {
+    const dev = new FakeDevice();
+    const ergodox = await fixtureCatalog().board('ergodox_ez/base');
+    const layout = Object.keys(ergodox.layouts).sort((a, b) => ergodox.layouts[b].length - ergodox.layouts[a].length)[0];
+    expect(await readVia(viaDevice(asHid(dev)), ergodox, layout, true)).toEqual({ kind: 'mismatch' });
+  });
+
+  test('a bigger matrix that draws every position is a mismatch', async () => {
+    // 10x7 read of the 10x6 Lotus: layer 0 holds every letter plus the start of layer 1
+    const layout = Array.from({ length: 70 }, (_, i) => ({ matrix: [Math.floor(i / 7), i % 7], x: (i % 7) + (Math.floor(i / 7) >= 5 ? 8 : 0), y: Math.floor(i / 7) % 5 }));
+    const wide = parseQmkInfo('test/wide', {
+      keyboards: { 'test/wide': { keyboard_name: 'Wide', matrix_size: { rows: 10, cols: 7 }, layouts: { LAYOUT: { layout } } } },
+    });
+    const dev = new FakeDevice();
+    expect(await readVia(viaDevice(asHid(dev)), wide, 'LAYOUT', true)).toEqual({ kind: 'mismatch' });
+  });
+
+  test('a transparent key on the base layer is a mismatch', () => {
+    const p = profileFromQmk(lotusBoard(), 'LAYOUT', fixtureKeymap, true);
+    expect(viaReadMatches(p)).toBe(true);
+    const k = p.keys.find((key) => key.layers[0] === 0x2c)!; // Space
+    expect(viaReadMatches({ ...p, keys: p.keys.map((key) => (key === k ? { ...key, layers: [0x0001, ...key.layers.slice(1)] } : key)) })).toBe(false);
   });
 });

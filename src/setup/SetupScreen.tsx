@@ -16,6 +16,7 @@ import type { ViaMatch } from '../board/via';
 type Step = 'start' | 'via' | 'shape' | 'press' | 'fingers';
 
 export const VIA_WRONG = 'Wrong board? Find it again';
+export const REPICK = 'Pick a different board';
 
 const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -95,13 +96,29 @@ export function SetupScreen({
     setStep('press');
   };
 
+  // only the last board clicked counts, and only while the list is still showing
+  const pickId = useRef(0);
+  useEffect(() => {
+    pickId.current++;
+  }, [step]);
+
   const pickBoard = (path: string) => {
     setPickError(null);
+    const id = ++pickId.current;
     catalog.board(path).then(
-      (board) => drawPicked({ board, layout: largestLayout(board) }),
-      (err: unknown) => setPickError(err instanceof QmkError ? BAD_LAYOUT : CATALOG_DOWN),
+      (board) => pickId.current === id && drawPicked({ board, layout: largestLayout(board) }),
+      (err: unknown) => pickId.current === id && setPickError(err instanceof QmkError ? BAD_LAYOUT : CATALOG_DOWN),
     );
   };
+
+  /** The shapes start from a shape, whatever board was drawn before. */
+  const toShapes = () => {
+    reshape(params);
+    setStep('shape');
+  };
+
+  /** Back to where this board was picked: the VIA board choice, or the first screen. */
+  const repick = () => setStep(via ? 'via' : 'start');
 
   const viaReady = (r: ViaReady) => {
     setViaRead({ board: r.board, layout: r.layout, keymap: r.keymap, meta: r.profile });
@@ -239,7 +256,7 @@ export function SetupScreen({
           connectError={connectError}
           onPick={pickBoard}
           pickError={pickError}
-          onShapes={() => setStep('shape')}
+          onShapes={toShapes}
           onSkip={onSkip}
         />
       )}
@@ -252,7 +269,7 @@ export function SetupScreen({
           catalog={catalog}
           onReady={viaReady}
           onPress={drawPicked}
-          onShapes={() => setStep('shape')}
+          onShapes={toShapes}
         />
       )}
 
@@ -408,7 +425,7 @@ export function SetupScreen({
       <div className="flex gap-3">
         {step === 'shape' && (
           <>
-            <button type="button" className={button} onClick={() => setStep('start')}>
+            <button type="button" className={button} onClick={repick}>
               Back
             </button>
             <button type="button" className={button} onClick={() => setStep('press')}>
@@ -424,6 +441,11 @@ export function SetupScreen({
             <button type="button" className={button} onClick={back}>
               Back
             </button>
+            {picked && (
+              <button type="button" className={button} onClick={repick}>
+                {REPICK}
+              </button>
+            )}
           </>
         )}
         {step === 'fingers' && (

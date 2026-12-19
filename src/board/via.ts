@@ -50,17 +50,27 @@ export async function matchVia(dev: ViaDevice, catalog: Catalog): Promise<ViaMat
   return search;
 }
 
+const KC_TRNS = 0x0001;
+
+/**
+ * Whether a keymap drawn on a catalog layout fits the board: every letter on the base layer, and
+ * no transparent key there. A real base layer has none; a wrong, bigger matrix pulls the start of
+ * layer 1 into layer 0, and upper layers are mostly transparent.
+ */
+export function viaReadMatches(p: BoardProfile): boolean {
+  return allLettersOnBase(p) && !p.keys.some((k) => k.layers[0] === KC_TRNS);
+}
+
 export type ViaResult = { kind: 'ready'; profile: BoardProfile; keymap: KeymapData } | { kind: 'mismatch' };
 
 /**
  * Reads the keymap at the catalog's matrix size and draws it on the chosen layout. VIA cannot
- * report its own matrix size, so a wrong catalog board reads a scrambled keymap: if any letter
- * is missing from the drawn keys, it is a mismatch.
+ * report its own matrix size, so a wrong catalog board reads a scrambled keymap: see viaReadMatches.
  */
 export async function readVia(dev: ViaDevice, board: QmkBoard, layout: string, layoutTrusted: boolean): Promise<ViaResult> {
   const keymap = await dev.readKeymap(board.rows, board.cols);
   const profile = profileFromQmk(board, layout, keymap, layoutTrusted, { vendorId: dev.vendorId, productId: dev.productId });
-  return allLettersOnBase(profile) ? { kind: 'ready', profile, keymap } : { kind: 'mismatch' };
+  return viaReadMatches(profile) ? { kind: 'ready', profile, keymap } : { kind: 'mismatch' };
 }
 
 /** The keymap of the profile's own VIA board, if the browser already granted it; null otherwise. */
