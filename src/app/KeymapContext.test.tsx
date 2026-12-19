@@ -33,6 +33,9 @@ function Probe() {
       <button type="button" onClick={() => void k.connect()}>
         connect
       </button>
+      <button type="button" onClick={() => void k.skipSetup()}>
+        skip
+      </button>
     </div>
   );
 }
@@ -183,4 +186,16 @@ test('under StrictMode the background reconnect still reads the board', async ()
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test('Skip saves the standard keyboard', async () => {
+  const repo = await openRepo(`km-${dbn++}`);
+  renderWith(repo, hid({ layoutTrusted: async () => false }));
+  await waitFor(() => expect(screen.getByTestId('setup').textContent).toBe('true'));
+  await act(async () => screen.getByText('skip').click());
+  await waitFor(() => expect(screen.getByTestId('setup').textContent).toBe('false'));
+  expect(screen.getByTestId('profile').textContent).toBe('standard');
+  const saved = await repo.getKv<BoardProfile>('boardProfile');
+  expect(saved?.id).toBe('standard');
+  expect(saved?.layoutTrusted).toBe(false);
 });

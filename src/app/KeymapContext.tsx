@@ -4,6 +4,7 @@ import snapshotJson from '../board/data/keymap-snapshot.json';
 import type { Board, KeymapData } from '../board/keymap';
 import { boardFromProfile, lotusProfile, type BoardProfile } from '../board/profile';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
+import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
@@ -33,6 +34,8 @@ export interface KeymapContextValue {
   pendingSetup: BoardProfile | null;
   closeSetup(): void;
   saveProfile(p: BoardProfile): Promise<void>;
+  /** Skips setup: saves the standard keyboard. */
+  skipSetup(): Promise<void>;
 }
 
 export interface HidAccess {
@@ -165,6 +168,11 @@ export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Re
         }
       },
       async saveProfile(p) {
+        setProfile(p, { pendingSetup: null, error: null });
+        await saveProfileTo(repo, p);
+      },
+      async skipSetup() {
+        const p = standardKeyboard(await hid.layoutTrusted());
         setProfile(p, { pendingSetup: null, error: null });
         await saveProfileTo(repo, p);
       },

@@ -17,6 +17,7 @@ export const keymapValue = (board: Board = testBoard()): KeymapContextValue => (
   loaded: true,
   needsSetup: false,
   saveProfile: async () => {},
+  skipSetup: async () => {},
   source: 'snapshot',
   readAt: null,
   version: 0,
