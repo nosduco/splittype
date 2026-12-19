@@ -45,7 +45,7 @@ function KeymapLine() {
   const text =
     profile?.source === 'manual'
       ? `Board: ${profile.name}`
-      : profile?.source === 'vial'
+      : profile?.source === 'vial' || profile?.source === 'via'
         ? `Board: ${profile.name}${source === 'device' && readAt ? ` (read ${hhmm(readAt)})` : ''}`
         : source === 'snapshot'
       ? 'Keymap: bundled snapshot'

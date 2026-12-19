@@ -12,6 +12,8 @@ import { cloneKeymap, fixtureDef, fixtureKeymap } from '../test/board';
 import { FakeDevice, LOTUS_UID, LOTUS_UID_HEX, LOTUS_XZ, lotusRead } from '../test/fakeHid';
 import type { Catalog } from '../board/catalog';
 import type { ViaDevice } from '../board/via';
+import { parseQmkInfo, profileFromQmk } from '../board/qmk';
+import qmkLotusJson from '../test/fixtures/qmk-lotus58.json';
 import { deadCatalog, fixtureCatalog } from '../test/catalog';
 import { KeymapProvider, useKeymap, type CachedKeymap, type HidAccess } from './KeymapContext';
 
@@ -62,6 +64,7 @@ function hid(overrides: Partial<HidAccess> = {}): HidAccess {
   return {
     available: true,
     reconnect: async () => null,
+    refreshVia: async () => null,
     connect: async () => ({ kind: 'vial', read: crkbdRead }),
     layoutTrusted: async () => true,
     ...overrides,
@@ -222,4 +225,43 @@ test('a VIA board with the catalog down shows the error', async () => {
   await act(async () => screen.getByText('connect').click());
   await waitFor(() => expect(screen.getByTestId('error').textContent).toBe('Could not reach the QMK catalog to draw this board. Pick a shape instead.'));
   expect(screen.getByTestId('via').textContent).toBe('');
+});
+
+/** A database with a VIA Lotus saved, keymap as first read. */
+async function viaUser(): Promise<Repo> {
+  const repo = await openRepo(`km-${dbn++}`);
+  const board = parseQmkInfo('tweetydabird/lotus58', qmkLotusJson);
+  await repo.setKv('boardProfile', profileFromQmk(board, 'LAYOUT', fixtureKeymap, true, { vendorId: 0xfeed, productId: 0x23b0 }));
+  return repo;
+}
+
+/** Key 2,1 and the Q key trade places, so every letter is still on the board. */
+const swapped = (): KeymapData => {
+  const d = cloneKeymap();
+  const base = d.layers[0];
+  const q = base.flatMap((row, r) => row.map((code, c) => [r, c, code])).find(([, , code]) => code === 0x14)!;
+  base[q[0]][q[1]] = base[2][1];
+  base[2][1] = 0x14;
+  return d;
+};
+
+test('a VIA board refreshes its keymap on load', async () => {
+  const repo = await viaUser();
+  renderWith(repo, hid({ refreshVia: async () => swapped() }));
+  await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  expect(screen.getByTestId('hid21').textContent).toBe(String(0x14));
+  await waitFor(async () => expect((await repo.getKv<BoardProfile>('boardProfile'))?.keys.find((k) => k.id === '2,1')?.layers[0]).toBe(0x14));
+});
+
+test('a refresh without the letters keeps the saved board', async () => {
+  const repo = await viaUser();
+  const empty = cloneKeymap();
+  empty.layers = empty.layers.map((l) => l.map((row) => row.map(() => 0)));
+  const refreshVia = vi.fn(async () => empty);
+  renderWith(repo, hid({ refreshVia }));
+  await waitFor(() => expect(refreshVia).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.getByTestId('source').textContent).not.toBe('device');
+  expect(screen.getByTestId('hid21').textContent).toBe(String(fixtureKeymap.layers[0][2][1]));
+  expect(screen.getByTestId('error').textContent).toBe('');
 });

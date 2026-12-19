@@ -2,13 +2,14 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import defJson from '../board/data/lotus58-definition.json';
 import snapshotJson from '../board/data/keymap-snapshot.json';
 import type { Board, KeymapData } from '../board/keymap';
-import { boardFromProfile, lotusProfile, type BoardProfile } from '../board/profile';
+import { boardFromProfile, lotusProfile, withKeymap, type BoardProfile } from '../board/profile';
 import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
 import { CatalogError } from '../board/catalog';
-import { matchVia, VIA_CATALOG_DOWN, type ViaDevice, type ViaMatch } from '../board/via';
+import { allLettersOnBase } from '../board/qmk';
+import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, type ViaDevice, type ViaMatch } from '../board/via';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';
@@ -58,6 +59,8 @@ export interface HidAccess {
   connect(): Promise<ConnectResult>;
   /** The profile's own board, if already granted; null otherwise. */
   reconnect(p: BoardProfile): Promise<VialRead | null>;
+  /** The keymap of the profile's own VIA board, if already granted; null otherwise. */
+  refreshVia(p: BoardProfile): Promise<KeymapData | null>;
   layoutTrusted(): Promise<boolean>;
 }
 
@@ -69,6 +72,7 @@ export function browserHid(opts: { forceVia?: boolean } = {}): HidAccess {
     },
     connect: () => connectAnyBoard(opts),
     reconnect: reconnectProfileBoard,
+    refreshVia: refreshViaBoard,
     layoutTrusted: osLayoutTrusted,
   };
 }
@@ -164,7 +168,20 @@ export function KeymapProvider({
       if (profile) setProfile(profile, cached ? { source: 'cached', readAt: cached.readAt } : {});
       else setState((s) => ({ ...s, loaded: true }));
       // only the saved profile's own board is read, so the read applies to it
-      if (!hid.available || !profile?.vial) return;
+      if (!hid.available || !profile) return;
+      if (profile.source === 'via') {
+        const keymap = await hid.refreshVia(profile).catch(() => null); // silent, like the Vial read
+        const prev = current.current;
+        if (!live || !keymap || prev?.source !== 'via') return;
+        const next = withKeymap(prev, keymap);
+        // a board reflashed to another matrix reads scrambled: keep the saved keymap
+        if (allLettersOnBase(next)) {
+          void saveProfileTo(repo, next);
+          setProfile(next, { source: 'device', readAt: Date.now(), error: null });
+        }
+        return;
+      }
+      if (!profile.vial) return;
       const read = await hid.reconnect(profile).catch(() => null); // a silent background read; the saved board stays
       const prev = current.current;
       if (live && read && prev) saveRead(read, profileFromVial(read, prev, prev.layoutTrusted));

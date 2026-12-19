@@ -3,6 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { Catalog } from '../board/catalog';
 import { fixtureCatalog } from '../test/catalog';
+import { parseQmkInfo, profileFromQmk } from '../board/qmk';
+import qmkLotusJson from '../test/fixtures/qmk-lotus58.json';
+import type { HidAccess } from './KeymapContext';
 import { lotusProfile } from '../board/profile';
 import { saveProfile } from '../board/profileStore';
 import { openRepo } from '../db/repo';
@@ -52,4 +55,18 @@ test('Set up again then Cancel keeps the standard keyboard', async () => {
   // the header and the Settings page both name it
   expect((await screen.findAllByText('Board: Standard keyboard')).length).toBeGreaterThan(0);
   expect(screen.queryByLabelText('Find your board')).toBeNull();
+});
+
+test('the header names a VIA board and its read time', async () => {
+  const repo = await openRepo('app-via');
+  await saveProfile(repo, profileFromQmk(parseQmkInfo('tweetydabird/lotus58', qmkLotusJson), 'LAYOUT', fixtureKeymap, true, { vendorId: 0xfeed, productId: 0x23b0 }));
+  const hid: HidAccess = {
+    available: true,
+    connect: () => Promise.reject(new Error('not used')),
+    reconnect: async () => null,
+    refreshVia: async () => fixtureKeymap,
+    layoutTrusted: async () => true,
+  };
+  render(<App dbName="app-via" hid={hid} catalog={fixtureCatalog()} />);
+  expect(await screen.findByText(/^Board: Lotus 58 Glow \(read .+\)$/)).toBeTruthy();
 });
