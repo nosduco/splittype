@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { openRepo } from '../db/repo';
 import { KeymapContext, type KeymapContextValue } from '../app/KeymapContext';
 import { keymapValue } from '../test/board';
-import { IMPORT_BAD, IMPORT_CONFIRM, SettingsScreen } from './SettingsScreen';
+import { IMPORT_BAD, IMPORT_CONFIRM, IMPORT_DONE, IMPORT_FAILED, SettingsScreen } from './SettingsScreen';
 import { parseExport } from '../db/importData';
 import { LAYOUT_NOT_US } from '../app/SettingsCog';
 
@@ -167,4 +167,26 @@ test('Import asks first, then replaces and reloads', async () => {
   });
   await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
   expect(importAll).toHaveBeenCalledWith(parseExport(text));
+});
+
+test('a failed import says nothing was changed and does not reload', async () => {
+  const { repo, importAll, onImported, choose } = await renderImport();
+  importAll.mockRejectedValueOnce(new Error('disk full'));
+  choose(JSON.stringify(await repo.exportAll()));
+  await screen.findByText(IMPORT_CONFIRM);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+  });
+  expect(await screen.findByText(IMPORT_FAILED)).toBeTruthy();
+  expect(onImported).not.toHaveBeenCalled();
+});
+
+test('Settings says when an import just happened', async () => {
+  const repo = await openRepo('settings-imported');
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} imported />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.getByText(IMPORT_DONE)).toBeTruthy();
 });

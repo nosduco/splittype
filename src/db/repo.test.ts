@@ -57,6 +57,30 @@ describe('repo', () => {
     expect(await repo.listStrokes()).toEqual([]);
   });
 
+  test('a large import in the memory fallback replaces everything', async () => {
+    const data = await dataOf(await source());
+    const many = Array.from({ length: 300000 }, (_, i) => ({ ...row(), id: i + 1 }));
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IndexedDB unavailable');
+    });
+    const repo = await fresh();
+    await repo.importAll({ ...data, strokes: many });
+    expect((await repo.listStrokes()).length).toBe(300000);
+    expect((await repo.loadSettings()).dailyTargetMin).toBe(45);
+  });
+
+  test('a failed import leaves the data as it was', async () => {
+    const repo = await fresh();
+    await repo.saveSettings({ ...DEFAULT_SETTINGS, dailyTargetMin: 30 });
+    repo.strokeWriter.push(row());
+    await repo.strokeWriter.flush();
+    const data = await dataOf(await source());
+    const dup = { ...row(), id: 7 };
+    await expect(repo.importAll({ ...data, strokes: [dup, dup] })).rejects.toThrow();
+    expect((await repo.loadSettings()).dailyTargetMin).toBe(30);
+    expect(await repo.listStrokes()).toHaveLength(1);
+  });
+
   test('the memory repo imports too', async () => {
     const data = await dataOf(await source());
     vi.spyOn(indexedDB, 'open').mockImplementation(() => {

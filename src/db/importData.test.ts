@@ -3,6 +3,9 @@ import { expect, test } from 'vitest';
 import { DEFAULT_SETTINGS } from '../settings/settings';
 import { parseExport } from './importData';
 import { openRepo, type TestRow } from './repo';
+import { lotusProfile } from '../board/profile';
+import { saveProfile } from '../board/profileStore';
+import { fixtureDef, fixtureKeymap } from '../test/board';
 
 const testRow: TestRow = {
   mode: 'time', n: 30, netWpm: 50, rawWpm: 52, accuracy: 0.97, labels: {}, sameHandShift: 0, drift: 0, worstKeys: [], worstFinger: null,
@@ -15,6 +18,7 @@ async function exportText() {
   await repo.saveSettings({ ...DEFAULT_SETTINGS, dailyTargetMin: 45 });
   await repo.addDayTime('2026-12-01', 60000);
   await repo.addTest({ ...testRow });
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'mine', name: 'Mine', source: 'manual' });
   return JSON.stringify(await repo.exportAll());
 }
 
@@ -43,4 +47,19 @@ test('JSON of the wrong shape is refused', async () => {
   expect(parseExport(JSON.stringify({ ...good, days: [{ activeMs: 1 }] }))).toBeNull();
   expect(parseExport(JSON.stringify({ ...good, keyStats: [1] }))).toBeNull();
   expect(parseExport(JSON.stringify({ ...good, tests: {} }))).toBeNull();
+});
+
+test('an entry the app cannot load is refused', async () => {
+  const good = JSON.parse(await exportText());
+  const withKv = (key: string, value: unknown) =>
+    JSON.stringify({ ...good, kv: [...good.kv.filter((r: { key: string }) => r.key !== key), { key, value }] });
+  expect(parseExport(withKv('boardProfile', {}))).toBeNull();
+  expect(parseExport(withKv('boardProfile', { name: 'x', keys: 'x' }))).toBeNull();
+  expect(parseExport(withKv('boardProfile', { name: 'x', keys: [{ id: 'k' }] }))).toBeNull();
+  expect(parseExport(withKv('settings', 'fast'))).toBeNull();
+  expect(parseExport(withKv('keymap', 'x'))).toBeNull();
+  expect(parseExport(withKv('lessonProgress', 3))).toBeNull();
+  expect(parseExport(withKv('everGraduated', 5))).toBeNull();
+  expect(parseExport(withKv('tab', 7))).toBeNull();
+  expect(parseExport(JSON.stringify(good))).not.toBeNull();
 });

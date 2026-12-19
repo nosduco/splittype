@@ -98,6 +98,7 @@ export const IMPORT_BAD = 'That file is not a splittype export.';
 export const IMPORT_CONFIRM =
   'Replace all data in this browser with this file? The board, settings and practice history here will be replaced. Export first to keep them.';
 export const IMPORT_FAILED = 'Import failed: nothing was changed.';
+export const IMPORT_DONE = "Imported: this browser now has the file's board, settings and history.";
 
 export function SettingsScreen({
   repo,
@@ -106,6 +107,7 @@ export function SettingsScreen({
   download = browserDownload,
   onSetUpAgain,
   onImported = () => {},
+  imported = false,
 }: {
   repo: Repo;
   settings: Settings;
@@ -114,6 +116,8 @@ export function SettingsScreen({
   onSetUpAgain(): void;
   /** After an import replaced everything: the app reloads on the new data. */
   onImported?(): void;
+  /** Set right after an import reloaded the app, to say it worked. */
+  imported?: boolean;
 }) {
   const { profile, hidAvailable, connect, error } = useKeymap();
   const [connecting, setConnecting] = useState(false);
@@ -315,6 +319,7 @@ export function SettingsScreen({
             }}
           />
         </div>
+        {imported && !importNote && !pending && <p className="mt-3 text-sm text-emerald-300">{IMPORT_DONE}</p>}
         {importNote && <p className="mt-3 text-sm text-rose-400">{importNote}</p>}
         {pending && (
           <div className="mt-3 space-y-3 rounded border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200">

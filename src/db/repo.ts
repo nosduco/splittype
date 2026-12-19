@@ -119,6 +119,7 @@ function createWriter(write: (rows: StrokeRow[]) => Promise<unknown>): Repo['str
 }
 
 function dexieRepo(db: SplitDB): Repo {
+  const writer = createWriter((rows) => db.strokes.bulkAdd(rows));
   const getKv = async <T>(key: string) => (await db.kv.get(key))?.value as T | undefined;
   const setKv = async (key: string, value: unknown) => {
     await db.kv.put({ key, value });
@@ -129,7 +130,7 @@ function dexieRepo(db: SplitDB): Repo {
     setKv,
     loadSettings: async () => mergeSettings(await getKv<Partial<Settings>>('settings')),
     saveSettings: (s) => setKv('settings', s),
-    strokeWriter: createWriter((rows) => db.strokes.bulkAdd(rows)),
+    strokeWriter: writer,
     listStrokes: (sinceT) => (sinceT === undefined ? db.strokes.toArray() : db.strokes.where('t').aboveOrEqual(sinceT).toArray()),
     loadKeyStats: async () => new Map((await db.keyStats.toArray()).map((s) => [s.char, s])),
     saveKeyStats: async (s) => {
@@ -173,7 +174,7 @@ function dexieRepo(db: SplitDB): Repo {
       tests: await db.tests.toArray(),
     }),
     async importAll(data) {
-      await this.strokeWriter.flush();
+      await writer.flush();
       const tables = [db.kv, db.strokes, db.keyStats, db.chunks, db.lines, db.days, db.tests];
       await db.transaction('rw', tables, async () => {
         for (const t of tables) await t.clear();
@@ -197,6 +198,9 @@ function memoryRepo(): Repo {
   const lines: LineRow[] = [];
   const tests: TestRow[] = [];
   const days = new Map<string, number>();
+  const writer = createWriter(async (rows) => {
+    for (const r of rows) strokes.push(r);
+  });
   const newest = <T extends { endedAt: number }>(xs: T[], limit?: number) =>
     [...xs].sort((a, b) => b.endedAt - a.endedAt).slice(0, limit ?? xs.length);
   return {
@@ -209,7 +213,7 @@ function memoryRepo(): Repo {
     saveSettings: async (s) => {
       kv.set('settings', s);
     },
-    strokeWriter: createWriter(async (rows) => strokes.push(...rows)),
+    strokeWriter: writer,
     listStrokes: async (sinceT) => strokes.filter((r) => sinceT === undefined || r.t >= sinceT),
     loadKeyStats: async () => new Map(keyStats),
     saveKeyStats: async (s) => s.forEach((k) => keyStats.set(k.char, k)),
@@ -240,15 +244,20 @@ function memoryRepo(): Repo {
       tests,
     }),
     async importAll(data) {
-      await this.strokeWriter.flush();
+      await writer.flush();
+      // element by element: spreading a big table into one call overflows the stack part way through
+      const refill = <T>(xs: T[], rows: T[]) => {
+        xs.length = 0;
+        for (const r of rows) xs.push(r);
+      };
       kv.clear();
       data.kv.forEach((r) => kv.set(r.key, r.value));
-      strokes.splice(0, strokes.length, ...data.strokes);
+      refill(strokes, data.strokes);
       keyStats.clear();
       data.keyStats.forEach((k) => keyStats.set(k.char, k));
-      chunks.splice(0, chunks.length, ...data.chunks);
-      lines.splice(0, lines.length, ...data.lines);
-      tests.splice(0, tests.length, ...data.tests);
+      refill(chunks, data.chunks);
+      refill(lines, data.lines);
+      refill(tests, data.tests);
       days.clear();
       data.days.forEach((d) => days.set(d.date, d.activeMs));
     },

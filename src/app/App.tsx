@@ -46,11 +46,13 @@ function Shell({
   settings: initialSettings,
   tab: initialTab,
   onImported,
+  imported,
 }: {
   repo: Repo;
   settings: Settings;
   tab: Tab;
   onImported(): void;
+  imported: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [settings, setSettings] = useState(initialSettings);
@@ -140,7 +142,7 @@ function Shell({
         {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
         {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
-        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} />}
+        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
       </main>
     </div>
   );
@@ -148,21 +150,30 @@ function Shell({
 
 export function App({ dbName, hid, catalog }: { dbName?: string; hid?: HidAccess; catalog?: Catalog } = {}) {
   // gen bumps after an import, so the board, settings and screens all load again from the new data
-  const [ready, setReady] = useState<{ repo: Repo; settings: Settings; tab: Tab; gen: number } | null>(null);
+  const [ready, setReady] = useState<Loaded | null>(null);
   useEffect(() => {
-    void openRepo(dbName).then(async (repo) => setReady(await load(repo, 0)));
+    void openRepo(dbName).then(async (repo) => setReady(await load(repo, 0, false)));
   }, [dbName]);
   if (!ready) return <div className="min-h-screen bg-zinc-950" />;
-  const reload = () => void load(ready.repo, ready.gen + 1).then(setReady);
+  const reload = () => void load(ready.repo, ready.gen + 1, true).then(setReady);
   return (
     <KeymapProvider key={ready.gen} repo={ready.repo} hid={hid} catalog={catalog}>
-      <Shell key={ready.gen} repo={ready.repo} settings={ready.settings} tab={ready.tab} onImported={reload} />
+      <Shell key={ready.gen} repo={ready.repo} settings={ready.settings} tab={ready.tab} onImported={reload} imported={ready.imported} />
     </KeymapProvider>
   );
 }
 
-async function load(repo: Repo, gen: number) {
+interface Loaded {
+  repo: Repo;
+  settings: Settings;
+  tab: Tab;
+  gen: number;
+  imported: boolean;
+}
+
+/** After an import the app opens on Settings, which says the import worked. */
+async function load(repo: Repo, gen: number, imported: boolean): Promise<Loaded> {
   const saved = await repo.getKv<string>('tab');
-  const tab = TABS.find((t) => t.id === saved)?.id ?? TABS[0].id;
-  return { repo, settings: await repo.loadSettings(), tab, gen };
+  const tab = imported ? 'settings' : (TABS.find((t) => t.id === saved)?.id ?? TABS[0].id);
+  return { repo, settings: await repo.loadSettings(), tab, gen, imported };
 }

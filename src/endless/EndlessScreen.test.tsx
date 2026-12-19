@@ -226,6 +226,9 @@ test('a toggle restarts a running test', async () => {
     vi.useRealTimers();
   }
   expect(await repo.listTests()).toEqual([]);
+  // the dropped run's keystrokes are kept
+  await repo.strokeWriter.flush();
+  expect((await repo.listStrokes()).length).toBeGreaterThanOrEqual(4);
 });
 
 test('endless rebuilds its text with the new options', async () => {

@@ -12,6 +12,7 @@ import { openRepo } from '../db/repo';
 import { fixtureDef, fixtureKeymap } from '../test/board';
 import { App } from './App';
 import { LAYOUT_NOT_US } from './SettingsCog';
+import { IMPORT_DONE } from '../settings/SettingsScreen';
 
 test('a fresh install shows setup instead of practice', async () => {
   render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
@@ -152,4 +153,6 @@ test('importing a file shows its settings', async () => {
   fireEvent.change(await screen.findByLabelText('Import file'), { target: { files: [new File([text], 'export.json')] } });
   fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
   expect(await screen.findByText(/\/ 45 min/)).toBeTruthy();
+  // it lands on Settings, saying the import happened
+  expect(await screen.findByText(IMPORT_DONE)).toBeTruthy();
 });
