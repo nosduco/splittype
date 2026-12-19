@@ -525,3 +525,15 @@ test('after a wrong pick, the shapes draw a shape, not the board', async () => {
   fireEvent.click(screen.getByText('Next'));
   expect(screen.getByText(`Press the lit key (1 of ${generateShape(SHAPES['columns-number'].defaults).length})`)).toBeTruthy();
 });
+
+test('pressing a shape can go back to change it, and starts over', () => {
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  startSmall();
+  const n = smallOrder().length;
+  skip(3);
+  expect(screen.getByText(`Press the lit key (4 of ${n})`)).toBeTruthy();
+  fireEvent.click(screen.getByText('Change the shape'));
+  expect((screen.getByLabelText('Columns per hand') as HTMLInputElement).value).toBe('5');
+  fireEvent.click(screen.getByText('Next'));
+  expect(screen.getByText(`Press the lit key (1 of ${n})`)).toBeTruthy();
+});

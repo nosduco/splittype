@@ -111,9 +111,10 @@ export function SetupScreen({
     );
   };
 
-  /** The shapes start from a shape, whatever board was drawn before. */
+  /** The shapes start from a shape and the first key, whatever was drawn or pressed before. */
   const toShapes = () => {
     reshape(params);
+    goTo(0);
     setStep('shape');
   };
 
@@ -441,9 +442,13 @@ export function SetupScreen({
             <button type="button" className={button} onClick={back}>
               Back
             </button>
-            {picked && (
+            {picked ? (
               <button type="button" className={button} onClick={repick}>
                 {REPICK}
+              </button>
+            ) : (
+              <button type="button" className={button} onClick={toShapes}>
+                Change the shape
               </button>
             )}
           </>
