@@ -1,5 +1,11 @@
 import type { EndlessOptions } from '../content/endlessgen';
 
+/** A bounded run in the Endless tab: a number of seconds or of words. */
+export interface TestMode {
+  kind: 'time' | 'words';
+  n: number;
+}
+
 export interface Settings {
   targetWpm: number;
   targetAccuracy: number;
@@ -14,6 +20,8 @@ export interface Settings {
   restartWordOnError: boolean;
   heatmap: 'off' | 'errors' | 'speed';
   endless: EndlessOptions;
+  /** The Endless tab's mode: null is plain endless, else a time or words test. */
+  practiceMode: TestMode | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restartWordOnError: true,
   heatmap: 'off',
   endless: { capitals: false, punctuation: false, numbers: false, code: false },
+  practiceMode: null,
 };
 
 export function mergeSettings(stored: Partial<Settings> | undefined): Settings {

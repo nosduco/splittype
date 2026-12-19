@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../settings/settings';
-import { openRepo, type StrokeRow } from './repo';
+import Dexie from 'dexie';
+import { openRepo, type ChunkRow, type StrokeRow, type TestRow } from './repo';
 
 let n = 0;
 const fresh = () => openRepo(`test-${n++}`);
@@ -61,6 +62,64 @@ describe('repo', () => {
 
   test('export covers every table', async () => {
     const repo = await fresh();
-    expect(Object.keys(await repo.exportAll()).sort()).toEqual(['chunks', 'days', 'keyStats', 'kv', 'lines', 'strokes']);
+    expect(Object.keys(await repo.exportAll()).sort()).toEqual(['chunks', 'days', 'keyStats', 'kv', 'lines', 'strokes', 'tests']);
+  });
+
+  test('tests are saved and listed newest first', async () => {
+    const repo = await fresh();
+    await repo.addTest(testRow(1));
+    await repo.addTest(testRow(2));
+    expect((await repo.listTests()).map((t) => t.endedAt)).toEqual([2, 1]);
+    expect(await repo.listTests(1)).toHaveLength(1);
+  });
+
+  test('the memory repo keeps tests too', async () => {
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IndexedDB unavailable');
+    });
+    const repo = await fresh();
+    await repo.addTest(testRow(1));
+    await repo.addTest(testRow(3));
+    expect((await repo.listTests()).map((t) => t.endedAt)).toEqual([3, 1]);
+    expect((await repo.exportAll()).tests).toHaveLength(2);
+  });
+
+  test('a version 1 database opens with its data and gains the tests table', async () => {
+    const name = `test-v1-${n++}`;
+    const old = new Dexie(name);
+    old.version(1).stores({
+      kv: 'key',
+      strokes: '++id, t, sessionId',
+      keyStats: 'char',
+      chunks: '++id, endedAt, sessionId',
+      lines: '++id, endedAt, sessionId',
+      days: 'date',
+    });
+    await old.table('chunks').add({ endedAt: 5, sessionId: 's1' } as unknown as ChunkRow);
+    old.close();
+    const repo = await openRepo(name);
+    expect(repo.persistent).toBe(true);
+    expect((await repo.listChunks()).map((c) => c.endedAt)).toEqual([5]);
+    await repo.addTest(testRow(7));
+    expect(await repo.listTests()).toHaveLength(1);
   });
 });
+
+function testRow(endedAt: number): TestRow {
+  return {
+    mode: 'time',
+    n: 30,
+    netWpm: 50,
+    rawWpm: 52,
+    accuracy: 0.97,
+    labels: {},
+    sameHandShift: 0,
+    drift: 0,
+    worstKeys: [],
+    worstFinger: null,
+    durationMs: 30000,
+    activeMs: 29000,
+    endedAt,
+    sessionId: 's1',
+  };
+}

@@ -1,3 +1,4 @@
+import type { Finger } from '../board/geometry';
 import { mergeSettings, type Settings } from '../settings/settings';
 import type { KeyStat } from '../stats/keystats';
 import type { ChunkStats } from '../stats/wpm';
@@ -25,6 +26,25 @@ export interface StrokeRow {
 
 export interface ChunkRow extends ChunkStats {
   id?: number;
+  sessionId: string;
+}
+
+/** A finished time or words test from the Endless tab. */
+export interface TestRow {
+  id?: number;
+  mode: 'time' | 'words';
+  n: number;
+  netWpm: number;
+  rawWpm: number;
+  accuracy: number;
+  labels: Partial<Record<Label, number>>;
+  sameHandShift: number;
+  drift: number;
+  worstKeys: string[];
+  worstFinger: Finger | null;
+  durationMs: number;
+  activeMs: number;
+  endedAt: number;
   sessionId: string;
 }
 
@@ -56,6 +76,9 @@ export interface Repo {
   addChunk(c: ChunkRow): Promise<void>;
   /** Newest first. */
   listChunks(limit?: number): Promise<ChunkRow[]>;
+  addTest(t: TestRow): Promise<void>;
+  /** Newest first. */
+  listTests(limit?: number): Promise<TestRow[]>;
   addLine(l: LineRow): Promise<void>;
   /** Newest first. */
   listLines(limit?: number): Promise<LineRow[]>;
@@ -113,6 +136,13 @@ function dexieRepo(db: SplitDB): Repo {
       const q = db.chunks.orderBy('endedAt').reverse();
       return (limit ? q.limit(limit) : q).toArray();
     },
+    addTest: async (t) => {
+      await db.tests.add(t);
+    },
+    listTests: (limit) => {
+      const q = db.tests.orderBy('endedAt').reverse();
+      return (limit ? q.limit(limit) : q).toArray();
+    },
     addLine: async (l) => {
       await db.lines.add(l);
     },
@@ -134,6 +164,7 @@ function dexieRepo(db: SplitDB): Repo {
       chunks: await db.chunks.toArray(),
       lines: await db.lines.toArray(),
       days: await db.days.toArray(),
+      tests: await db.tests.toArray(),
     }),
   };
 }
@@ -144,6 +175,7 @@ function memoryRepo(): Repo {
   const keyStats = new Map<string, KeyStat>();
   const chunks: ChunkRow[] = [];
   const lines: LineRow[] = [];
+  const tests: TestRow[] = [];
   const days = new Map<string, number>();
   const newest = <T extends { endedAt: number }>(xs: T[], limit?: number) =>
     [...xs].sort((a, b) => b.endedAt - a.endedAt).slice(0, limit ?? xs.length);
@@ -165,6 +197,10 @@ function memoryRepo(): Repo {
       chunks.push(c);
     },
     listChunks: async (limit) => newest(chunks, limit),
+    addTest: async (t) => {
+      tests.push(t);
+    },
+    listTests: async (limit) => newest(tests, limit),
     addLine: async (l) => {
       lines.push(l);
     },
@@ -181,6 +217,7 @@ function memoryRepo(): Repo {
       chunks,
       lines,
       days: [...days.entries()].map(([date, activeMs]) => ({ date, activeMs })),
+      tests,
     }),
   };
 }

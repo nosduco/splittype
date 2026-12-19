@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { KeyStat } from '../stats/keystats';
-import type { ChunkRow, LineRow, StrokeRow } from './repo';
+import type { ChunkRow, LineRow, StrokeRow, TestRow } from './repo';
 
 export class SplitDB extends Dexie {
   kv!: Table<{ key: string; value: unknown }, string>;
@@ -9,6 +9,7 @@ export class SplitDB extends Dexie {
   chunks!: Table<ChunkRow, number>;
   lines!: Table<LineRow, number>;
   days!: Table<{ date: string; activeMs: number }, string>;
+  tests!: Table<TestRow, number>;
 
   constructor(name: string) {
     super(name);
@@ -20,5 +21,7 @@ export class SplitDB extends Dexie {
       lines: '++id, endedAt, sessionId',
       days: 'date',
     });
+    // version 2 only adds a table: existing data is kept as it is
+    this.version(2).stores({ tests: '++id, endedAt' });
   }
 }

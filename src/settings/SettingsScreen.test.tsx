@@ -50,7 +50,7 @@ test('settings save and export', async () => {
   await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
   const [name, text] = download.mock.calls[0];
   expect(name).toMatch(/^splittype-export-\d{4}-\d{2}-\d{2}\.json$/);
-  expect(Object.keys(JSON.parse(text)).sort()).toEqual(['chunks', 'days', 'keyStats', 'kv', 'lines', 'strokes']);
+  expect(Object.keys(JSON.parse(text)).sort()).toEqual(['chunks', 'days', 'keyStats', 'kv', 'lines', 'strokes', 'tests']);
 });
 
 test('the Board section shows the board and Set up again', async () => {
