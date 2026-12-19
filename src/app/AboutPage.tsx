@@ -5,7 +5,7 @@ export const ABOUT_TITLE = 'How splittype works';
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-zinc-100">{title}</h2>
+      <h2 className="text-base text-zinc-100">{title}</h2>
       {children}
     </section>
   );
