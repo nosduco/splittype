@@ -17,7 +17,7 @@ type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
 // Lessons first: they bring in a few keys at a time, which is how a new split board is learned
 const TABS: { id: Tab; label: string }[] = [
   { id: 'lessons', label: 'Lessons' },
-  { id: 'endless', label: 'Endless' },
+  { id: 'endless', label: 'Typing' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
 ];

@@ -17,7 +17,7 @@ import { IMPORT_DONE } from '../settings/SettingsScreen';
 test('a fresh install shows setup instead of practice', async () => {
   render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
   expect(await screen.findByText('Set up your board')).toBeTruthy();
-  expect(screen.queryByText('Endless')).toBeNull();
+  expect(screen.queryByText('Typing')).toBeNull();
 });
 
 test('a board set up by hand is named in the header, not as a bundled keymap', async () => {
@@ -32,7 +32,7 @@ test('Skip on a fresh install opens practice on the standard keyboard', async ()
   render(<App dbName="app-skip" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
   expect(await screen.findByText('Board: Standard keyboard')).toBeTruthy();
-  expect(screen.getByText('Endless')).toBeTruthy();
+  expect(screen.getByText('Typing')).toBeTruthy();
 });
 
 test('a saved board loads without touching the catalog', async () => {
@@ -85,7 +85,7 @@ test('practice opens on Lessons, the first tab', async () => {
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
   await screen.findByText('Board: Standard keyboard');
   const tabs = screen.getAllByRole('button').filter((b) => b.closest('nav'));
-  expect(tabs.map((b) => b.textContent)).toEqual(['Lessons', 'Endless', 'Stats']);
+  expect(tabs.map((b) => b.textContent)).toEqual(['Lessons', 'Typing', 'Stats']);
   expect(screen.getByText('Lessons').getAttribute('aria-current')).toBe('page');
 });
 
@@ -93,14 +93,14 @@ test('the last tab used opens next time', async () => {
   const first = render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
   await screen.findByText('Board: Standard keyboard');
-  fireEvent.click(screen.getByText('Endless'));
-  expect(screen.getByText('Endless').getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByText('Typing'));
+  expect(screen.getByText('Typing').getAttribute('aria-current')).toBe('page');
   const repo = await openRepo('app-tabs-remember');
   await waitFor(async () => expect(await repo.getKv('tab')).toBe('endless'));
   first.unmount();
   render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
   await screen.findByText('Board: Standard keyboard');
-  expect(screen.getByText('Endless').getAttribute('aria-current')).toBe('page');
+  expect(screen.getByText('Typing').getAttribute('aria-current')).toBe('page');
 });
 
 test('the cog opens Settings and is marked current', async () => {
