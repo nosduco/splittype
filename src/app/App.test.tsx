@@ -10,7 +10,7 @@ import { lotusProfile } from '../board/profile';
 import { saveProfile } from '../board/profileStore';
 import { openRepo } from '../db/repo';
 import { fixtureDef, fixtureKeymap } from '../test/board';
-import { App } from './App';
+import { App, LAYOUT_NOT_US } from './App';
 
 test('a fresh install shows setup instead of practice', async () => {
   render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
@@ -69,4 +69,11 @@ test('the header names a VIA board and its read time', async () => {
   };
   render(<App dbName="app-via" hid={hid} catalog={fixtureCatalog()} />);
   expect(await screen.findByText(/^Board: Lotus 58 Glow \(read .+\)$/)).toBeTruthy();
+});
+
+test('a board whose layout is not US says coaching is off', async () => {
+  const repo = await openRepo('app-not-us');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'mine', source: 'manual', name: 'Mine', layoutTrusted: false });
+  render(<App dbName="app-not-us" catalog={fixtureCatalog()} />);
+  expect(await screen.findByText(LAYOUT_NOT_US)).toBeTruthy();
 });

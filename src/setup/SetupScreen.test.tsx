@@ -694,3 +694,37 @@ describe('the check panel', () => {
     expect(screen.getByText(PRESS_INSTEAD)).toBeTruthy();
   });
 });
+
+
+test('a press that types nothing leaves the selected key alone', async () => {
+  const onDone = vi.fn();
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
+  await pickCorne(container);
+  const keys = profileFromQmk(await fixtureCatalog().board('crkbd/rev1'), 'LAYOUT_split_3x6_3', null, true).keys;
+  const space = keys.filter((k) => k.hand === 'L' && k.row === 'thumb').sort((a, b) => b.cx - a.cx)[0];
+  fireEvent.click(container.querySelector(`[data-key-id="${space.id}"]`)!);
+  const target = keys.find((k) => k.hand === 'L' && k.row === 'home' && k.col === 1)!;
+  fireEvent.click(container.querySelector(`[data-key-id="${target.id}"]`)!);
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ControlLeft', key: 'Control', cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r', ctrlKey: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyR', key: 'r', cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ControlLeft', key: 'Control', cancelable: true }));
+  });
+  act(() => {
+    vi.advanceTimersByTime(SETTLE_MS + 60);
+  });
+  expect(screen.getByText(PANEL_PRESS)).toBeTruthy();
+  fireEvent.click(screen.getByText('Done'));
+  fireEvent.click(screen.getByText('Looks right'));
+  expect((onDone.mock.calls[0][0] as BoardProfile).keys.find((k) => k.id === target.id)!.layers).toEqual([0x04]);
+});
+
+test('after a full press pass the check step does not offer pressing again', () => {
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  startSmall();
+  skip(32);
+  expect(screen.getByText(CHECK_TEXT)).toBeTruthy();
+  expect(screen.queryByText(PRESS_INSTEAD)).toBeNull();
+  expect(screen.getByText(CHANGE_SHAPE)).toBeTruthy();
+});

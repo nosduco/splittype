@@ -37,6 +37,8 @@ function useDays(repo: Repo): DayRow[] {
   return days;
 }
 
+export const LAYOUT_NOT_US = 'Keyboard layout is not US English: finger and hand coaching is off.';
+
 const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 function KeymapLine() {
@@ -55,6 +57,7 @@ function KeymapLine() {
   return (
     <span className="flex items-center gap-3 text-xs text-zinc-500">
       <span>{text}</span>
+      {profile && !profile.layoutTrusted && <span className="text-amber-300">{LAYOUT_NOT_US}</span>}
       {error && <span className="text-rose-400">{error}</span>}
       {hidAvailable && (
         <button

@@ -92,6 +92,8 @@ export function SetupScreen({
   const [mismatch, setMismatch] = useState(initial ? !initial.layoutTrusted : false);
   // the key being fixed on the check screen of a board set up by hand
   const [selected, setSelected] = useState<string | null>(null);
+  // the keys came from guesses (not presses): only then does the check step offer pressing instead
+  const [guessed, setGuessed] = useState(false);
   useEffect(() => setSelected(null), [step]);
   const order = useMemo(() => pressOrder(keys), [keys]);
 
@@ -126,6 +128,7 @@ export function SetupScreen({
       toSpace();
     } else {
       setKeys(blank(drawn));
+      setGuessed(false);
       setStep('press');
     }
   };
@@ -133,6 +136,7 @@ export function SetupScreen({
   /** The clicked key is Space; the rest stays guessed. */
   const chooseSpace = (id: string) => {
     setKeys((ks) => guessKeys(ks, id));
+    setGuessed(true);
     setStep('fingers');
   };
 
@@ -140,6 +144,7 @@ export function SetupScreen({
   const pressInstead = () => {
     capture.reset();
     setKeys((ks) => blank(ks));
+    setGuessed(false);
     goTo(0);
     setStep('press');
   };
@@ -531,9 +536,11 @@ export function SetupScreen({
         )}
         {step === 'fingers' && byHand && (
           <>
-            <button type="button" className={button} onClick={pressInstead}>
-              {PRESS_INSTEAD}
-            </button>
+            {guessed && (
+              <button type="button" className={button} onClick={pressInstead}>
+                {PRESS_INSTEAD}
+              </button>
+            )}
             <button type="button" className={button} onClick={picked ? repick : toShapes}>
               {picked ? REPICK : CHANGE_SHAPE}
             </button>

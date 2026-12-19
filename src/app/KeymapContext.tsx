@@ -8,6 +8,7 @@ import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore
 import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
 import { CatalogError } from '../board/catalog';
+import { layoutMismatch } from '../setup/recorder';
 import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, viaReadMatches, type ViaDevice, type ViaMatch } from '../board/via';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
@@ -192,6 +193,23 @@ export function KeymapProvider({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo, hid]);
+
+  // Browsers without a layout API (Firefox, Safari) cannot say the computer's layout is not US, and
+  // a guessed or skipped board had no presses to tell: the first letter that types another letter does.
+  const trusted = state.profile?.layoutTrusted ?? false;
+  useEffect(() => {
+    if (!trusted) return;
+    const down = (e: KeyboardEvent) => {
+      const prev = current.current;
+      if (!prev?.layoutTrusted || !layoutMismatch(e.code, e.key)) return;
+      const next = { ...prev, layoutTrusted: false };
+      void saveProfileTo(repo, next);
+      setProfile(next);
+    };
+    window.addEventListener('keydown', down);
+    return () => window.removeEventListener('keydown', down);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trusted, repo]);
 
   const board = useMemo(() => boardFromProfile(state.profile ?? FALLBACK), [state.profile]);
 

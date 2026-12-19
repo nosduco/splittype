@@ -72,6 +72,16 @@ describe('guessKeys', () => {
     }
   });
 
+  test('a half the inference cannot read stays blank', () => {
+    // two rows of five per hand: no column of three keys, so every key falls back to one place
+    const layout = [0, 1].flatMap((hand) =>
+      [0, 1].flatMap((r) => [0, 1, 2, 3, 4].map((c) => ({ matrix: [hand * 2 + r, c], x: c + hand * 8, y: r })))
+    );
+    const board = parseQmkInfo('test/flat', { keyboards: { 'test/flat': { keyboard_name: 'Flat', matrix_size: { rows: 4, cols: 5 }, layouts: { LAYOUT: { layout } } } } });
+    const g = guessKeys(profileFromQmk(board, 'LAYOUT', null, true).keys, null);
+    expect(g.filter((k) => k.layers[0] !== 0)).toEqual([]);
+  });
+
   test('a big board guesses without throwing', () => {
     const ergodox = parseQmkInfo('ergodox_ez/base', ergodoxJson);
     for (const layout of Object.keys(ergodox.layouts)) {

@@ -29,6 +29,7 @@ function Probe() {
       <span data-testid="key">{k.board.byId.get('2,1')?.layers[0].kind === 'basic' ? 'basic' : 'other'}</span>
       <span data-testid="setup">{k.loaded ? String(k.needsSetup) : 'loading'}</span>
       <span data-testid="profile">{k.profile?.id ?? ''}</span>
+      <span data-testid="trusted">{String(k.profile?.layoutTrusted ?? '')}</span>
       <span data-testid="uid">{k.profile?.vial?.uid ?? ''}</span>
       <span data-testid="via">{k.pendingVia ? `${k.pendingVia.match.kind}:${k.pendingVia.match.kind === 'choose' ? k.pendingVia.match.candidates.length : ''}` : ''}</span>
       <span data-testid="pending">{k.pendingSetup ? `${k.pendingSetup.source}:${k.pendingSetup.name}:${k.pendingSetup.layoutTrusted}` : ''}</span>
@@ -276,4 +277,20 @@ test("connecting the saved VIA board again refreshes it in place", async () => {
   expect(screen.getByTestId('source').textContent).toBe('device');
   expect(screen.getByTestId('via').textContent).toBe('');
   expect(screen.getByTestId('error').textContent).toBe('');
+});
+
+
+test('a letter typing another letter in practice marks the layout as not US, once', async () => {
+  const repo = await lotusUser();
+  renderWith(repo, hid({}));
+  await waitFor(() => expect(screen.getByTestId('trusted').textContent).toBe('true'));
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', key: 'a' }));
+  });
+  expect(screen.getByTestId('trusted').textContent).toBe('true');
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', key: 'a' }));
+  });
+  expect(screen.getByTestId('trusted').textContent).toBe('false');
+  await waitFor(async () => expect((await repo.getKv<BoardProfile>('boardProfile'))?.layoutTrusted).toBe(false));
 });

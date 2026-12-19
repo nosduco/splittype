@@ -28,7 +28,10 @@ const TABLE: Partial<Record<`${Hand}:${RowName}`, number[]>> = {
 
 /** The index finger's home column of one hand: letters are placed relative to it. */
 function indexHome(keys: ProfileKey[], hand: Hand): number | null {
-  const index = keys.filter((k) => k.hand === hand && k.finger === 'index' && !k.inner && k.row !== 'thumb');
+  const fingers = keys.filter((k) => k.hand === hand && k.row !== 'thumb');
+  // a half the inference could not read puts every key on the index finger: guess nothing there
+  if (!fingers.some((k) => k.finger !== 'index')) return null;
+  const index = fingers.filter((k) => k.finger === 'index' && !k.inner);
   const home = index.filter((k) => k.row === 'home');
   const cols = (home.length ? home : index).map((k) => k.col);
   return cols.length ? Math.max(...cols) : null;
