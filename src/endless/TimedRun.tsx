@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { localDate } from '../app/days';
 import type { SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
+import { FrameSlot } from '../app/PracticeFrame';
 import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
 import { useHesitation } from '../board/useHesitation';
@@ -210,26 +211,30 @@ export function TimedRun({
       : `${view.committed.length} / ${mode.n}`;
 
   return (
-    <div className="min-w-0 flex-1 space-y-10 pt-6">
-      {result ? (
-        <ResultCard row={result} best={bestBefore} label={modeLabel(mode)} floor={settings.targetAccuracy} />
-      ) : (
-        <div className="space-y-3">
+    <>
+      <FrameSlot area="message">
+        {!result && (
           <div data-testid="test-progress" className="font-mono text-2xl text-amber-300">
             {progress}
           </div>
+        )}
+      </FrameSlot>
+      <FrameSlot area="main">
+        {result ? (
+          <ResultCard row={result} best={bestBefore} label={modeLabel(mode)} floor={settings.targetAccuracy} />
+        ) : (
           <TextView view={view} mode="free" />
-        </div>
-      )}
-      <BoardView
-        board={board}
-        next={nextRoute}
-        statuses={statuses}
-        hesitating={hesitating}
-        visible={settings.boardVisible}
-        heatmap={heatmap}
-      />
-    </div>
+        )}
+        <BoardView
+          board={board}
+          next={nextRoute}
+          statuses={statuses}
+          hesitating={hesitating}
+          visible={settings.boardVisible}
+          heatmap={heatmap}
+        />
+      </FrameSlot>
+    </>
   );
 }
 

@@ -77,7 +77,7 @@ test('climbing errors show a dismissible fatigue banner when turned on', async (
   press('the the the the the ');
   // two sloppy chunks: one wrong letter in every word
   for (let i = 0; i < 10; i++) press('thw ');
-  await waitFor(() => expect(screen.getByText(/Errors are climbing/)).toBeTruthy());
+  await waitFor(() => expect(document.querySelector('[data-slot="message"]')?.textContent).toMatch(/Errors are climbing/));
   act(() => screen.getByRole('button', { name: /dismiss/i }).click());
   expect(screen.queryByText(/Errors are climbing/)).toBeNull();
 });
@@ -152,4 +152,41 @@ test('the first test after opening the tab compares with the stored best', async
   await waitFor(() => expect(screen.getAllByTestId('best-row')).toHaveLength(1));
   press('the '.repeat(24) + 'the');
   expect(screen.getByText(BEST_LINE('words 25', 9999, 95))).toBeTruthy();
+});
+
+const slot = (area: string) => document.querySelector(`[data-slot="${area}"]`);
+
+test('the mode row stays put when the mode changes', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  const row = modeButton('endless').closest('[data-slot="top"]');
+  expect(row).toBeTruthy();
+  fireEvent.click(modeButton('time 15'));
+  fireEvent.click(modeButton('endless'));
+  expect(modeButton('endless').closest('[data-slot="top"]')).toBe(row);
+});
+
+test('the countdown sits in the message line', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  fireEvent.click(modeButton('time 30'));
+  expect(slot('message')?.querySelector('[data-testid="test-progress"]')).toBeTruthy();
+});
+
+test('the words and board sit in the main slot in every mode', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  for (const name of ['endless', 'time 15', 'words 25']) {
+    fireEvent.click(modeButton(name));
+    expect(slot('main')?.querySelector('[data-state="cursor"]')).toBeTruthy();
+    expect(slot('main')?.querySelector('svg[aria-label="keyboard"]')).toBeTruthy();
+  }
+});
+
+test('the chunk panel and the test panel sit in the side panel', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  expect(slot('panel')?.textContent).toContain('This chunk');
+  fireEvent.click(modeButton('time 15'));
+  expect(slot('panel')?.textContent).toContain('No bests yet.');
 });

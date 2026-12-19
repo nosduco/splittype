@@ -3,6 +3,7 @@ import { localDate, isFirstOfDay } from '../app/days';
 import { FatigueBanner, useFatigueNotice } from '../app/FatigueBanner';
 import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
+import { FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
 import { useHesitation } from '../board/useHesitation';
@@ -68,13 +69,16 @@ export function EndlessScreen({
     onSettings?.(next);
   }
 
+  // the mode row is always the first child, so it stays mounted while runs swap beside it
   return (
-    <div className="mx-auto max-w-[78.5rem] space-y-4">
-      <ModeRow mode={mode} onChoose={choose} />
+    <PracticeFrame>
+      <FrameSlot area="top">
+        <ModeRow mode={mode} onChoose={choose} />
+      </FrameSlot>
       {mode === null ? (
         <EndlessRun repo={repo} settings={settings} sourceFactory={sourceFactory} session={session} />
       ) : (
-        <div className="flex gap-10">
+        <>
           <TimedRun
             key={`${modeLabel(mode)}:${run}`}
             repo={repo}
@@ -86,10 +90,12 @@ export function EndlessScreen({
             onRestart={() => setRun((r) => r + 1)}
             onSaved={(row) => setTests((t) => [row, ...t])}
           />
-          <TimedPanel tests={tests} minAccuracy={settings.targetAccuracy} />
-        </div>
+          <FrameSlot area="panel">
+            <TimedPanel tests={tests} minAccuracy={settings.targetAccuracy} />
+          </FrameSlot>
+        </>
       )}
-    </div>
+    </PracticeFrame>
   );
 }
 
@@ -242,9 +248,9 @@ function EndlessRun({
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
 
   return (
-    <div className="flex gap-10">
-      <div className="flex-1 min-w-0 pt-6 space-y-10">
-        {notice.show && <FatigueBanner onDismiss={notice.dismiss} />}
+    <>
+      <FrameSlot area="message">{notice.show && <FatigueBanner onDismiss={notice.dismiss} />}</FrameSlot>
+      <FrameSlot area="main">
         <TextView view={view} mode="free" />
         <BoardView
           board={board}
@@ -254,12 +260,14 @@ function EndlessRun({
           visible={settings.boardVisible}
           heatmap={heatmap}
         />
-      </div>
-      <ChunkPanel
-        current={current}
-        progress={{ words: committedCount - chunkStart.current, of: chunkWords }}
-        chunks={chunks}
-      />
-    </div>
+      </FrameSlot>
+      <FrameSlot area="panel">
+        <ChunkPanel
+          current={current}
+          progress={{ words: committedCount - chunkStart.current, of: chunkWords }}
+          chunks={chunks}
+        />
+      </FrameSlot>
+    </>
   );
 }
