@@ -5,6 +5,7 @@ import type { Finger } from './geometry';
 import { codeToHid } from './hidcodes';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeParams } from './profile';
 import { generateShape, SHAPES } from './shapes';
+import { pressOrder } from '../setup/order';
 
 const cols = (keys: ProfileKey[], hand: 'L' | 'R', row: string) =>
   keys.filter((k) => k.hand === hand && k.row === row).sort((a, b) => a.col - b.col);
@@ -76,4 +77,39 @@ test('unlock groups on a five-column board start under the four fingers', () => 
   const groups = unlockGroups(boardFromProfile(p));
   expect(groups[0].slice().sort()).toEqual([...'adfjkls;'].sort());
   expect(groups[1].slice().sort()).toEqual(['g', 'h']);
+});
+
+describe('thumb keys', () => {
+  const thumbs = (keys: ProfileKey[], hand: 'L' | 'R') => keys.filter((k) => k.hand === hand && k.row === 'thumb');
+
+  test('thumb keys sit in one row, outside to inside', () => {
+    const keys = generateShape({ ...SHAPES['columns-number'].defaults, columns: 6, thumbs: 4 });
+    for (const hand of ['L', 'R'] as const) {
+      const ordered = pressOrder(thumbs(keys, hand));
+      const colsSeen = ordered.map((k) => k.col);
+      expect(new Set(colsSeen).size).toBe(4);
+      expect(colsSeen).toEqual([...colsSeen].sort((a, b) => a - b));
+    }
+    const left = pressOrder(thumbs(keys, 'L')).map((k) => k.cx);
+    for (let i = 1; i < left.length; i++) expect(left[i]).toBeGreaterThan(left[i - 1]);
+  });
+
+  test('no thumb key crosses into the other half', () => {
+    for (const kind of Object.keys(SHAPES) as (keyof typeof SHAPES)[]) {
+      const keys = generateShape({ ...SHAPES[kind].defaults, thumbs: 6 });
+      const leftEdge = Math.max(...keys.filter((k) => k.hand === 'L').map((k) => k.cx + k.w / 2));
+      const rightEdge = Math.min(...keys.filter((k) => k.hand === 'R').map((k) => k.cx - k.w / 2));
+      expect(leftEdge, kind).toBeLessThan(rightEdge);
+    }
+  });
+
+  test('big thumb clusters keep two rows of three', () => {
+    const keys = generateShape({ ...SHAPES['thumb-cluster'].defaults, thumbs: 6 });
+    for (const hand of ['L', 'R'] as const) {
+      const ys = thumbs(keys, hand).map((k) => k.cy).sort((a, b) => a - b);
+      // keys within a row differ by the arc only; the second row starts a key lower
+      expect(ys[2] - ys[0]).toBeLessThan(0.5);
+      expect(ys[3] - ys[2]).toBeGreaterThan(0.5);
+    }
+  });
 });

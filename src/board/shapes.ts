@@ -77,13 +77,18 @@ export function generateShape(p: ShapeParams): ProfileKey[] {
         keys.push({ id: `${hand}:${row}:${col}`, hand, row, col, finger, inner: col > indexHome, cx, cy, w: 1, h: 1, rotation: 0, layers: [] });
       }
     });
+    const cluster = p.kind === 'thumb-cluster';
+    // one curved row moving inward, ending by the inner edge so the gap between halves stays clear
+    const start = Math.max(0, Math.min(indexHome - 1, columns - p.thumbs));
     for (let i = 0; i < p.thumbs; i++) {
-      // rows of three under the index columns, moving inward
-      const x = indexHome - 1 + (i % 3) + (rowSplit ? 0.5 : 0);
-      const y = rows.length + 0.3 + Math.floor(i / 3) + (i % 3) * 0.15;
+      // big thumb clusters: rows of three under the index columns
+      const step = cluster ? i % 3 : i;
+      const col = cluster ? indexHome - 1 + step : start + step;
+      const x = col + (rowSplit ? 0.5 : 0);
+      const y = rows.length + 0.3 + (cluster ? Math.floor(i / 3) : 0) + step * 0.15;
       const [cx, cy] = place(hand, x, y);
-      const rotation = rowSplit ? 0 : (hand === 'L' ? 1 : -1) * (i % 3) * 8;
-      keys.push({ id: `${hand}:thumb:${i}`, hand, row: 'thumb', col: indexHome - 1 + (i % 3), finger: 'thumb', inner: false, cx, cy, w: 1, h: 1, rotation, layers: [] });
+      const rotation = rowSplit ? 0 : (hand === 'L' ? 1 : -1) * step * 8;
+      keys.push({ id: `${hand}:thumb:${i}`, hand, row: 'thumb', col, finger: 'thumb', inner: false, cx, cy, w: 1, h: 1, rotation, layers: [] });
     }
   }
   return keys;

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { BoardProfile } from '../board/profile';
+import { generateShape } from '../board/shapes';
 import { pressOrder } from './order';
 import { SETTLE_MS } from './recorder';
 import { SetupScreen } from './SetupScreen';
@@ -28,6 +29,9 @@ function startSmall() {
   fireEvent.change(screen.getByLabelText('Thumb keys per hand'), { target: { value: '1' } });
   fireEvent.click(screen.getByText('Next'));
 }
+
+/** The keys of startSmall() in the order setup lights them. */
+const smallOrder = () => pressOrder(generateShape({ kind: 'columns', columns: 5, numberRow: false, extraBottomRow: false, thumbs: 1 }));
 
 const skip = (n: number) => {
   for (let i = 0; i < n; i++) fireEvent.click(screen.getByText('Skip: this key types nothing'));
@@ -208,4 +212,32 @@ test('mod-tap and layer-tap keys from a Vial board are not reported missing', ()
   render(<SetupScreen initial={initial} onDone={() => {}} />);
   expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
   expect(screen.queryByText(/Not found/)).toBeNull();
+});
+
+test('clicking the lit key skips it', () => {
+  const { container } = render(<SetupScreen onDone={() => {}} />);
+  startSmall();
+  fireEvent.click(container.querySelector(`[data-key-id="${smallOrder()[0].id}"]`)!);
+  expect(screen.getByText('Press the lit key (2 of 32)')).toBeTruthy();
+});
+
+test('clicking a key that is not lit does nothing', () => {
+  const { container } = render(<SetupScreen onDone={() => {}} />);
+  startSmall();
+  fireEvent.click(container.querySelector(`[data-key-id="${smallOrder()[1].id}"]`)!);
+  expect(screen.getByText('Press the lit key (1 of 32)')).toBeTruthy();
+});
+
+test('the press step explains silent keys', () => {
+  render(<SetupScreen onDone={() => {}} />);
+  startSmall();
+  expect(screen.getByText('Layer, Fn and lighting keys send nothing to the computer. Click the lit key to skip it.')).toBeTruthy();
+});
+
+test('thumb keys are named in the prompt', () => {
+  render(<SetupScreen onDone={() => {}} />);
+  startSmall();
+  expect(screen.queryByText(/thumb: key/)).toBeNull();
+  skip(15);
+  expect(screen.getByText('Left thumb: key 1 of 1, outside to inside')).toBeTruthy();
 });

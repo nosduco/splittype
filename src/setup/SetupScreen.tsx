@@ -13,6 +13,8 @@ const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
 const TICK_MS = 30;
 
+export const SILENT_KEYS = 'Layer, Fn and lighting keys send nothing to the computer. Click the lit key to skip it.';
+
 export const LAYOUT_WARNING =
   "Your computer's keyboard layout is not US English. Typing practice works, but the app cannot tell which finger or hand slipped.";
 
@@ -131,6 +133,16 @@ export function SetupScreen({
   );
   const lit = step === 'press' ? board.byId.get(order[pos]?.id ?? '') : undefined;
   const next = lit ? { key: lit, shift: 'none' as const, layerKey: null } : null;
+  // thumb keys look alike, so the prompt says which one: its place in its hand's row, outside to inside
+  const thumbs = lit?.row === 'thumb' ? order.filter((k) => k.hand === lit.hand && k.row === 'thumb') : [];
+  const thumbText =
+    lit && thumbs.length
+      ? `${lit.hand === 'L' ? 'Left' : 'Right'} thumb: key ${thumbs.findIndex((k) => k.id === lit.id) + 1} of ${thumbs.length}, outside to inside`
+      : null;
+  // layer and Fn keys never reach the page, so clicking the lit key stands in for them
+  const skipIfLit = (id: string) => {
+    if (id === lit?.id) record(0);
+  };
   const missing = step === 'fingers' ? missingKeys(board) : [];
 
   const cycleFinger = (id: string) =>
@@ -245,9 +257,13 @@ export function SetupScreen({
       )}
 
       {step === 'press' && (
-        <p className="text-zinc-200">
-          Press the lit key ({pos + 1} of {order.length})
-        </p>
+        <div className="space-y-1">
+          <p className="text-zinc-200">
+            Press the lit key ({pos + 1} of {order.length})
+          </p>
+          {thumbText && <p className="text-amber-300">{thumbText}</p>}
+          <p className="text-xs text-zinc-500">{SILENT_KEYS}</p>
+        </div>
       )}
 
       {step === 'fingers' && <p className="text-zinc-200">Check the fingers. Click a key to change its finger.</p>}
@@ -264,7 +280,7 @@ export function SetupScreen({
         hesitating={false}
         visible
         heatmap={null}
-        onKeyClick={step === 'fingers' ? cycleFinger : undefined}
+        onKeyClick={step === 'fingers' ? cycleFinger : step === 'press' ? skipIfLit : undefined}
       />
 
       <div className="flex gap-3">
