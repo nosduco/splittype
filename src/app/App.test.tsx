@@ -255,3 +255,15 @@ test('Set up again from Settings has no New here line', async () => {
   await screen.findByText('Set up your board');
   expect(screen.queryByText(/New here\?/)).toBeNull();
 });
+
+test('opening and leaving the page starts at the top', async () => {
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  await skipToPractice('app-about-scroll');
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  expect(scroll).toHaveBeenLastCalledWith(0, 0);
+  scroll.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  expect(scroll).toHaveBeenLastCalledWith(0, 0);
+  scroll.mockRestore();
+});

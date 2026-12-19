@@ -18,6 +18,8 @@ export function useAboutRoute(): { about: boolean; openAbout(): void; leaveAbout
   const go = (path: string) => {
     history.pushState(null, '', path + location.search);
     setAbout(isAboutPath(path));
+    // a new page starts at the top; Back and Forward keep the browser's own scroll restoring
+    window.scrollTo(0, 0);
   };
   return {
     about,
