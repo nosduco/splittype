@@ -556,6 +556,14 @@ describe('guessed keys', () => {
   const leftInnerThumb = (keys: ProfileKey[]) => keys.filter((k) => k.hand === 'L' && k.row === 'thumb').sort((a, b) => b.cx - a.cx)[0];
   const clickKey = (container: HTMLElement, id: string) => fireEvent.click(container.querySelector(`[data-key-id="${id}"]`)!);
 
+  test('the Space step lights the thumb keys and nothing else', async () => {
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    await pickCorne(container);
+    const keys = await corneKeys();
+    const lit = new Set([...container.querySelectorAll('[data-highlight="true"]')].map((g) => g.getAttribute('data-key-id')));
+    expect(lit).toEqual(new Set(keys.filter((k) => k.row === 'thumb').map((k) => k.id)));
+  });
+
   test('a catalog board asks for Space, then shows the guessed keys', async () => {
     const onDone = vi.fn();
     const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);

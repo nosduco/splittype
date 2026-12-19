@@ -19,7 +19,7 @@ type Step = 'start' | 'via' | 'shape' | 'space' | 'press' | 'fingers';
 export const VIA_WRONG = 'Wrong board? Find it again';
 export const REPICK = 'Pick a different board';
 export const CHANGE_SHAPE = 'Change the shape';
-export const SPACE_PROMPT = 'Click your Space key';
+export const SPACE_PROMPT = 'Which key is your Space? Click it on the board below.';
 export const SPACE_HINT = 'The other keys are guessed from where they usually sit. You can fix any of them next.';
 export { PRESS_INSTEAD } from './ViaStep';
 export const CHECK_TEXT = 'Check the keys and fingers. Click a key to change it.';
@@ -238,6 +238,8 @@ export function SetupScreen({
   );
   const lit = step === 'press' ? board.byId.get(order[pos]?.id ?? '') : undefined;
   const chosen = step === 'fingers' && selected ? board.byId.get(selected) : undefined;
+  // the Space step lights the thumb keys: Space is on one of them on most split boards
+  const thumbIds = useMemo(() => new Set(keys.filter((k) => k.row === 'thumb').map((k) => k.id)), [keys]);
   const next = lit || chosen ? { key: (lit ?? chosen)!, shift: 'none' as const, layerKey: null } : null;
   // a board set up by hand (pressed or guessed) can fix any key on the check screen; read boards only fingers
   const byHand = !initial && !viaRead;
@@ -400,7 +402,7 @@ export function SetupScreen({
 
       {step === 'space' && (
         <div className="space-y-1">
-          <p className="text-zinc-200">{SPACE_PROMPT}</p>
+          <p className="text-base font-medium text-amber-300">{SPACE_PROMPT}</p>
           <p className="text-xs text-zinc-500">{SPACE_HINT}</p>
         </div>
       )}
@@ -479,6 +481,7 @@ export function SetupScreen({
           visible
           heatmap={null}
           onKeyClick={step === 'fingers' ? (byHand ? setSelected : cycleFinger) : step === 'press' ? skipIfLit : step === 'space' ? chooseSpace : undefined}
+          alsoLit={step === 'space' ? thumbIds : undefined}
         />
       )}
 

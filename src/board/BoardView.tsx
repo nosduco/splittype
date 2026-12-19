@@ -43,6 +43,7 @@ export function BoardView({
   visible,
   heatmap,
   onKeyClick,
+  alsoLit,
 }: {
   board: Board;
   next: Route | null;
@@ -52,10 +53,13 @@ export function BoardView({
   heatmap: Map<string, number> | null;
   /** Setup: clicking a key edits it. */
   onKeyClick?: (id: string) => void;
+  /** Setup: keys to light besides the next key, such as the keys a question is about. */
+  alsoLit?: ReadonlySet<string>;
 }) {
   if (!visible) return null;
   // With a non-US OS layout the app cannot tell which key types what: no hints, no legends.
   const lit = board.layoutTrusted ? highlighted(board, next, statuses, hesitating) : new Set<string>();
+  if (board.layoutTrusted) for (const id of alsoLit ?? []) lit.add(id);
   const maxX = Math.max(...board.keys.map((k) => k.phys.cx + k.phys.w / 2)) + 0.3;
   const maxY = Math.max(...board.keys.map((k) => k.phys.cy + k.phys.h / 2)) + 0.4;
   return (
