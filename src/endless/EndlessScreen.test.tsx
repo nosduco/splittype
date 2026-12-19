@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
 import { KeymapContext } from '../app/KeymapContext';
-import { openRepo, type Repo } from '../db/repo';
-import { DEFAULT_SETTINGS } from '../settings/settings';
+import { openRepo, type Repo, type TestRow } from '../db/repo';
+import { DEFAULT_SETTINGS, type Settings } from '../settings/settings';
 import { keymapValue, testBoard } from '../test/board';
 import { codeForChar } from '../test/strokes';
 import { EndlessScreen } from './EndlessScreen';
@@ -13,10 +13,10 @@ const settings = { ...DEFAULT_SETTINGS, chunkWords: 5 };
 const theSource = () => ({ next: (n: number) => Array(n).fill('the') });
 let dbn = 0;
 
-function setup(repo: Repo, s = settings) {
+function setup(repo: Repo, s: Settings = settings, onSettings?: (s: Settings) => void) {
   return render(
     <KeymapContext.Provider value={keymapValue(board)}>
-      <EndlessScreen repo={repo} settings={s} sourceFactory={theSource} />
+      <EndlessScreen repo={repo} settings={s} sourceFactory={theSource} onSettings={onSettings} />
     </KeymapContext.Provider>,
   );
 }
@@ -97,4 +97,49 @@ test('strokes of an unfinished word are logged when leaving', async () => {
   press('the th');
   unmount();
   await waitFor(async () => expect((await repo.listStrokes()).length).toBe(6));
+});
+
+const modeButton = (name: string) => screen.getByRole('button', { name });
+
+test('endless is the default and keeps its chunk panel', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  expect(modeButton('endless').getAttribute('aria-pressed')).toBe('true');
+  expect(modeButton('time 30').getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByText('This chunk')).toBeTruthy();
+});
+
+test('choosing time 30 starts a test and remembers the mode', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  const onSettings = vi.fn();
+  setup(repo, settings, onSettings);
+  fireEvent.click(modeButton('time 30'));
+  expect(screen.getByTestId('test-progress').textContent).toBe('30');
+  expect(modeButton('time 30').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByText('This chunk')).toBeNull();
+  expect(onSettings).toHaveBeenCalledWith(expect.objectContaining({ practiceMode: { kind: 'time', n: 30 } }));
+  await waitFor(async () => expect((await repo.loadSettings()).practiceMode).toEqual({ kind: 'time', n: 30 }));
+});
+
+const testRow = (netWpm: number, accuracy: number, endedAt: number): TestRow => ({
+  mode: 'time', n: 30, netWpm, rawWpm: netWpm, accuracy, labels: {}, sameHandShift: 0, drift: 0, worstKeys: [], worstFinger: null,
+  durationMs: 30000, activeMs: 30000, endedAt, sessionId: 's',
+});
+
+test('the panel lists bests and recent tests', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  await repo.addTest(testRow(50, 0.97, 1));
+  await repo.addTest(testRow(70, 0.8, 2));
+  setup(repo, { ...settings, practiceMode: { kind: 'time', n: 30 } });
+  await waitFor(() => expect(screen.getAllByTestId('recent-row')).toHaveLength(2));
+  const bests = screen.getAllByTestId('best-row');
+  expect(bests).toHaveLength(1);
+  expect(bests[0].textContent).toContain('time 30');
+  expect(bests[0].textContent).toContain('50 wpm');
+});
+
+test('the panel says how to set a best when there is none', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo, { ...settings, practiceMode: { kind: 'words', n: 25 } });
+  expect(screen.getByText('No bests yet. A test at 95% accuracy or better sets one.')).toBeTruthy();
 });

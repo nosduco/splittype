@@ -11,8 +11,8 @@ import { createEndlessSource } from '../content/endlessgen';
 import { toRow, type SourceFactory } from './strokeRow';
 import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
-import type { ChunkRow, Repo } from '../db/repo';
-import type { Settings } from '../settings/settings';
+import type { ChunkRow, Repo, TestRow } from '../db/repo';
+import type { Settings, TestMode } from '../settings/settings';
 import { fatigued, sessionErrorRates } from '../stats/fatigue';
 import { chunkStats } from '../stats/wpm';
 import { createEngine, type StrokeResult } from '../typing/engine';
@@ -21,6 +21,10 @@ import { useKeyCapture } from '../typing/input';
 import { TextView } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import { ChunkPanel } from './ChunkPanel';
+import { ModeRow } from './ModeRow';
+import { bestFor, modeLabel, sameMode } from './timed';
+import { TimedPanel } from './TimedPanel';
+import { TimedRun } from './TimedRun';
 
 
 const defaultFactory: SourceFactory = (opts) => createEndlessSource(opts, mulberry32(Date.now() >>> 0));
@@ -29,19 +33,79 @@ const BATCH = 60;
 const MISSED_DELAY_WORDS = 30;
 const FATIGUE_K = 2;
 
+/** The Endless tab: the mode row, then plain endless or a time or words test. */
 export function EndlessScreen({
   repo,
   settings,
   sourceFactory = defaultFactory,
   session: sessionProp,
+  onSettings,
 }: {
   repo: Repo;
   settings: Settings;
   sourceFactory?: SourceFactory;
   session?: SessionClock;
+  onSettings?(s: Settings): void;
+}) {
+  const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
+  const [mode, setMode] = useState<TestMode | null>(settings.practiceMode);
+  // a new number remounts the test run: Tab, or choosing the current mode again
+  const [run, setRun] = useState(0);
+  const [tests, setTests] = useState<TestRow[]>([]);
+
+  useEffect(() => {
+    void repo.listTests().then((loaded) =>
+      setTests((prev) => [...prev, ...loaded.filter((l) => !prev.some((p) => p.endedAt === l.endedAt && p.mode === l.mode && p.n === l.n))]),
+    );
+  }, [repo]);
+
+  function choose(m: TestMode | null) {
+    setRun((r) => r + 1);
+    if (sameMode(m, mode)) return;
+    setMode(m);
+    const next = { ...settings, practiceMode: m };
+    void repo.saveSettings(next);
+    onSettings?.(next);
+  }
+
+  return (
+    <div className="mx-auto max-w-[78.5rem] space-y-4">
+      <ModeRow mode={mode} onChoose={choose} />
+      {mode === null ? (
+        <EndlessRun repo={repo} settings={settings} sourceFactory={sourceFactory} session={session} />
+      ) : (
+        <div className="flex gap-10">
+          <TimedRun
+            key={`${modeLabel(mode)}:${run}`}
+            repo={repo}
+            settings={settings}
+            mode={mode}
+            sourceFactory={sourceFactory}
+            session={session}
+            best={bestFor(tests, mode, settings.targetAccuracy)}
+            onRestart={() => setRun((r) => r + 1)}
+            onSaved={(row) => setTests((t) => [row, ...t])}
+          />
+          <TimedPanel tests={tests} minAccuracy={settings.targetAccuracy} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Plain endless: an infinite stream with chunked stats. */
+function EndlessRun({
+  repo,
+  settings,
+  sourceFactory,
+  session,
+}: {
+  repo: Repo;
+  settings: Settings;
+  sourceFactory: SourceFactory;
+  session: SessionClock;
 }) {
   const { board } = useKeymap();
-  const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
   const { idleMs, chunkWords } = settings;
   const sourceRef = useRef<{ next(n: number): string[] } | null>(null);
   const engine = useMemo(() => {
@@ -177,7 +241,7 @@ export function EndlessScreen({
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
 
   return (
-    <div className="mx-auto flex max-w-[78.5rem] gap-10">
+    <div className="flex gap-10">
       <div className="flex-1 min-w-0 pt-6 space-y-10">
         <FatigueBanner fatigued={tired} trigger={errorRates.length} />
         <TextView view={view} mode="free" />

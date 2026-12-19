@@ -144,7 +144,7 @@ function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Rep
         </div>
       )}
       <main className="px-8 py-6">
-        {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} />}
+        {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
         {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
         {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} />}
