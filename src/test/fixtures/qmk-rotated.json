@@ -1,0 +1,38 @@
+{
+  "last_updated": "synthetic",
+  "keyboards": {
+    "test/rotated": {
+      "keyboard_name": "Rotated test board",
+      "matrix_size": {
+        "rows": 1,
+        "cols": 2
+      },
+      "layouts": {
+        "LAYOUT": {
+          "layout": [
+            {
+              "matrix": [
+                0,
+                0
+              ],
+              "x": 0,
+              "y": 0,
+              "r": 15,
+              "rx": 2,
+              "ry": 3
+            },
+            {
+              "matrix": [
+                0,
+                1
+              ],
+              "x": 4,
+              "y": 0,
+              "r": -10
+            }
+          ]
+        }
+      }
+    }
+  }
+}

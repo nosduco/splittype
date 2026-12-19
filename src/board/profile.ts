@@ -31,16 +31,32 @@ export interface VialInfo {
   layoutOptions: number;
 }
 
+/** Where a board found in QMK's catalog came from, so setup can find it again. */
+export interface CatalogInfo {
+  path: string;
+  layout: string;
+}
+
+/** A VIA board: its layout from QMK's catalog, its keymap read from the board with these sizes. */
+export interface ViaInfo extends CatalogInfo {
+  vendorId: number;
+  productId: number;
+  rows: number;
+  cols: number;
+}
+
 /** Everything the app knows about the user's board. The single source of the `Board`. */
 export interface BoardProfile {
   id: string;
   name: string;
-  source: 'manual' | 'vial' | 'lotus';
+  source: 'manual' | 'vial' | 'lotus' | 'via';
   keys: ProfileKey[];
   encoders: Encoder[];
   /** False when setup found a non-US OS keyboard layout. */
   layoutTrusted: boolean;
   vial?: VialInfo;
+  via?: ViaInfo;
+  catalog?: CatalogInfo;
   shape?: ShapeParams;
 }
 

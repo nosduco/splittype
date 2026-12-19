@@ -96,6 +96,7 @@ const SOURCE_TEXT: Record<BoardProfile['source'], string> = {
   manual: 'Set up by hand',
   vial: 'Vial',
   lotus: 'Vial',
+  via: 'VIA',
 };
 
 export function SettingsScreen({

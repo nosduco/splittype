@@ -51,7 +51,8 @@ export function decodeLayoutOptions(labels: (string | string[])[], value: number
   return out;
 }
 
-function rotate(x: number, y: number, ox: number, oy: number, deg: number): [number, number] {
+/** Rotates a point about (ox, oy) by `deg` degrees, clockwise on screen (y grows downward). */
+export function rotate(x: number, y: number, ox: number, oy: number, deg: number): [number, number] {
   const a = (deg * Math.PI) / 180;
   const dx = x - ox;
   const dy = y - oy;

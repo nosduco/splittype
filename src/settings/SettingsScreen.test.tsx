@@ -82,3 +82,15 @@ test('a Vial board does not show the manual keymap note', async () => {
   expect(screen.queryByText('Changed your keymap? Set up again so the coaching matches.')).toBeNull();
   expect(screen.queryByText('Connect board')).toBeNull();
 });
+
+test('a VIA board is labelled VIA', async () => {
+  const repo = await openRepo('settings-board-via');
+  const base = keymapValue();
+  const value: KeymapContextValue = { ...base, profile: { ...base.profile!, name: 'Lotus 58 Glow', source: 'via' } };
+  render(
+    <KeymapContext.Provider value={value}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.getByText('VIA')).toBeTruthy();
+});
