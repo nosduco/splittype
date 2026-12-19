@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { localDate } from '../app/days';
 import { useKeymap } from '../app/KeymapContext';
+import { LAYOUT_NOT_US } from '../app/SettingsCog';
 import type { BoardProfile } from '../board/profile';
 import type { EndlessOptions } from '../content/endlessgen';
 import type { Repo } from '../db/repo';
@@ -112,7 +113,7 @@ export function SettingsScreen({
   download?: (filename: string, text: string) => void;
   onSetUpAgain(): void;
 }) {
-  const { profile, hidAvailable, connect } = useKeymap();
+  const { profile, hidAvailable, connect, error } = useKeymap();
   const [connecting, setConnecting] = useState(false);
   const [s, setS] = useState(settings);
   const [exporting, setExporting] = useState(false);
@@ -136,6 +137,58 @@ export function SettingsScreen({
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
+      <section>
+        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Board</h2>
+        {profile && (
+          <div className="space-y-2 py-2">
+            <div className="flex items-center gap-3">
+              <span className="text-zinc-200">Board: {profile.name}</span>
+              <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
+            </div>
+            {error && <p className="text-sm text-rose-400">{error}</p>}
+            {!profile.layoutTrusted && <p className="text-sm text-amber-300">{LAYOUT_NOT_US}</p>}
+            {profile.source === 'manual' && (
+              <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
+            )}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500"
+                onClick={onSetUpAgain}
+              >
+                Set up again
+              </button>
+              {hidAvailable && (
+                <button
+                  type="button"
+                  disabled={connecting}
+                  className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
+                  onClick={() => {
+                    setConnecting(true);
+                    void connect().finally(() => setConnecting(false));
+                  }}
+                >
+                  {connecting ? 'Reading board' : 'Connect board'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        <Toggle label="Show the board" hint="Turn off to practice without looking" checked={s.boardVisible} onChange={(v) => update({ boardVisible: v })} />
+        <Row label="Heatmap overlay">
+          <select
+            aria-label="Heatmap overlay"
+            value={s.heatmap}
+            onChange={(e) => update({ heatmap: e.target.value as Settings['heatmap'] })}
+            className="w-40 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-100"
+          >
+            <option value="off">Off</option>
+            <option value="errors">Error rate</option>
+            <option value="speed">Speed</option>
+          </select>
+        </Row>
+      </section>
+
       <section>
         <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Targets</h2>
         <NumberField label="Target speed (WPM)" hint="A key graduates at this speed" value={s.targetWpm} min={5} max={200} onCommit={(v) => update({ targetWpm: v })} />
@@ -180,56 +233,6 @@ export function SettingsScreen({
           scale={1000}
           onCommit={(v) => update({ hintDelayMs: v })}
         />
-      </section>
-
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Board</h2>
-        {profile && (
-          <div className="space-y-2 py-2">
-            <div className="flex items-center gap-3">
-              <span className="text-zinc-200">Board: {profile.name}</span>
-              <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
-            </div>
-            {profile.source === 'manual' && (
-              <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
-            )}
-            <div className="flex gap-3">
-              <button
-                type="button"
-                className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500"
-                onClick={onSetUpAgain}
-              >
-                Set up again
-              </button>
-              {hidAvailable && (
-                <button
-                  type="button"
-                  disabled={connecting}
-                  className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
-                  onClick={() => {
-                    setConnecting(true);
-                    void connect().finally(() => setConnecting(false));
-                  }}
-                >
-                  {connecting ? 'Reading board' : 'Connect board'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        <Toggle label="Show the board" hint="Turn off to practice without looking" checked={s.boardVisible} onChange={(v) => update({ boardVisible: v })} />
-        <Row label="Heatmap overlay">
-          <select
-            aria-label="Heatmap overlay"
-            value={s.heatmap}
-            onChange={(e) => update({ heatmap: e.target.value as Settings['heatmap'] })}
-            className="w-40 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-100"
-          >
-            <option value="off">Off</option>
-            <option value="errors">Error rate</option>
-            <option value="speed">Speed</option>
-          </select>
-        </Row>
       </section>
 
       <section>

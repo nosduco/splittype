@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { openRepo, type DayRow, type Repo } from '../db/repo';
 import { EndlessScreen } from '../endless/EndlessScreen';
 import { LessonScreen } from '../lessons/LessonScreen';
@@ -11,6 +11,7 @@ import { localDate } from './days';
 import type { Catalog } from '../board/catalog';
 import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
+import { SettingsCog } from './SettingsCog';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
 // Lessons first: they bring in a few keys at a time, which is how a new split board is learned
@@ -20,6 +21,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
 ];
+// Settings opens from the cog at the right of the header
+const NAV_TABS = TABS.filter((t) => t.id !== 'settings');
 
 const DAYS_REFRESH_MS = 15000;
 
@@ -38,46 +41,6 @@ function useDays(repo: Repo): DayRow[] {
   return days;
 }
 
-export const LAYOUT_NOT_US = 'Keyboard layout is not US English: finger and hand coaching is off.';
-
-const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-function KeymapLine() {
-  const { source, readAt, error, hidAvailable, connect, profile } = useKeymap();
-  const [busy, setBusy] = useState(false);
-  const text =
-    profile?.source === 'manual'
-      ? `Board: ${profile.name}`
-      : profile?.source === 'vial' || profile?.source === 'via'
-        ? `Board: ${profile.name}${source === 'device' && readAt ? ` (read ${hhmm(readAt)})` : ''}`
-        : source === 'snapshot'
-      ? 'Keymap: bundled snapshot'
-      : source === 'cached'
-        ? `Keymap: cached from board (read ${readAt ? hhmm(readAt) : '?'})`
-        : `Keymap: board (read ${readAt ? hhmm(readAt) : '?'})`;
-  return (
-    <span className="flex items-center gap-3 text-xs text-zinc-500">
-      <span>{text}</span>
-      {profile && !profile.layoutTrusted && <span className="text-amber-300">{LAYOUT_NOT_US}</span>}
-      {error && <span className="text-rose-400">{error}</span>}
-      {hidAvailable && (
-        <button
-          type="button"
-          disabled={busy}
-          className="rounded border border-zinc-800 px-2 py-0.5 text-zinc-300 hover:border-zinc-600 disabled:opacity-50"
-          onClick={(e) => {
-            e.currentTarget.blur();
-            setBusy(true);
-            void connect().finally(() => setBusy(false));
-          }}
-        >
-          {busy ? 'Reading board' : 'Connect board'}
-        </button>
-      )}
-    </span>
-  );
-}
-
 function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Repo; settings: Settings; tab: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [settings, setSettings] = useState(initialSettings);
@@ -86,6 +49,17 @@ function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Rep
   const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog, osLayoutTrusted } =
     useKeymap();
   const [settingUp, setSettingUp] = useState(false);
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  // the highlight slides to the active tab; Settings lives on the cog, so no highlight there
+  useLayoutEffect(() => {
+    const el = tabRefs.current[tab];
+    setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+  }, [tab, loaded, needsSetup, settingUp, pendingSetup, pendingVia]);
+  const open = (t: Tab) => {
+    setTab(t);
+    void repo.setKv('tab', t);
+  };
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
   if (needsSetup || settingUp || pendingSetup || pendingVia) {
     const cancel = pendingVia ? closeVia : pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
@@ -116,18 +90,27 @@ function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Rep
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
       <header className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
         <span className="font-mono text-zinc-100">splittype</span>
-        <nav className="flex gap-1">
-          {TABS.map((t) => (
+        <nav className="relative flex gap-1">
+          {pill && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 rounded bg-zinc-800 motion-safe:transition-all motion-safe:duration-150"
+              style={{ left: pill.left, width: pill.width }}
+            />
+          )}
+          {NAV_TABS.map((t) => (
             <button
               key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
               type="button"
               onClick={(e) => {
-                setTab(t.id);
-                void repo.setKv('tab', t.id);
+                open(t.id);
                 e.currentTarget.blur();
               }}
               aria-current={tab === t.id ? 'page' : undefined}
-              className={`rounded px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+              className={`relative rounded px-3 py-1 text-sm ${tab === t.id ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
             >
               {t.label}
             </button>
@@ -135,7 +118,7 @@ function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Rep
         </nav>
         <div className="ml-auto flex items-center gap-6">
           <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
-          <KeymapLine />
+          <SettingsCog current={tab === 'settings'} onOpen={() => open('settings')} />
         </div>
       </header>
       {!repo.persistent && (

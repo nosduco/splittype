@@ -5,6 +5,7 @@ import { openRepo } from '../db/repo';
 import { KeymapContext, type KeymapContextValue } from '../app/KeymapContext';
 import { keymapValue } from '../test/board';
 import { SettingsScreen } from './SettingsScreen';
+import { LAYOUT_NOT_US } from '../app/SettingsCog';
 
 test('settings save and export', async () => {
   const repo = await openRepo('settings-0');
@@ -93,4 +94,27 @@ test('a VIA board is labelled VIA', async () => {
     </KeymapContext.Provider>,
   );
   expect(screen.getByText('VIA')).toBeTruthy();
+});
+
+test('Board is the first section', async () => {
+  const repo = await openRepo('settings-board-first');
+  const { container } = render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
+  expect(container.querySelector('section h2')?.textContent).toBe('Board');
+});
+
+test('the Board section shows a board error and the layout warning', async () => {
+  const repo = await openRepo('settings-board-warn');
+  const base = keymapValue();
+  const value: KeymapContextValue = { ...base, error: 'Board not found', profile: { ...base.profile!, layoutTrusted: false } };
+  render(
+    <KeymapContext.Provider value={value}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.getByText('Board not found')).toBeTruthy();
+  expect(screen.getByText(LAYOUT_NOT_US)).toBeTruthy();
 });

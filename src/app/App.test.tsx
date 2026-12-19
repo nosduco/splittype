@@ -10,7 +10,8 @@ import { lotusProfile } from '../board/profile';
 import { saveProfile } from '../board/profileStore';
 import { openRepo } from '../db/repo';
 import { fixtureDef, fixtureKeymap } from '../test/board';
-import { App, LAYOUT_NOT_US } from './App';
+import { App } from './App';
+import { LAYOUT_NOT_US } from './SettingsCog';
 
 test('a fresh install shows setup instead of practice', async () => {
   render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
@@ -48,7 +49,7 @@ test('Set up again then Cancel keeps the standard keyboard', async () => {
   render(<App dbName="app-again" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
   await screen.findByText('Board: Standard keyboard');
-  fireEvent.click(screen.getByText('Settings'));
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByText('Set up again'));
   expect(await screen.findByLabelText('Find your board')).toBeTruthy();
   fireEvent.click(screen.getByText('Cancel'));
@@ -83,7 +84,7 @@ test('practice opens on Lessons, the first tab', async () => {
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
   await screen.findByText('Board: Standard keyboard');
   const tabs = screen.getAllByRole('button').filter((b) => b.closest('nav'));
-  expect(tabs.map((b) => b.textContent)).toEqual(['Lessons', 'Endless', 'Stats', 'Settings']);
+  expect(tabs.map((b) => b.textContent)).toEqual(['Lessons', 'Endless', 'Stats']);
   expect(screen.getByText('Lessons').getAttribute('aria-current')).toBe('page');
 });
 
@@ -99,4 +100,40 @@ test('the last tab used opens next time', async () => {
   render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
   await screen.findByText('Board: Standard keyboard');
   expect(screen.getByText('Endless').getAttribute('aria-current')).toBe('page');
+});
+
+test('the cog opens Settings and is marked current', async () => {
+  render(<App dbName="app-cog" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  await screen.findByText('Board: Standard keyboard');
+  const cog = screen.getByRole('button', { name: 'Settings' });
+  fireEvent.click(cog);
+  expect(await screen.findByText('Set up again')).toBeTruthy();
+  expect(cog.getAttribute('aria-current')).toBe('page');
+  const tabs = screen.getAllByRole('button').filter((b) => b.closest('nav'));
+  expect(tabs.filter((b) => b.getAttribute('aria-current'))).toEqual([]);
+});
+
+test('a saved settings tab reopens Settings', async () => {
+  const repo = await openRepo('app-cog-saved');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm3', name: 'Mine', source: 'manual' });
+  await repo.setKv('tab', 'settings');
+  render(<App dbName="app-cog-saved" catalog={fixtureCatalog()} />);
+  expect(await screen.findByText('Set up again')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
+});
+
+test('the header has no Connect board button', async () => {
+  const repo = await openRepo('app-no-connect');
+  await saveProfile(repo, profileFromQmk(parseQmkInfo('tweetydabird/lotus58', qmkLotusJson), 'LAYOUT', fixtureKeymap, true, { vendorId: 0xfeed, productId: 0x23b0 }));
+  const hid: HidAccess = {
+    available: true,
+    connect: () => Promise.reject(new Error('not used')),
+    reconnect: async () => null,
+    refreshVia: async () => fixtureKeymap,
+    layoutTrusted: async () => true,
+  };
+  render(<App dbName="app-no-connect" hid={hid} catalog={fixtureCatalog()} />);
+  await screen.findByText(/^Board: Lotus 58 Glow/);
+  expect(screen.queryByText('Connect board')).toBeNull();
 });
