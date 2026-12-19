@@ -22,6 +22,17 @@ export const CHANGE_SHAPE = 'Change the shape';
 export const SPACE_PROMPT = 'Click your Space key';
 export const SPACE_HINT = 'The other keys are guessed from where they usually sit. You can fix any of them next.';
 export { PRESS_INSTEAD } from './ViaStep';
+export const CHECK_TEXT = 'Check the keys and fingers. Click a key to change it.';
+export const PANEL_PRESS = 'Press the key it should type';
+export const TYPES_NOTHING = 'Types nothing';
+
+const FINGER_NAMES: [Finger, string][] = [
+  ['pinky', 'Pinky'],
+  ['ring', 'Ring'],
+  ['middle', 'Middle'],
+  ['index', 'Index'],
+  ['thumb', 'Thumb'],
+];
 
 const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -79,6 +90,9 @@ export function SetupScreen({
   const [keys, setKeys] = useState<ProfileKey[]>(() => initial?.keys ?? blank(generateShape(SHAPES['columns-number'].defaults)));
   const [pos, setPos] = useState(0);
   const [mismatch, setMismatch] = useState(initial ? !initial.layoutTrusted : false);
+  // the key being fixed on the check screen of a board set up by hand
+  const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => setSelected(null), [step]);
   const order = useMemo(() => pressOrder(keys), [keys]);
 
   const posRef = useRef(0);
@@ -201,14 +215,28 @@ export function SetupScreen({
     goTo(i - 1);
   };
 
-  const capture = usePressCapture(step === 'press', record, () => setMismatch(true));
+  /** On the check screen, a press sets the selected key; a press that types nothing changes nothing unless meant. */
+  const setSelectedCode = (keycode: number, nothing = false) => {
+    if (!selected || (keycode === 0 && !nothing)) return;
+    setKeys((ks) => ks.map((k) => (k.id === selected ? { ...k, layers: [keycode] } : k)));
+    setSelected(null);
+  };
+  const capture = usePressCapture(
+    step === 'press' || (step === 'fingers' && selected !== null),
+    (keycode) => (step === 'press' ? record(keycode) : setSelectedCode(keycode)),
+    () => setMismatch(true),
+  );
 
   const board = useMemo(
     () => boardFromProfile({ id: 'setup', name: '', source: 'manual', keys, encoders: initial?.encoders ?? [], layoutTrusted: true }),
     [keys, initial],
   );
   const lit = step === 'press' ? board.byId.get(order[pos]?.id ?? '') : undefined;
-  const next = lit ? { key: lit, shift: 'none' as const, layerKey: null } : null;
+  const chosen = step === 'fingers' && selected ? board.byId.get(selected) : undefined;
+  const next = lit || chosen ? { key: (lit ?? chosen)!, shift: 'none' as const, layerKey: null } : null;
+  // a board set up by hand (pressed or guessed) can fix any key on the check screen; read boards only fingers
+  const byHand = !initial && !viaRead;
+  const selectedKey = keys.find((k) => k.id === selected);
   // thumb keys look alike, so the prompt says which one: its place in its hand's row, outside to inside
   const thumbs = lit?.row === 'thumb' ? order.filter((k) => k.hand === lit.hand && k.row === 'thumb') : [];
   const thumbText =
@@ -382,7 +410,31 @@ export function SetupScreen({
         </div>
       )}
 
-      {step === 'fingers' && <p className="text-zinc-200">Check the fingers. Click a key to change its finger.</p>}
+      {step === 'fingers' && <p className="text-zinc-200">{byHand ? CHECK_TEXT : 'Check the fingers. Click a key to change its finger.'}</p>}
+      {step === 'fingers' && selectedKey && (
+        <div className="flex flex-wrap items-center gap-3 rounded border border-zinc-800 p-3 text-sm">
+          <span className="text-amber-300">{PANEL_PRESS}</span>
+          <button type="button" className={button} onClick={() => setSelectedCode(0, true)}>
+            {TYPES_NOTHING}
+          </button>
+          <span className="flex items-center gap-1">
+            {FINGER_NAMES.map(([finger, name]) => (
+              <button
+                key={finger}
+                type="button"
+                aria-pressed={selectedKey.finger === finger}
+                className={`rounded px-2 py-1 ${selectedKey.finger === finger ? 'bg-amber-400 text-zinc-950' : 'text-zinc-300 hover:text-zinc-100'}`}
+                onClick={() => setKeys((ks) => ks.map((k) => (k.id === selectedKey.id ? { ...k, finger } : k)))}
+              >
+                {name}
+              </button>
+            ))}
+          </span>
+          <button type="button" className={button} onClick={() => setSelected(null)}>
+            Done
+          </button>
+        </div>
+      )}
       {step === 'fingers' && viaRead && (
         <div className="flex items-center gap-6 text-sm">
           {viaLayouts.length > 1 && (
@@ -421,7 +473,7 @@ export function SetupScreen({
           hesitating={false}
           visible
           heatmap={null}
-          onKeyClick={step === 'fingers' ? cycleFinger : step === 'press' ? skipIfLit : step === 'space' ? chooseSpace : undefined}
+          onKeyClick={step === 'fingers' ? (byHand ? setSelected : cycleFinger) : step === 'press' ? skipIfLit : step === 'space' ? chooseSpace : undefined}
         />
       )}
 
@@ -476,6 +528,16 @@ export function SetupScreen({
           <button type="button" className={button} onClick={finish}>
             Looks right
           </button>
+        )}
+        {step === 'fingers' && byHand && (
+          <>
+            <button type="button" className={button} onClick={pressInstead}>
+              {PRESS_INSTEAD}
+            </button>
+            <button type="button" className={button} onClick={picked ? repick : toShapes}>
+              {picked ? REPICK : CHANGE_SHAPE}
+            </button>
+          </>
         )}
         {onCancel && (
           <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>

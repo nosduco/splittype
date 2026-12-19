@@ -10,7 +10,7 @@ import { profileFromQmk, QmkError } from '../board/qmk';
 import { BOARD_LOST } from '../board/webhid';
 import type { ViaDevice, ViaMatch } from '../board/via';
 import { cloneKeymap, fixtureKeymap } from '../test/board';
-import { CHANGE_SHAPE, LAYOUT_WARNING, PRESS_INSTEAD, REPICK, SetupScreen, SPACE_HINT, SPACE_PROMPT } from './SetupScreen';
+import { CHANGE_SHAPE, CHECK_TEXT, LAYOUT_WARNING, PANEL_PRESS, PRESS_INSTEAD, REPICK, SetupScreen, SPACE_HINT, SPACE_PROMPT, TYPES_NOTHING } from './SetupScreen';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -111,11 +111,17 @@ test('missing letters are listed', () => {
   expect(screen.getByText('Not found: q, x. Those letters will not be highlighted or coached.')).toBeTruthy();
 });
 
-test('clicking a key cycles its finger and Looks right saves', () => {
+test('on a Vial board clicking a key cycles its finger and Looks right saves', () => {
   const onDone = vi.fn();
-  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
-  startSmall();
-  skip(32);
+  const initial: BoardProfile = {
+    id: 'vial-aa',
+    name: 'Crkbd',
+    source: 'vial',
+    keys: [{ id: '1,1', hand: 'L', row: 'home', col: 1, finger: 'pinky', inner: false, cx: 1, cy: 1, w: 1, h: 1, rotation: 0, layers: [0x04] }],
+    encoders: [],
+    layoutTrusted: true,
+  };
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} initial={initial} onDone={onDone} />);
   const first = container.querySelector('[data-key-id]') as SVGGElement;
   const id = first.getAttribute('data-key-id')!;
   const before = first.getAttribute('data-finger');
@@ -609,5 +615,82 @@ describe('guessed keys', () => {
     clickKey(container, leftInnerThumb(await corneKeys()).id);
     fireEvent.click(screen.getByText('Looks right'));
     expect(onDone.mock.calls[0][0].layoutTrusted).toBe(false);
+  });
+});
+
+
+describe('the check panel', () => {
+  const corneKeys = async () => profileFromQmk(await fixtureCatalog().board('crkbd/rev1'), 'LAYOUT_split_3x6_3', null, true).keys;
+  /** A guessed Corne at the check step; returns the key at left home col 1 (guessed a). */
+  async function guessedCorne(onDone = vi.fn()) {
+    const utils = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
+    await pickCorne(utils.container);
+    const keys = await corneKeys();
+    const space = keys.filter((k) => k.hand === 'L' && k.row === 'thumb').sort((a, b) => b.cx - a.cx)[0];
+    fireEvent.click(utils.container.querySelector(`[data-key-id="${space.id}"]`)!);
+    const target = keys.find((k) => k.hand === 'L' && k.row === 'home' && k.col === 1)!;
+    const select = () => fireEvent.click(utils.container.querySelector(`[data-key-id="${target.id}"]`)!);
+    const saved = () => {
+      fireEvent.click(screen.getByText('Looks right'));
+      return (onDone.mock.calls[0][0] as BoardProfile).keys.find((k) => k.id === target.id)!;
+    };
+    return { ...utils, select, saved };
+  }
+
+  test('clicking a key and pressing sets what it types', async () => {
+    const { select, saved } = await guessedCorne();
+    expect(screen.getByText(CHECK_TEXT)).toBeTruthy();
+    select();
+    expect(screen.getByText(PANEL_PRESS)).toBeTruthy();
+    hit('KeyQ');
+    expect(screen.queryByText(PANEL_PRESS)).toBeNull();
+    expect(saved().layers).toEqual([0x14]);
+  });
+
+  test('Types nothing clears a key', async () => {
+    const { select, saved } = await guessedCorne();
+    select();
+    fireEvent.click(screen.getByText(TYPES_NOTHING));
+    expect(saved().layers).toEqual([0]);
+  });
+
+  test('a layer key in the panel changes nothing', async () => {
+    const { select, saved } = await guessedCorne();
+    select();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText(PANEL_PRESS)).toBeTruthy();
+    fireEvent.click(screen.getByText('Done'));
+    expect(screen.queryByText(PANEL_PRESS)).toBeNull();
+    expect(saved().layers).toEqual([0x04]);
+  });
+
+  test('the finger buttons change the finger', async () => {
+    const { select, saved } = await guessedCorne();
+    select();
+    fireEvent.click(screen.getByRole('button', { name: 'Thumb' }));
+    expect(saved().finger).toBe('thumb');
+  });
+
+  test('a non-US key in the panel shows the layout warning', async () => {
+    const { select } = await guessedCorne();
+    select();
+    hit('KeyQ', 'a');
+    expect(screen.getByText(LAYOUT_WARNING)).toBeTruthy();
+  });
+
+  test('the check step keeps the ways back', async () => {
+    const { unmount } = await guessedCorne();
+    expect(screen.getByText(REPICK)).toBeTruthy();
+    expect(screen.getByText(PRESS_INSTEAD)).toBeTruthy();
+    unmount();
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    fireEvent.click(screen.getByText(TO_SHAPES));
+    fireEvent.click(screen.getByText('Next'));
+    fireEvent.click(container.querySelector('[data-key-id]')!);
+    expect(screen.getByText(CHECK_TEXT)).toBeTruthy();
+    expect(screen.getByText(CHANGE_SHAPE)).toBeTruthy();
+    expect(screen.getByText(PRESS_INSTEAD)).toBeTruthy();
   });
 });
