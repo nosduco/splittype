@@ -22,6 +22,7 @@ export const keymapValue = (board: Board = testBoard()): KeymapContextValue => (
   catalog: fixtureCatalog(),
   pendingVia: null,
   closeVia: () => {},
+  osLayoutTrusted: async () => true,
   source: 'snapshot',
   readAt: null,
   version: 0,

@@ -44,6 +44,8 @@ export interface KeymapContextValue {
   /** A VIA board picked in Chrome, waiting for setup to find its catalog entry. */
   pendingVia: PendingVia | null;
   closeVia(): void;
+  /** Whether the computer's keyboard layout is US, as far as the browser can tell. */
+  osLayoutTrusted(): Promise<boolean>;
 }
 
 /** A connected VIA board and what the catalog said about its USB id. */
@@ -240,6 +242,7 @@ export function KeymapProvider({
       },
       pendingVia: state.pendingVia,
       closeVia: () => setState((s) => ({ ...s, pendingVia: null })),
+      osLayoutTrusted: () => hid.layoutTrusted(),
       async saveProfile(p) {
         setProfile(p, { pendingSetup: null, pendingVia: null, error: null });
         await saveProfileTo(repo, p);

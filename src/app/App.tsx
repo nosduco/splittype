@@ -79,7 +79,7 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
-  const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog } =
+  const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog, osLayoutTrusted } =
     useKeymap();
   const [settingUp, setSettingUp] = useState(false);
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
@@ -92,6 +92,7 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
           initial={pendingSetup ?? undefined}
           via={pendingVia ?? undefined}
           catalog={catalog}
+          osLayoutTrusted={osLayoutTrusted}
           onDone={(p) => {
             void saveProfile(p);
             setSettingUp(false);

@@ -7,20 +7,24 @@ import { generateShape, SHAPES } from '../board/shapes';
 import { CATALOG_DOWN, type Catalog } from '../board/catalog';
 import { BAD_LAYOUT, largestLayout, profileFromQmk, QmkError } from '../board/qmk';
 import { pressOrder } from './order';
-import { createPressRecorder, layoutMismatch, type PressRecorder } from './recorder';
+import { guessKeys } from '../board/guess';
+import { usePressCapture } from './usePressCapture';
 import { StartStep } from './StartStep';
-import { ViaStep, type Picked, type ViaReady } from './ViaStep';
+import { PRESS_INSTEAD, ViaStep, type Picked, type ViaReady } from './ViaStep';
 import type { PendingVia } from '../app/KeymapContext';
 import type { ViaMatch } from '../board/via';
 
-type Step = 'start' | 'via' | 'shape' | 'press' | 'fingers';
+type Step = 'start' | 'via' | 'shape' | 'space' | 'press' | 'fingers';
 
 export const VIA_WRONG = 'Wrong board? Find it again';
 export const REPICK = 'Pick a different board';
+export const CHANGE_SHAPE = 'Change the shape';
+export const SPACE_PROMPT = 'Click your Space key';
+export const SPACE_HINT = 'The other keys are guessed from where they usually sit. You can fix any of them next.';
+export { PRESS_INSTEAD } from './ViaStep';
 
 const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
-const TICK_MS = 30;
 
 export const SILENT_KEYS = 'Layer, Fn and lighting keys send nothing to the computer. Click the lit key to skip it.';
 
@@ -48,6 +52,7 @@ export function SetupScreen({
   onConnect,
   connectError,
   onSkip,
+  osLayoutTrusted,
 }: {
   /** A board already read (Vial): starts at the fingers step. */
   initial?: BoardProfile;
@@ -61,6 +66,8 @@ export function SetupScreen({
   connectError?: string | null;
   /** Skips setup with the standard keyboard. */
   onSkip?(): void;
+  /** Whether the computer's keyboard layout is US; guessed boards have no presses to tell. */
+  osLayoutTrusted?(): Promise<boolean>;
 }) {
   const [step, setStep] = useState<Step>(via ? 'via' : initial ? 'fingers' : 'start');
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -75,7 +82,6 @@ export function SetupScreen({
   const order = useMemo(() => pressOrder(keys), [keys]);
 
   const posRef = useRef(0);
-  const recorder = useRef<PressRecorder | null>(null);
   const orderRef = useRef(order);
   orderRef.current = order;
 
@@ -85,14 +91,42 @@ export function SetupScreen({
     setKeys(blank(generateShape(p)));
   };
 
-  /** Draws one layout of a catalog board and starts the press pass over it. */
-  const drawPicked = (next: Picked) => {
-    recorder.current?.reset();
+  /** Asks for Space on keys already guessed; the OS layout check stands in for the presses. */
+  const toSpace = () => {
+    setStep('space');
+    void osLayoutTrusted?.().then((trusted) => {
+      if (!trusted) setMismatch(true);
+    });
+  };
+
+  /** Draws one layout of a catalog board, then asks for Space over guessed keys, or starts the press pass. */
+  const drawPicked = (next: Picked, then: 'space' | 'press' = 'space') => {
+    capture.reset();
     setViaRead(null);
     setPicked(next);
-    setKeys(profileFromQmk(next.board, next.layout, null, true).keys);
+    const drawn = profileFromQmk(next.board, next.layout, null, true).keys;
     posRef.current = 0;
     setPos(0);
+    if (then === 'space') {
+      setKeys(guessKeys(drawn, null));
+      toSpace();
+    } else {
+      setKeys(blank(drawn));
+      setStep('press');
+    }
+  };
+
+  /** The clicked key is Space; the rest stays guessed. */
+  const chooseSpace = (id: string) => {
+    setKeys((ks) => guessKeys(ks, id));
+    setStep('fingers');
+  };
+
+  /** Every key pressed instead of guessed: the press pass from the first key. */
+  const pressInstead = () => {
+    capture.reset();
+    setKeys((ks) => blank(ks));
+    goTo(0);
     setStep('press');
   };
 
@@ -149,7 +183,7 @@ export function SetupScreen({
   };
 
   const record = (keycode: number) => {
-    recorder.current?.reset();
+    capture.reset();
     const i = posRef.current;
     const target = orderRef.current[i];
     if (!target) return;
@@ -159,7 +193,7 @@ export function SetupScreen({
   };
 
   const back = () => {
-    recorder.current?.reset();
+    capture.reset();
     const i = posRef.current;
     if (i === 0) return;
     const prev = orderRef.current[i - 1];
@@ -167,46 +201,7 @@ export function SetupScreen({
     goTo(i - 1);
   };
 
-  useEffect(() => {
-    if (step !== 'press') return;
-    const rec = createPressRecorder();
-    recorder.current = rec;
-    // a key that took focus away (Super, Alt-Tab) never sends its release here
-    const lost = () => rec.reset();
-    const hidden = () => {
-      if (document.visibilityState === 'hidden') rec.reset();
-    };
-    // Setup owns the keyboard while it runs: no scrolling, focus moves, or shortcuts behind it.
-    const down = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (layoutMismatch(e.code, e.key)) setMismatch(true);
-      rec.down(e.code, Date.now(), e.repeat);
-    };
-    const up = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      rec.up(e.code, Date.now());
-    };
-    window.addEventListener('keydown', down, true);
-    window.addEventListener('keyup', up, true);
-    window.addEventListener('blur', lost);
-    document.addEventListener('visibilitychange', hidden);
-    const tick = setInterval(() => {
-      const press = rec.settle(Date.now());
-      if (press) record(press.kind === 'key' ? press.keycode : 0);
-    }, TICK_MS);
-    return () => {
-      window.removeEventListener('keydown', down, true);
-      window.removeEventListener('keyup', up, true);
-      window.removeEventListener('blur', lost);
-      document.removeEventListener('visibilitychange', hidden);
-      recorder.current = null;
-      clearInterval(tick);
-    };
-    // record reads refs, so the listeners stay valid for the whole pass
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  const capture = usePressCapture(step === 'press', record, () => setMismatch(true));
 
   const board = useMemo(
     () => boardFromProfile({ id: 'setup', name: '', source: 'manual', keys, encoders: initial?.encoders ?? [], layoutTrusted: true }),
@@ -269,7 +264,7 @@ export function SetupScreen({
           match={viaMatch.match}
           catalog={catalog}
           onReady={viaReady}
-          onPress={drawPicked}
+          onPress={(p) => drawPicked(p, 'press')}
           onShapes={toShapes}
         />
       )}
@@ -352,13 +347,13 @@ export function SetupScreen({
         </section>
       )}
 
-      {step === 'press' && layouts.length > 1 && picked && (
+      {(step === 'space' || step === 'press') && layouts.length > 1 && picked && (
         <label className="flex items-center gap-2 text-sm text-zinc-300">
           Layout
           <select
             aria-label="Layout"
             value={picked.layout}
-            onChange={(e) => drawPicked({ ...picked, layout: e.target.value })}
+            onChange={(e) => drawPicked({ ...picked, layout: e.target.value }, step === 'press' ? 'press' : 'space')}
             className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
           >
             {layouts.map((l) => (
@@ -368,6 +363,13 @@ export function SetupScreen({
             ))}
           </select>
         </label>
+      )}
+
+      {step === 'space' && (
+        <div className="space-y-1">
+          <p className="text-zinc-200">{SPACE_PROMPT}</p>
+          <p className="text-xs text-zinc-500">{SPACE_HINT}</p>
+        </div>
       )}
 
       {step === 'press' && (
@@ -419,7 +421,7 @@ export function SetupScreen({
           hesitating={false}
           visible
           heatmap={null}
-          onKeyClick={step === 'fingers' ? cycleFinger : step === 'press' ? skipIfLit : undefined}
+          onKeyClick={step === 'fingers' ? cycleFinger : step === 'press' ? skipIfLit : step === 'space' ? chooseSpace : undefined}
         />
       )}
 
@@ -429,7 +431,14 @@ export function SetupScreen({
             <button type="button" className={button} onClick={repick}>
               Back
             </button>
-            <button type="button" className={button} onClick={() => setStep('press')}>
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                setKeys((ks) => guessKeys(ks, null));
+                toSpace();
+              }}
+            >
               Next
             </button>
           </>
@@ -448,9 +457,19 @@ export function SetupScreen({
               </button>
             ) : (
               <button type="button" className={button} onClick={toShapes}>
-                Change the shape
+                {CHANGE_SHAPE}
               </button>
             )}
+          </>
+        )}
+        {step === 'space' && (
+          <>
+            <button type="button" className={button} onClick={pressInstead}>
+              {PRESS_INSTEAD}
+            </button>
+            <button type="button" className={button} onClick={picked ? repick : toShapes}>
+              {picked ? REPICK : CHANGE_SHAPE}
+            </button>
           </>
         )}
         {step === 'fingers' && (

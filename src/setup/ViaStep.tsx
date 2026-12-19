@@ -12,6 +12,7 @@ export const VIA_CHOOSE = 'Which one is yours?';
 export const VIA_SEARCH = 'Find your board in the list and splittype reads its keys.';
 export const VIA_MISMATCH = 'The keys read from your board do not match this layout.';
 export const VIA_READING = 'Reading your board...';
+export const PRESS_INSTEAD = 'Press the keys instead';
 
 /** A catalog board and the layout drawn from it. */
 export interface Picked {
@@ -123,7 +124,7 @@ export function ViaStep({
               Pick a different board
             </button>
             <button type="button" className={button} onClick={() => onPress(view.picked)}>
-              Press the keys instead
+              {PRESS_INSTEAD}
             </button>
           </div>
         </div>

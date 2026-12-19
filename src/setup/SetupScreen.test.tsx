@@ -1,16 +1,16 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { BoardProfile } from '../board/profile';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { BoardProfile, ProfileKey } from '../board/profile';
 import { generateShape, SHAPES } from '../board/shapes';
 import { pressOrder } from './order';
 import { SETTLE_MS } from './recorder';
 import { deadCatalog, fixtureCatalog } from '../test/catalog';
 import { CatalogError, type Catalog } from '../board/catalog';
-import { QmkError } from '../board/qmk';
+import { profileFromQmk, QmkError } from '../board/qmk';
 import { BOARD_LOST } from '../board/webhid';
 import type { ViaDevice, ViaMatch } from '../board/via';
 import { cloneKeymap, fixtureKeymap } from '../test/board';
-import { SetupScreen } from './SetupScreen';
+import { CHANGE_SHAPE, LAYOUT_WARNING, PRESS_INSTEAD, REPICK, SetupScreen, SPACE_HINT, SPACE_PROMPT } from './SetupScreen';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -43,6 +43,7 @@ function startSmall() {
   fireEvent.change(screen.getByLabelText('Columns per hand'), { target: { value: '5' } });
   fireEvent.change(screen.getByLabelText('Thumb keys per hand'), { target: { value: '1' } });
   fireEvent.click(screen.getByText('Next'));
+  fireEvent.click(screen.getByText(PRESS_INSTEAD));
 }
 
 /** The keys of startSmall() in the order setup lights them. */
@@ -195,6 +196,7 @@ async function pickCorne(container: HTMLElement) {
 test('a catalog board starts the press pass on its real picture', async () => {
   const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   await pickCorne(container);
+  fireEvent.click(screen.getByText(PRESS_INSTEAD));
   expect(screen.getByText('Press the lit key (1 of 42)')).toBeTruthy();
   expect(container.querySelectorAll('[data-key-id]')).toHaveLength(42);
   const layout = screen.getByLabelText('Layout') as HTMLSelectElement;
@@ -208,6 +210,7 @@ test('a finished catalog board keeps its catalog entry', async () => {
   const onDone = vi.fn();
   const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
   await pickCorne(container);
+  fireEvent.click(screen.getByText(PRESS_INSTEAD));
   skip(42);
   fireEvent.click(screen.getByText('Looks right'));
   const p: BoardProfile = onDone.mock.calls[0][0];
@@ -458,6 +461,7 @@ test('a board in the list that cannot be fetched says so', async () => {
 test('a wrong catalog pick goes back to the board list', async () => {
   const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} onSkip={() => {}} />);
   await pickCorne(container);
+  fireEvent.click(screen.getByText(PRESS_INSTEAD));
   skip(3);
   fireEvent.click(screen.getByText('Pick a different board'));
   expect(screen.getByLabelText('Find your board')).toBeTruthy();
@@ -507,7 +511,8 @@ test('the last board clicked wins', async () => {
   await flush();
   answer('crkbd/rev1');
   await flush();
-  expect(screen.getByText('Press the lit key (1 of 60)')).toBeTruthy();
+  expect(container.querySelectorAll('[data-key-id]')).toHaveLength(60);
+  expect(screen.getByText(SPACE_PROMPT)).toBeTruthy();
 });
 
 test('Back from the shapes returns to the VIA board choice', () => {
@@ -523,6 +528,7 @@ test('after a wrong pick, the shapes draw a shape, not the board', async () => {
   fireEvent.click(screen.getByText('Pick a different board'));
   fireEvent.click(screen.getByText(TO_SHAPES));
   fireEvent.click(screen.getByText('Next'));
+  fireEvent.click(screen.getByText(PRESS_INSTEAD));
   expect(screen.getByText(`Press the lit key (1 of ${generateShape(SHAPES['columns-number'].defaults).length})`)).toBeTruthy();
 });
 
@@ -535,5 +541,73 @@ test('pressing a shape can go back to change it, and starts over', () => {
   fireEvent.click(screen.getByText('Change the shape'));
   expect((screen.getByLabelText('Columns per hand') as HTMLInputElement).value).toBe('5');
   fireEvent.click(screen.getByText('Next'));
+  fireEvent.click(screen.getByText(PRESS_INSTEAD));
   expect(screen.getByText(`Press the lit key (1 of ${n})`)).toBeTruthy();
+});
+
+describe('guessed keys', () => {
+  const corneKeys = async (layout = 'LAYOUT_split_3x6_3') => profileFromQmk(await fixtureCatalog().board('crkbd/rev1'), layout, null, true).keys;
+  const leftInnerThumb = (keys: ProfileKey[]) => keys.filter((k) => k.hand === 'L' && k.row === 'thumb').sort((a, b) => b.cx - a.cx)[0];
+  const clickKey = (container: HTMLElement, id: string) => fireEvent.click(container.querySelector(`[data-key-id="${id}"]`)!);
+
+  test('a catalog board asks for Space, then shows the guessed keys', async () => {
+    const onDone = vi.fn();
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
+    await pickCorne(container);
+    expect(screen.getByText(SPACE_PROMPT)).toBeTruthy();
+    expect(screen.getByText(SPACE_HINT)).toBeTruthy();
+    const space = leftInnerThumb(await corneKeys());
+    clickKey(container, space.id);
+    fireEvent.click(screen.getByText('Looks right'));
+    const p: BoardProfile = onDone.mock.calls[0][0];
+    expect(new Set(p.keys.map((k) => k.layers[0]).filter((c) => c >= 0x04 && c <= 0x1d)).size).toBe(26);
+    expect(p.keys.find((k) => k.id === space.id)!.layers).toEqual([0x2c]);
+    expect(p.source).toBe('manual');
+    expect(p.catalog?.path).toBe('crkbd/rev1');
+    expect(p.layoutTrusted).toBe(true);
+  });
+
+  test('a shape asks for Space too', () => {
+    render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    fireEvent.click(screen.getByText(TO_SHAPES));
+    fireEvent.click(screen.getByText('Next'));
+    expect(screen.getByText(SPACE_PROMPT)).toBeTruthy();
+    expect(screen.getByText(CHANGE_SHAPE)).toBeTruthy();
+  });
+
+  test('Press the keys instead runs the press pass', async () => {
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    await pickCorne(container);
+    expect(screen.getByText(REPICK)).toBeTruthy();
+    fireEvent.click(screen.getByText(PRESS_INSTEAD));
+    expect(screen.getByText('Press the lit key (1 of 42)')).toBeTruthy();
+  });
+
+  test('changing the layout during the Space step asks again', async () => {
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    await pickCorne(container);
+    fireEvent.change(screen.getByLabelText('Layout'), { target: { value: 'LAYOUT_split_3x5_3' } });
+    expect(container.querySelectorAll('[data-key-id]')).toHaveLength(36);
+    expect(screen.getByText(SPACE_PROMPT)).toBeTruthy();
+  });
+
+  test('a big board reaches the Space step', async () => {
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    await flush();
+    search('ergodox_ez');
+    fireEvent.click(container.querySelector('[data-board-path="ergodox_ez/base"]')!);
+    await flush();
+    expect(screen.getByText(SPACE_PROMPT)).toBeTruthy();
+    expect(screen.getByText(PRESS_INSTEAD)).toBeTruthy();
+  });
+
+  test('a guessed board on a non-US computer layout warns', async () => {
+    const onDone = vi.fn();
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} osLayoutTrusted={async () => false} />);
+    await pickCorne(container);
+    expect(screen.getByText(LAYOUT_WARNING)).toBeTruthy();
+    clickKey(container, leftInnerThumb(await corneKeys()).id);
+    fireEvent.click(screen.getByText('Looks right'));
+    expect(onDone.mock.calls[0][0].layoutTrusted).toBe(false);
+  });
 });
