@@ -1,16 +1,24 @@
 import type { TestRow } from '../db/repo';
-import { bestFor, modeLabel, TEST_MODES } from './timed';
+import { bestFor, contentLabel, modeLabel, sameContent, TEST_MODES } from './timed';
 
 export const NO_BESTS = (pct: number) => `No bests yet. A test at ${pct}% accuracy or better sets one.`;
 
 const pct1 = (x: number) => `${(x * 100).toFixed(1)}%`;
-const labelOf = (t: TestRow) => modeLabel({ kind: t.mode, n: t.n });
+const labelOf = (t: TestRow) => modeLabel({ kind: t.mode, n: t.n }) + contentLabel(t.content);
 
 /** Beside a test: the best of each mode tried, then the last 10 tests. */
 export function TimedPanel({ tests, minAccuracy }: { tests: TestRow[]; minAccuracy: number }) {
+  // one row per mode and content tried: punctuation and plain runs are not compared
   const bests = TEST_MODES.flatMap((m) => {
-    const b = bestFor(tests, m, minAccuracy);
-    return b ? [{ label: modeLabel(m), row: b }] : [];
+    const contents = tests
+      .filter((t) => t.mode === m.kind && t.n === m.n)
+      .map((t) => t.content)
+      .filter((c, i, all) => all.findIndex((o) => sameContent(o, c)) === i)
+      .sort((a, b) => contentLabel(a).localeCompare(contentLabel(b)));
+    return contents.flatMap((c) => {
+      const b = bestFor(tests, m, minAccuracy, c);
+      return b ? [{ label: modeLabel(m) + contentLabel(c), row: b }] : [];
+    });
   });
   return (
     <aside className="w-80 shrink-0 space-y-4 text-sm">

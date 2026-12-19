@@ -3,7 +3,6 @@ import { localDate } from '../app/days';
 import { useKeymap } from '../app/KeymapContext';
 import { LAYOUT_NOT_US } from '../app/SettingsCog';
 import type { BoardProfile } from '../board/profile';
-import type { EndlessOptions } from '../content/endlessgen';
 import type { Repo } from '../db/repo';
 import type { Settings } from './settings';
 
@@ -86,12 +85,6 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint?: stri
   );
 }
 
-const ENDLESS_LABELS: Record<keyof EndlessOptions, string> = {
-  capitals: 'Capitals',
-  punctuation: 'Punctuation',
-  numbers: 'Numbers',
-  code: 'Code snippets',
-};
 
 const SOURCE_TEXT: Record<BoardProfile['source'], string> = {
   manual: 'Set up by hand',
@@ -245,12 +238,6 @@ export function SettingsScreen({
         />
       </section>
 
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Endless content</h2>
-        {(Object.keys(ENDLESS_LABELS) as (keyof EndlessOptions)[]).map((k) => (
-          <Toggle key={k} label={ENDLESS_LABELS[k]} checked={s.endless[k]} onChange={(v) => update({ endless: { ...s.endless, [k]: v } })} />
-        ))}
-      </section>
 
       <section>
         <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Data</h2>

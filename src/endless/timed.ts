@@ -1,5 +1,6 @@
 import type { Board } from '../board/keymap';
 import type { TestRow } from '../db/repo';
+import type { EndlessOptions } from '../content/endlessgen';
 import type { TestMode } from '../settings/settings';
 import { chunkStats } from '../stats/wpm';
 import type { CommittedWord, StrokeResult } from '../typing/engine';
@@ -14,6 +15,23 @@ export const TEST_MODES: TestMode[] = [
 ];
 
 export const modeLabel = (m: TestMode): string => `${m.kind} ${m.n}`;
+
+/** The content toggles, in the order the top line shows them, with their short names. */
+export const CONTENT_KEYS: { key: keyof EndlessOptions; label: string }[] = [
+  { key: 'capitals', label: 'caps' },
+  { key: 'punctuation', label: 'punctuation' },
+  { key: 'numbers', label: 'numbers' },
+  { key: 'code', label: 'code' },
+];
+
+/** ` + punctuation, numbers` for the options that are on; empty when all are off (or not recorded). */
+export const contentLabel = (c?: EndlessOptions): string => {
+  const on = CONTENT_KEYS.filter(({ key }) => c?.[key]).map(({ label }) => label);
+  return on.length ? ` + ${on.join(', ')}` : '';
+};
+
+/** Results saved before content was recorded count as all off. */
+export const sameContent = (a?: EndlessOptions, b?: EndlessOptions): boolean => CONTENT_KEYS.every(({ key }) => !!a?.[key] === !!b?.[key]);
 
 export const sameMode = (a: TestMode | null, b: TestMode | null): boolean =>
   a === null || b === null ? a === b : a.kind === b.kind && a.n === b.n;
@@ -79,11 +97,11 @@ export function testResult(a: {
   };
 }
 
-/** The fastest finished test of a mode at or above the accuracy floor. */
-export function bestFor(rows: TestRow[], mode: TestMode, minAccuracy: number): TestRow | null {
+/** The fastest finished test of a mode and content at or above the accuracy floor. */
+export function bestFor(rows: TestRow[], mode: TestMode, minAccuracy: number, content?: EndlessOptions): TestRow | null {
   let best: TestRow | null = null;
   for (const r of rows) {
-    if (r.mode !== mode.kind || r.n !== mode.n || r.accuracy < minAccuracy) continue;
+    if (r.mode !== mode.kind || r.n !== mode.n || r.accuracy < minAccuracy || !sameContent(r.content, content)) continue;
     if (!best || r.netWpm > best.netWpm) best = r;
   }
   return best;

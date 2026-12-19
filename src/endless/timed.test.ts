@@ -3,7 +3,7 @@ import type { TestRow } from '../db/repo';
 import { createEngine } from '../typing/engine';
 import { s } from '../test/strokes';
 import { testBoard } from '../test/board';
-import { bestFor, modeLabel, testResult, TEST_MODES } from './timed';
+import { bestFor, contentLabel, modeLabel, testResult, TEST_MODES } from './timed';
 
 const board = testBoard();
 
@@ -53,4 +53,25 @@ test('bestFor ignores other modes and runs under the accuracy floor', () => {
   const rows = [row('time', 30, 60, 0.9), row('time', 30, 50, 0.97), row('words', 25, 80, 0.99)];
   expect(bestFor(rows, { kind: 'time', n: 30 }, 0.95)?.netWpm).toBe(50);
   expect(bestFor(rows, { kind: 'time', n: 60 }, 0.95)).toBeNull();
+});
+
+const OFF = { capitals: false, punctuation: false, numbers: false, code: false };
+
+test('contentLabel names the options that are on', () => {
+  expect(contentLabel({ ...OFF, punctuation: true, numbers: true })).toBe(' + punctuation, numbers');
+  expect(contentLabel({ ...OFF, capitals: true, code: true })).toBe(' + caps, code');
+  expect(contentLabel(OFF)).toBe('');
+  expect(contentLabel(undefined)).toBe('');
+});
+
+test('bestFor keeps content apart and counts old rows as plain', () => {
+  const base: TestRow = {
+    mode: 'time', n: 30, netWpm: 60, rawWpm: 60, accuracy: 0.99, labels: {}, sameHandShift: 0, drift: 0, worstKeys: [], worstFinger: null,
+    durationMs: 30000, activeMs: 30000, endedAt: 1, sessionId: 's',
+  };
+  const rows: TestRow[] = [base, { ...base, netWpm: 40, endedAt: 2, content: { ...OFF, punctuation: true } }];
+  const mode = { kind: 'time', n: 30 } as const;
+  expect(bestFor(rows, mode, 0.95)?.netWpm).toBe(60);
+  expect(bestFor(rows, mode, 0.95, OFF)?.netWpm).toBe(60);
+  expect(bestFor(rows, mode, 0.95, { ...OFF, punctuation: true })?.netWpm).toBe(40);
 });

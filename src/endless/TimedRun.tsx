@@ -17,7 +17,7 @@ import { TextView } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import { LabelCounts } from './ChunkPanel';
 import { toRow, type SourceFactory } from './strokeRow';
-import { modeLabel, testResult } from './timed';
+import { contentLabel, modeLabel, testResult } from './timed';
 
 export const NEW_BEST = (label: string) => `New best for ${label}`;
 export const BEST_LINE = (label: string, wpm: number, pct: number) => `Best for ${label}: ${wpm.toFixed(0)} wpm at ${pct}%+ accuracy`;
@@ -115,7 +115,7 @@ export function TimedRun({
     const stats = testResult({ committed: v.committed, pending, durationMs, board, idleMs });
     logPending();
     if (pendingResults.length) setTimeout(() => keyStats.record(pendingResults, 'free'), 0);
-    const row: TestRow = { ...stats, mode: mode.kind, n: mode.n, sessionId: session.current() };
+    const row: TestRow = { ...stats, mode: mode.kind, n: mode.n, sessionId: session.current(), content: settings.endless };
     void repo.addDayTime(localDate(stats.endedAt || Date.now()), stats.activeMs);
     void repo.addTest(row);
     void repo.strokeWriter.flush();
@@ -221,7 +221,7 @@ export function TimedRun({
       </FrameSlot>
       <FrameSlot area="main">
         {result ? (
-          <ResultCard row={result} best={bestBefore} label={modeLabel(mode)} floor={settings.targetAccuracy} />
+          <ResultCard row={result} best={bestBefore} label={modeLabel(mode) + contentLabel(settings.endless)} floor={settings.targetAccuracy} />
         ) : (
           <TextView view={view} mode="free" />
         )}

@@ -8,7 +8,7 @@ import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
 import { useHesitation } from '../board/useHesitation';
 import { statusMap, useKeyStats } from '../stats/useKeyStats';
-import { createEndlessSource } from '../content/endlessgen';
+import { createEndlessSource, type EndlessOptions } from '../content/endlessgen';
 import { toRow, type SourceFactory } from './strokeRow';
 import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
@@ -22,6 +22,7 @@ import { useKeyCapture } from '../typing/input';
 import { TextView } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import { ChunkPanel } from './ChunkPanel';
+import { ContentRow } from './ContentRow';
 import { ModeRow } from './ModeRow';
 import { bestFor, modeLabel, sameMode } from './timed';
 import { TimedPanel } from './TimedPanel';
@@ -50,6 +51,7 @@ export function EndlessScreen({
 }) {
   const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
   const [mode, setMode] = useState<TestMode | null>(settings.practiceMode);
+  const [content, setContent] = useState<EndlessOptions>(settings.endless);
   // a new number remounts the test run: Tab, or choosing the current mode again
   const [run, setRun] = useState(0);
   const [tests, setTests] = useState<TestRow[]>([]);
@@ -60,33 +62,50 @@ export function EndlessScreen({
     );
   }, [repo]);
 
+  function save(next: Settings) {
+    void repo.saveSettings(next);
+    onSettings?.(next);
+  }
+
   function choose(m: TestMode | null) {
     setRun((r) => r + 1);
     if (sameMode(m, mode)) return;
     setMode(m);
-    const next = { ...settings, practiceMode: m };
-    void repo.saveSettings(next);
-    onSettings?.(next);
+    save({ ...settings, practiceMode: m, endless: content });
   }
+
+  // a new mix of text restarts the run, so a test never mixes two kinds of text
+  function toggle(k: keyof EndlessOptions) {
+    const next = { ...content, [k]: !content[k] };
+    setContent(next);
+    setRun((r) => r + 1);
+    save({ ...settings, practiceMode: mode, endless: next });
+  }
+
+  const runSettings = { ...settings, endless: content };
+  const contentKey = JSON.stringify(content);
 
   // the mode row is always the first child, so it stays mounted while runs swap beside it
   return (
     <PracticeFrame>
       <FrameSlot area="top">
-        <ModeRow mode={mode} onChoose={choose} />
+        <div className="flex w-full items-center justify-between">
+          <ModeRow mode={mode} onChoose={choose} />
+          <ContentRow value={content} onToggle={toggle} />
+        </div>
       </FrameSlot>
       {mode === null ? (
-        <EndlessRun repo={repo} settings={settings} sourceFactory={sourceFactory} session={session} />
+        <EndlessRun key={contentKey} repo={repo} settings={runSettings} sourceFactory={sourceFactory} session={session} />
       ) : (
         <>
           <TimedRun
-            key={`${modeLabel(mode)}:${run}`}
+            key={`${modeLabel(mode)}:${contentKey}:${run}`}
             repo={repo}
-            settings={settings}
+            settings={runSettings}
             mode={mode}
             sourceFactory={sourceFactory}
             session={session}
-            best={bestFor(tests, mode, settings.targetAccuracy)}
+            best={bestFor(tests, mode, settings.targetAccuracy, content)}
             onRestart={() => setRun((r) => r + 1)}
             onSaved={(row) => setTests((t) => [row, ...t])}
           />

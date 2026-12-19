@@ -1,3 +1,4 @@
+import type { EndlessOptions } from '../content/endlessgen';
 import type { Finger } from '../board/geometry';
 import { mergeSettings, type Settings } from '../settings/settings';
 import type { KeyStat } from '../stats/keystats';
@@ -46,6 +47,8 @@ export interface TestRow {
   activeMs: number;
   endedAt: number;
   sessionId: string;
+  /** The content options the test ran with; missing on results saved before they were recorded (all off). */
+  content?: EndlessOptions;
 }
 
 export interface LineRow {

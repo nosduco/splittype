@@ -118,3 +118,14 @@ test('the Board section shows a board error and the layout warning', async () =>
   expect(screen.getByText('Board not found')).toBeTruthy();
   expect(screen.getByText(LAYOUT_NOT_US)).toBeTruthy();
 });
+
+test('Settings no longer lists the endless content options', async () => {
+  const repo = await openRepo('settings-no-endless');
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.queryByText('Endless content')).toBeNull();
+  expect(screen.queryByLabelText('Code snippets')).toBeNull();
+});

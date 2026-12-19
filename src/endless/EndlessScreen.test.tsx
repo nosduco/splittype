@@ -8,6 +8,7 @@ import { keymapValue, testBoard } from '../test/board';
 import { codeForChar } from '../test/strokes';
 import { EndlessScreen } from './EndlessScreen';
 import { BEST_LINE } from './TimedRun';
+import type { SourceFactory } from './strokeRow';
 
 const board = testBoard();
 const settings = { ...DEFAULT_SETTINGS, chunkWords: 5 };
@@ -189,4 +190,63 @@ test('the chunk panel and the test panel sit in the side panel', async () => {
   expect(slot('panel')?.textContent).toContain('This chunk');
   fireEvent.click(modeButton('time 15'));
   expect(slot('panel')?.textContent).toContain('No bests yet.');
+});
+
+test('the content toggles save the option', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  const onSettings = vi.fn();
+  setup(repo, settings, onSettings);
+  fireEvent.click(modeButton('punctuation'));
+  expect(modeButton('punctuation').getAttribute('aria-pressed')).toBe('true');
+  expect(onSettings).toHaveBeenCalledWith(expect.objectContaining({ endless: expect.objectContaining({ punctuation: true }) }));
+  await waitFor(async () => expect((await repo.loadSettings()).endless.punctuation).toBe(true));
+});
+
+test('the toggles sit in the top line after the modes', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  setup(repo);
+  const top = slot('top')!;
+  expect(top.contains(modeButton('endless'))).toBe(true);
+  expect(top.contains(modeButton('caps'))).toBe(true);
+  expect(modeButton('endless').compareDocumentPosition(modeButton('caps')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('a toggle restarts a running test', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  try {
+    setup(repo);
+    fireEvent.click(modeButton('time 30'));
+    press('the ');
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByTestId('test-progress').textContent).not.toBe('30');
+    fireEvent.click(modeButton('numbers'));
+    expect(screen.getByTestId('test-progress').textContent).toBe('30');
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(await repo.listTests()).toEqual([]);
+});
+
+test('endless rebuilds its text with the new options', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  const factory = vi.fn<SourceFactory>(theSource);
+  render(
+    <KeymapContext.Provider value={keymapValue(board)}>
+      <EndlessScreen repo={repo} settings={settings} sourceFactory={factory} />
+    </KeymapContext.Provider>,
+  );
+  fireEvent.click(modeButton('code'));
+  expect(factory.mock.lastCall?.[0]).toEqual(expect.objectContaining({ code: true }));
+});
+
+test('bests are kept apart by content', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  await repo.addTest(testRow(50, 0.97, 1));
+  await repo.addTest({ ...testRow(70, 0.97, 2), content: { capitals: false, punctuation: true, numbers: false, code: false } });
+  setup(repo, { ...settings, practiceMode: { kind: 'time', n: 30 } });
+  await waitFor(() => expect(screen.getAllByTestId('best-row')).toHaveLength(2));
+  const labels = screen.getAllByTestId('best-row').map((r) => r.textContent);
+  expect(labels.some((t) => t?.includes('time 30 + punctuation') && t.includes('70 wpm'))).toBe(true);
+  expect(labels.some((t) => !t?.includes('+') && t?.includes('50 wpm'))).toBe(true);
 });
