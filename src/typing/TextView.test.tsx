@@ -63,3 +63,11 @@ test('reaching the third line scrolls one whole line away and keeps the rest in 
   const lines = screen.getAllByTestId('text-line');
   expect(lines[1].querySelector('[data-state]')?.getAttribute('data-state')).toBe('cursor');
 });
+
+test('the text box keeps the height of three lines when fewer show', () => {
+  const e = createEngine(board, 'stop', ['short', 'line'], { strictShift: false, idleMs: 5000 });
+  render(<TextView view={e.view()} mode="stop" />);
+  expect(screen.getAllByTestId('text-line')).toHaveLength(1);
+  const box = screen.getAllByTestId('text-line')[0].parentElement!;
+  expect(box.style.minHeight).toBe('4.875em');
+});

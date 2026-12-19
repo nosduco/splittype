@@ -75,7 +75,8 @@ export function TextView({ view }: { view: EngineView; mode: 'free' | 'stop' }) 
       <div className="h-6 mb-3 text-sm text-amber-300/90" aria-live="polite" data-testid="error-label">
         {note}
       </div>
-      <div className="max-w-[60ch]">
+      {/* always three lines tall (leading-relaxed is 1.625), so a short lesson line leaves the board where Endless has it */}
+      <div className="max-w-[60ch]" style={{ minHeight: `${VISIBLE_LINES * 1.625}em` }}>
         {lines.map((idxs) => (
           <div key={idxs[0]} data-testid="text-line" className="whitespace-nowrap">
             {idxs.map((i) => {
