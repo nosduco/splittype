@@ -3,6 +3,8 @@
   "name": "splittype",
   "compatibility_date": "2026-12-18",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // a direct visit to /about (the How it works page) gets the app, not a 404
+    "not_found_handling": "single-page-application"
   }
 }

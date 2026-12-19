@@ -1,0 +1,36 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import { ABOUT_TITLE, AboutPage } from './AboutPage';
+
+test('the page has its sections in order', () => {
+  render(<AboutPage onStart={() => {}} />);
+  expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+    'How splittype works',
+    'Why I made it',
+    "What's different",
+    'How lessons work',
+    "Why it's built this way",
+    'Typing',
+    'Questions',
+  ]);
+});
+
+test('the copy has no em dashes', () => {
+  const { container } = render(<AboutPage onStart={() => {}} />);
+  expect(container.textContent).not.toContain('—');
+});
+
+test('the title is set while open and restored after', () => {
+  document.title = 'before';
+  const { unmount } = render(<AboutPage onStart={() => {}} />);
+  expect(document.title).toBe(ABOUT_TITLE);
+  unmount();
+  expect(document.title).toBe('before');
+});
+
+test('Start practicing calls onStart', () => {
+  const onStart = vi.fn();
+  render(<AboutPage onStart={onStart} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  expect(onStart).toHaveBeenCalledTimes(1);
+});

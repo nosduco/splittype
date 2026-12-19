@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { Catalog } from '../board/catalog';
 import { fixtureCatalog } from '../test/catalog';
 import { parseQmkInfo, profileFromQmk } from '../board/qmk';
@@ -155,4 +155,73 @@ test('importing a file shows its settings', async () => {
   expect(await screen.findByText(/\/ 45 min/)).toBeTruthy();
   // it lands on Settings, saying the import happened
   expect(await screen.findByText(IMPORT_DONE)).toBeTruthy();
+});
+
+// the About page lives at /about: every test starts back at /
+afterEach(() => history.replaceState(null, '', '/'));
+
+const skipToPractice = async (dbName: string) => {
+  render(<App dbName={dbName} catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  await screen.findByText('Board: Standard keyboard');
+};
+const navCurrent = () =>
+  screen
+    .getAllByRole('button')
+    .filter((b) => b.closest('nav') && b.getAttribute('aria-current') === 'page')
+    .map((b) => b.textContent);
+
+test('the ? button opens How it works at /about', async () => {
+  await skipToPractice('app-about-open');
+  const help = screen.getByRole('button', { name: 'How it works' });
+  fireEvent.click(help);
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  expect(location.pathname).toBe('/about');
+  expect(help.getAttribute('aria-current')).toBe('page');
+  expect(navCurrent()).toEqual([]);
+});
+
+test('a tab leaves the page and the remembered tab is unchanged', async () => {
+  await skipToPractice('app-about-tab');
+  const repo = await openRepo('app-about-tab');
+  const before = await repo.getKv('tab');
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(await repo.getKv('tab')).toBe(before);
+  fireEvent.click(screen.getByRole('button', { name: 'Typing' }));
+  expect(screen.queryByRole('heading', { name: 'How splittype works' })).toBeNull();
+  expect(location.pathname).toBe('/');
+  expect(navCurrent()).toEqual(['Typing']);
+});
+
+test('Back leaves the page', async () => {
+  await skipToPractice('app-about-back');
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  history.back();
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'How splittype works' })).toBeNull());
+  expect(navCurrent()).toEqual(['Lessons']);
+});
+
+test('the address keeps its query', async () => {
+  history.replaceState(null, '', '/?fresh');
+  await skipToPractice('app-about-query');
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  expect(location.search).toBe('?fresh');
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  expect(location.pathname).toBe('/');
+  expect(location.search).toBe('?fresh');
+});
+
+test('/about/ opened directly shows the page', async () => {
+  const repo = await openRepo('app-about-direct');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm3', name: 'Mine', source: 'manual' });
+  history.replaceState(null, '', '/about/');
+  render(<App dbName="app-about-direct" catalog={fixtureCatalog()} />);
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  expect(await screen.findByText('Board: Mine')).toBeTruthy();
+  expect(navCurrent()).toEqual(['Lessons']);
 });

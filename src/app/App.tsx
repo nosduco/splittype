@@ -12,6 +12,9 @@ import type { Catalog } from '../board/catalog';
 import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
 import { SettingsCog } from './SettingsCog';
+import { AboutPage } from './AboutPage';
+import { HelpButton } from './HelpButton';
+import { useAboutRoute } from './route';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
 // Lessons first: they bring in a few keys at a time, which is how a new split board is learned
@@ -63,12 +66,14 @@ function Shell({
   const [settingUp, setSettingUp] = useState(false);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-  // the highlight slides to the active tab; Settings lives on the cog, so no highlight there
+  const { about, openAbout, leaveAbout } = useAboutRoute();
+  // the highlight slides to the active tab; Settings lives on the cog and the About page on ?, so no highlight there
   useLayoutEffect(() => {
-    const el = tabRefs.current[tab];
+    const el = about ? null : tabRefs.current[tab];
     setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
-  }, [tab, loaded, needsSetup, settingUp, pendingSetup, pendingVia]);
+  }, [tab, about, loaded, needsSetup, settingUp, pendingSetup, pendingVia]);
   const open = (t: Tab) => {
+    leaveAbout();
     setTab(t);
     void repo.setKv('tab', t);
   };
@@ -121,8 +126,8 @@ function Shell({
                 open(t.id);
                 e.currentTarget.blur();
               }}
-              aria-current={tab === t.id ? 'page' : undefined}
-              className={`relative rounded px-3 py-1 text-sm ${tab === t.id ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+              aria-current={tab === t.id && !about ? 'page' : undefined}
+              className={`relative rounded px-3 py-1 text-sm ${tab === t.id && !about ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
             >
               {t.label}
             </button>
@@ -130,7 +135,8 @@ function Shell({
         </nav>
         <div className="ml-auto flex items-center gap-6">
           <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
-          <SettingsCog current={tab === 'settings'} onOpen={() => open('settings')} />
+          <HelpButton current={about} onOpen={openAbout} />
+          <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
         </div>
       </header>
       {!repo.persistent && (
@@ -139,10 +145,16 @@ function Shell({
         </div>
       )}
       <main className="px-8 py-6">
-        {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
-        {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
-        {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
-        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
+        {about ? (
+          <AboutPage onStart={leaveAbout} />
+        ) : (
+          <>
+            {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
+            {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
+            {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
+            {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
+          </>
+        )}
       </main>
     </div>
   );
