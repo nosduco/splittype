@@ -58,7 +58,7 @@ function hid(overrides: Partial<HidAccess> = {}): HidAccess {
   return {
     available: true,
     reconnect: async () => null,
-    connect: async () => crkbdRead,
+    connect: async () => ({ kind: 'vial', read: crkbdRead }),
     layoutTrusted: async () => true,
     ...overrides,
   };
@@ -89,7 +89,7 @@ test('a board read on load replaces the keymap and is cached', async () => {
 
 test('the same keymap read again keeps the version, so screens are not rebuilt', async () => {
   const repo = await lotusUser();
-  renderWith(repo, hid({ reconnect: async () => lotusRead(remapped()), connect: async () => lotusRead(remapped()) }));
+  renderWith(repo, hid({ reconnect: async () => lotusRead(remapped()), connect: async () => ({ kind: 'vial', read: lotusRead(remapped()) }) }));
   await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
   await act(async () => screen.getByText('connect').click());
   expect(screen.getByTestId('version').textContent).toBe('1');

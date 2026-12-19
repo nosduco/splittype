@@ -240,10 +240,12 @@ describe('board sessions', () => {
     dev.vendorId = 0x4321;
     const requestDevice = vi.fn(async () => [dev]);
     vi.stubGlobal('navigator', { hid: { requestDevice } });
-    const read = await connectAnyBoard();
+    const result = await connectAnyBoard();
     expect(requestDevice).toHaveBeenCalledWith({ filters: [{ usagePage: 0xff60, usage: 0x61 }] });
-    expect(read).toMatchObject({ vendorId: 0x4321, uid: LOTUS_UID_HEX });
-    expect(read.keymap.rows).toBe(10);
+    expect(result.kind).toBe('vial');
+    if (result.kind !== 'vial') return;
+    expect(result.read).toMatchObject({ vendorId: 0x4321, uid: LOTUS_UID_HEX });
+    expect(result.read.keymap.rows).toBe(10);
   });
 
   test('on Linux a board Chrome cannot open gets the udev hint', async () => {

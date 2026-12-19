@@ -37,6 +37,20 @@ export class DeviceOpenError extends Error {
   }
 }
 
+export const LINUX_OPEN_FAILED = 'On Linux, Chrome needs permission to read the board. Install the Vial udev rule, then reconnect.';
+
+const onLinux = () => typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent ?? '') && !/Android/.test(navigator.userAgent ?? '');
+
+/** Like withOpenDevice, but on Linux a device Chrome cannot open says how to fix it (a udev rule). */
+export async function withBoard<T>(device: HIDDevice, fn: (client: ViaClient) => Promise<T>): Promise<T> {
+  try {
+    return await withOpenDevice(device, fn);
+  } catch (err) {
+    if (err instanceof DeviceOpenError && onLinux()) throw new Error(LINUX_OPEN_FAILED);
+    throw err;
+  }
+}
+
 /** The board sent no answer in time. */
 export class HidTimeout extends Error {
   constructor() {

@@ -2,7 +2,8 @@ import { inferKeyPos } from './infer';
 import { parseKle, type VialDefinition } from './kle';
 import type { KeymapData } from './keymap';
 import { lotusProfile, type BoardProfile, type ProfileKey } from './profile';
-import { DEVICE_FILTER, DeviceOpenError, HidTimeout, isBoard, readKeymap, webHidAvailable, withOpenDevice, type ViaClient } from './webhid';
+import { viaDevice, type ViaDevice } from './via';
+import { DEVICE_FILTER, HidTimeout, isBoard, readKeymap, webHidAvailable, withBoard, type ViaClient } from './webhid';
 
 export type VialErrorKind = 'via-only' | 'too-old' | 'bad-size' | 'bad-definition' | 'timeout';
 
@@ -153,9 +154,7 @@ export interface VialRead {
   keymap: KeymapData;
 }
 
-export const LINUX_OPEN_FAILED = 'On Linux, Chrome needs permission to read the board. Install the Vial udev rule, then reconnect.';
-
-const onLinux = () => typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent ?? '') && !/Android/.test(navigator.userAgent ?? '');
+export { LINUX_OPEN_FAILED } from './webhid';
 
 const inFlight = new WeakMap<HIDDevice, Promise<VialRead>>();
 
@@ -163,16 +162,7 @@ const inFlight = new WeakMap<HIDDevice, Promise<VialRead>>();
 function readBoard(device: HIDDevice): Promise<VialRead> {
   const running = inFlight.get(device);
   if (running) return running;
-  const read = (async () => {
-    const run = (client: ViaClient) => readFromClient(device, client);
-    try {
-      return await withOpenDevice(device, run);
-    } catch (err) {
-      // Chrome on Linux cannot open hidraw devices without a udev rule
-      if (err instanceof DeviceOpenError && onLinux()) throw new Error(LINUX_OPEN_FAILED);
-      throw err;
-    }
-  })().finally(() => inFlight.delete(device));
+  const read = withBoard(device, (client: ViaClient) => readFromClient(device, client)).finally(() => inFlight.delete(device));
   inFlight.set(device, read);
   return read;
 }
@@ -183,13 +173,26 @@ async function readFromClient(device: HIDDevice, client: ViaClient): Promise<Via
   return { vendorId: device.vendorId, productId: device.productId, uid, definition, keymap };
 }
 
-/** Shows Chrome's device picker for any VIA or Vial board, then reads it. */
-export async function connectAnyBoard(): Promise<VialRead> {
+/** A Vial board read whole, or a VIA board whose layout must come from QMK's catalog. */
+export type ConnectResult = { kind: 'vial'; read: VialRead } | { kind: 'via'; device: ViaDevice };
+
+/**
+ * Shows Chrome's device picker for any VIA or Vial board. A Vial board is read; a VIA board is
+ * returned unread, since its keymap read needs the matrix size from the catalog. `forceVia` (dev
+ * only) treats any board as VIA, to test that path on a Vial board.
+ */
+export async function connectAnyBoard(opts: { forceVia?: boolean } = {}): Promise<ConnectResult> {
   if (!webHidAvailable()) throw new Error('WebHID is not available in this browser');
   const devices = await navigator.hid.requestDevice({ filters: [DEVICE_FILTER] });
   const device = devices.find(isBoard);
   if (!device) throw new Error('No board selected');
-  return readBoard(device);
+  if (opts.forceVia) return { kind: 'via', device: viaDevice(device) };
+  try {
+    return { kind: 'vial', read: await readBoard(device) };
+  } catch (err) {
+    if (err instanceof VialError && err.kind === 'via-only') return { kind: 'via', device: viaDevice(device) };
+    throw err;
+  }
 }
 
 /**

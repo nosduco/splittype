@@ -7,7 +7,8 @@ import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
-import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type VialRead } from '../board/vial';
+import { VIA_CATALOG_DOWN } from '../board/via';
+import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';
 
@@ -43,7 +44,7 @@ export interface KeymapContextValue {
 
 export interface HidAccess {
   available: boolean;
-  connect(): Promise<VialRead>;
+  connect(): Promise<ConnectResult>;
   /** The profile's own board, if already granted; null otherwise. */
   reconnect(p: BoardProfile): Promise<VialRead | null>;
   layoutTrusted(): Promise<boolean>;
@@ -53,7 +54,7 @@ const BROWSER_HID: HidAccess = {
   get available() {
     return webHidAvailable();
   },
-  connect: connectAnyBoard,
+  connect: () => connectAnyBoard(),
   reconnect: reconnectProfileBoard,
   layoutTrusted: osLayoutTrusted,
 };
@@ -173,7 +174,10 @@ export function KeymapProvider({
       closeSetup: () => setState((s) => ({ ...s, pendingSetup: null })),
       async connect() {
         try {
-          const read = await hid.connect();
+          const result = await hid.connect();
+          // VIA boards get their own setup step (next task); until then they say the catalog is needed
+          if (result.kind === 'via') return setState((s) => ({ ...s, error: VIA_CATALOG_DOWN }));
+          const { read } = result;
           const trusted = await hid.layoutTrusted();
           const prev = current.current;
           const next = profileFromVial(read, prev, trusted);
