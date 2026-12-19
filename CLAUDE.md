@@ -6,6 +6,7 @@ Personal typing trainer for split keyboards, built on Tony's Lotus 58 Glow (Vial
 - Board reference data and a read-only dump script live in `docs/board/`.
 - Use pnpm for everything (`pnpm dev`, `pnpm test`, `pnpm build`).
 - The app must never write to the keyboard. HID commands allowed: `0x02` (value id `0x02` only), `0x11`, `0x12`, and the Vial reads `0xFE 0x00` (keyboard id), `0xFE 0x01` (definition size), `0xFE 0x02` (definition page). Added 2026-12-18 (Tony's OK) for auto-detecting any Vial board. The browser grants the device but does not limit commands, so this list is the only guard.
+- Setup takes the fewest steps to an accurate board, with a fallback at every step (Tony, 2026-12-18).
 - Keystroke handling stays synchronous. Persistence is batched off the keydown path.
 - Tests use the frozen fixtures in `src/test/fixtures/`, never the app snapshot.
 - No emojis and no em dashes, in code comments or UI copy.
