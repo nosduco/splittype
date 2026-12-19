@@ -220,7 +220,7 @@ export function LessonScreen({
   if (!ready || !line) return <div className="text-zinc-500">Loading lessons</div>;
 
   return (
-    <div className="space-y-8 pt-2">
+    <div className="mx-auto max-w-4xl space-y-8 pt-2">
       <div className="flex flex-wrap gap-1.5" aria-label="lesson keys">
         {groups.flat().map((k) => {
           const st = keyStats.stats.get(k);
@@ -237,7 +237,7 @@ export function LessonScreen({
               }`}
             >
               {k}
-              <div className="text-[9px] text-zinc-500">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
+              <div className="h-3 text-[9px] leading-3 text-zinc-500">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
             </div>
           );
         })}

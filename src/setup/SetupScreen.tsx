@@ -279,7 +279,7 @@ export function SetupScreen({
   const primary = 'rounded bg-amber-400 px-3 py-1 text-sm font-medium text-zinc-950 hover:bg-amber-300';
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="text-lg text-zinc-100">Set up your board</h1>
 
       {step === 'start' && (

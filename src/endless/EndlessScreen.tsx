@@ -197,7 +197,7 @@ export function EndlessScreen({
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
 
   return (
-    <div className="flex gap-10">
+    <div className="mx-auto flex max-w-[78.5rem] gap-10">
       <div className="flex-1 min-w-0 pt-6 space-y-10">
         <FatigueBanner fatigued={tired} trigger={errorRates.length} />
         <TextView view={view} mode="free" />

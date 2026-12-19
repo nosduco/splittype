@@ -135,7 +135,7 @@ export function SettingsScreen({
   }
 
   return (
-    <div className="max-w-2xl space-y-8">
+    <div className="mx-auto max-w-2xl space-y-8">
       <section>
         <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Targets</h2>
         <NumberField label="Target speed (WPM)" hint="A key graduates at this speed" value={s.targetWpm} min={5} max={200} onCommit={(v) => update({ targetWpm: v })} />

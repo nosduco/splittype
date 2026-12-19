@@ -72,7 +72,7 @@ export function StatsScreen({ repo }: { repo: Repo }) {
   }, [data, board, heat]);
 
   return (
-    <div className="space-y-10">
+    <div className="mx-auto max-w-4xl space-y-10">
       <p className="text-sm text-zinc-400">{HONESTY_LINE}</p>
       {!derived ? (
         <div className="text-zinc-500">Loading stats</div>
