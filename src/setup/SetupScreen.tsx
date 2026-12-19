@@ -22,7 +22,7 @@ export const CHANGE_SHAPE = 'Change the shape';
 export const SPACE_PROMPT = 'Which key is your Space? Click it on the board below.';
 export const SPACE_HINT = 'The other keys are guessed from where they usually sit. You can fix any of them next.';
 export { PRESS_INSTEAD } from './ViaStep';
-export const CHECK_TEXT = 'Check the keys and fingers. Click a key to change it.';
+export const CHECK_TEXT = 'Check the keys and their finger colors. Click any key that looks wrong to fix it.';
 export const PANEL_PRESS = 'Press the key it should type';
 export const TYPES_NOTHING = 'Types nothing';
 
@@ -275,6 +275,8 @@ export function SetupScreen({
 
   const columnShape = params.kind !== 'row-split';
   const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500';
+  // the one button that moves the person on: the eye lands on it after the instruction
+  const primary = 'rounded bg-amber-400 px-3 py-1 text-sm font-medium text-zinc-950 hover:bg-amber-300';
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -417,7 +419,12 @@ export function SetupScreen({
         </div>
       )}
 
-      {step === 'fingers' && <p className="text-zinc-200">{byHand ? CHECK_TEXT : 'Check the fingers. Click a key to change its finger.'}</p>}
+      {step === 'fingers' && (
+        // amber marks the instruction to follow now; an open panel takes that over
+        <p className={selectedKey ? 'text-zinc-400' : 'text-base font-medium text-amber-300'}>
+          {byHand ? CHECK_TEXT : 'Check the fingers. Click a key to change its finger.'}
+        </p>
+      )}
       {step === 'fingers' && selectedKey && (
         <div className="flex flex-wrap items-center gap-3 rounded border border-zinc-800 p-3 text-sm">
           <span className="text-amber-300">{PANEL_PRESS}</span>
@@ -533,7 +540,7 @@ export function SetupScreen({
           </>
         )}
         {step === 'fingers' && (
-          <button type="button" className={button} onClick={finish}>
+          <button type="button" className={primary} onClick={finish}>
             Looks right
           </button>
         )}
