@@ -10,7 +10,7 @@ import { generateLessonLine } from '../content/lessongen';
 import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
 import type { Repo } from '../db/repo';
-import { toRow } from '../endless/EndlessScreen';
+import { toRow } from '../endless/strokeRow';
 import type { Settings } from '../settings/settings';
 import { fatigued } from '../stats/fatigue';
 import { keyAccuracy, keyStatus, keyWpm, type KeyStatus } from '../stats/keystats';

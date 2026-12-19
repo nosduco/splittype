@@ -7,10 +7,11 @@ import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
 import { useHesitation } from '../board/useHesitation';
 import { statusMap, useKeyStats } from '../stats/useKeyStats';
-import { createEndlessSource, type EndlessOptions } from '../content/endlessgen';
+import { createEndlessSource } from '../content/endlessgen';
+import { toRow, type SourceFactory } from './strokeRow';
 import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
-import type { ChunkRow, Repo, StrokeRow } from '../db/repo';
+import type { ChunkRow, Repo } from '../db/repo';
 import type { Settings } from '../settings/settings';
 import { fatigued, sessionErrorRates } from '../stats/fatigue';
 import { chunkStats } from '../stats/wpm';
@@ -21,33 +22,12 @@ import { TextView } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import { ChunkPanel } from './ChunkPanel';
 
-export type SourceFactory = (opts: EndlessOptions) => { next(n: number): string[] };
 
 const defaultFactory: SourceFactory = (opts) => createEndlessSource(opts, mulberry32(Date.now() >>> 0));
 const LOOKAHEAD = 40;
 const BATCH = 60;
 const MISSED_DELAY_WORDS = 30;
 const FATIGUE_K = 2;
-
-export function toRow(r: StrokeResult, target: string, mode: 'free' | 'stop', sessionId: string): StrokeRow {
-  return {
-    t: r.stroke.t,
-    mode,
-    sessionId,
-    target,
-    pos: r.pos,
-    expected: r.expected,
-    typed: r.stroke.ch,
-    kind: r.stroke.kind,
-    code: r.stroke.code,
-    shiftSide: r.stroke.shiftSide,
-    latencyMs: r.latencyMs,
-    correct: r.correct,
-    label: r.label,
-    sameHandShift: r.sameHandShift,
-    drift: r.drift,
-  };
-}
 
 export function EndlessScreen({
   repo,

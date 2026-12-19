@@ -5,7 +5,8 @@ import { LABEL_TEXT, type Label } from '../typing/types';
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
-function LabelCounts({ s }: { s: ChunkStats }) {
+/** Technique error counts of a chunk or a test. */
+export function LabelCounts({ s }: { s: Pick<ChunkStats, 'labels' | 'drift' | 'sameHandShift'> }) {
   const entries = (Object.entries(s.labels) as [Label, number][]).filter(([l]) => l !== 'cascade');
   const flags: [string, number][] = [
     ['hand drift', s.drift],
