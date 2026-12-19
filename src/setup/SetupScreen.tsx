@@ -4,10 +4,19 @@ import type { Finger } from '../board/geometry';
 import { charOfKey, shiftKeys, type Board } from '../board/keymap';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
 import { generateShape, SHAPES } from '../board/shapes';
+import { CATALOG_DOWN, type Catalog } from '../board/catalog';
+import { BAD_LAYOUT, largestLayout, profileFromQmk, QmkError, type QmkBoard } from '../board/qmk';
 import { pressOrder } from './order';
 import { createPressRecorder, layoutMismatch, type PressRecorder } from './recorder';
+import { StartStep } from './StartStep';
 
-type Step = 'shape' | 'press' | 'fingers';
+type Step = 'start' | 'shape' | 'press' | 'fingers';
+
+/** A board picked from QMK's catalog, and which of its layouts is drawn. */
+interface Picked {
+  board: QmkBoard;
+  layout: string;
+}
 
 const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -32,20 +41,27 @@ function missingKeys(board: Board): string[] {
 
 export function SetupScreen({
   initial,
+  catalog,
   onDone,
   onCancel,
   onConnect,
   connectError,
+  onSkip,
 }: {
   /** A board already read (Vial): starts at the fingers step. */
   initial?: BoardProfile;
+  catalog: Catalog;
   onDone(p: BoardProfile): void;
   onCancel?(): void;
-  /** Reads a Vial board instead of setting one up by hand. */
+  /** Reads a Vial or VIA board instead of setting one up by hand. Absent without WebHID. */
   onConnect?(): void;
   connectError?: string | null;
+  /** Skips setup with the standard keyboard. */
+  onSkip?(): void;
 }) {
-  const [step, setStep] = useState<Step>(initial ? 'fingers' : 'shape');
+  const [step, setStep] = useState<Step>(initial ? 'fingers' : 'start');
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [params, setParams] = useState<ShapeParams>(initial?.shape ?? SHAPES['columns-number'].defaults);
   const [keys, setKeys] = useState<ProfileKey[]>(() => initial?.keys ?? blank(generateShape(SHAPES['columns-number'].defaults)));
   const [pos, setPos] = useState(0);
@@ -59,7 +75,26 @@ export function SetupScreen({
 
   const reshape = (p: ShapeParams) => {
     setParams(p);
+    setPicked(null);
     setKeys(blank(generateShape(p)));
+  };
+
+  /** Draws one layout of a catalog board and starts the press pass over it. */
+  const drawPicked = (next: Picked) => {
+    recorder.current?.reset();
+    setPicked(next);
+    setKeys(profileFromQmk(next.board, next.layout, null, true).keys);
+    posRef.current = 0;
+    setPos(0);
+    setStep('press');
+  };
+
+  const pickBoard = (path: string) => {
+    setPickError(null);
+    catalog.board(path).then(
+      (board) => drawPicked({ board, layout: largestLayout(board) }),
+      (err: unknown) => setPickError(err instanceof QmkError ? BAD_LAYOUT : CATALOG_DOWN),
+    );
   };
 
   const goTo = (i: number) => {
@@ -150,17 +185,15 @@ export function SetupScreen({
       ks.map((k) => (k.id === id ? { ...k, finger: FINGER_CYCLE[(FINGER_CYCLE.indexOf(k.finger) + 1) % FINGER_CYCLE.length] } : k)),
     );
 
-  const finish = () =>
-    onDone({
-      id: initial?.id ?? `manual-${Date.now().toString(36)}`,
-      name: initial?.name ?? SHAPES[params.kind].title,
-      source: initial?.source ?? 'manual',
-      keys,
-      encoders: initial?.encoders ?? [],
-      layoutTrusted: !mismatch,
-      ...(initial?.vial ? { vial: initial.vial } : {}),
-      ...(initial ? (initial.shape ? { shape: initial.shape } : {}) : { shape: params }),
-    });
+  const finish = () => {
+    const { keys: _drawn, layoutTrusted: _trusted, ...meta }: BoardProfile =
+      initial ??
+      (picked
+        ? profileFromQmk(picked.board, picked.layout, null, true)
+        : { id: `manual-${Date.now().toString(36)}`, name: SHAPES[params.kind].title, source: 'manual', keys: [], encoders: [], layoutTrusted: true, shape: params });
+    onDone({ ...meta, keys, layoutTrusted: !mismatch });
+  };
+  const layouts = picked ? Object.keys(picked.board.layouts) : [];
 
   const columnShape = params.kind !== 'row-split';
   const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500';
@@ -168,6 +201,18 @@ export function SetupScreen({
   return (
     <div className="max-w-5xl space-y-6">
       <h1 className="text-lg text-zinc-100">Set up your board</h1>
+
+      {step === 'start' && (
+        <StartStep
+          catalog={catalog}
+          onConnect={onConnect}
+          connectError={connectError}
+          onPick={pickBoard}
+          pickError={pickError}
+          onShapes={() => setStep('shape')}
+          onSkip={onSkip}
+        />
+      )}
 
       {step === 'shape' && (
         <section className="space-y-4">
@@ -244,16 +289,25 @@ export function SetupScreen({
             </span>
           </div>
           <p className="text-xs text-zinc-500">Keys your shape does not draw are not coached.</p>
-          {onConnect && (
-            <div className="flex items-center gap-3 border-t border-zinc-900 pt-4 text-sm">
-              <span className="text-zinc-400">Vial board?</span>
-              <button type="button" className={button} onClick={onConnect}>
-                Connect board
-              </button>
-              {connectError && <span className="text-rose-400">{connectError}</span>}
-            </div>
-          )}
         </section>
+      )}
+
+      {step === 'press' && layouts.length > 1 && picked && (
+        <label className="flex items-center gap-2 text-sm text-zinc-300">
+          Layout
+          <select
+            aria-label="Layout"
+            value={picked.layout}
+            onChange={(e) => drawPicked({ ...picked, layout: e.target.value })}
+            className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
+          >
+            {layouts.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       {step === 'press' && (
@@ -273,21 +327,28 @@ export function SetupScreen({
         <p className="text-sm text-amber-300">Not found: {missing.join(', ')}. Those letters will not be highlighted or coached.</p>
       )}
 
-      <BoardView
-        board={board}
-        next={next}
-        statuses={new Map()}
-        hesitating={false}
-        visible
-        heatmap={null}
-        onKeyClick={step === 'fingers' ? cycleFinger : step === 'press' ? skipIfLit : undefined}
-      />
+      {step !== 'start' && (
+        <BoardView
+          board={board}
+          next={next}
+          statuses={new Map()}
+          hesitating={false}
+          visible
+          heatmap={null}
+          onKeyClick={step === 'fingers' ? cycleFinger : step === 'press' ? skipIfLit : undefined}
+        />
+      )}
 
       <div className="flex gap-3">
         {step === 'shape' && (
-          <button type="button" className={button} onClick={() => setStep('press')}>
-            Next
-          </button>
+          <>
+            <button type="button" className={button} onClick={() => setStep('start')}>
+              Back
+            </button>
+            <button type="button" className={button} onClick={() => setStep('press')}>
+              Next
+            </button>
+          </>
         )}
         {step === 'press' && (
           <>

@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
-import { render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import type { Catalog } from '../board/catalog';
+import { fixtureCatalog } from '../test/catalog';
 import { lotusProfile } from '../board/profile';
 import { saveProfile } from '../board/profileStore';
 import { openRepo } from '../db/repo';
@@ -8,7 +10,7 @@ import { fixtureDef, fixtureKeymap } from '../test/board';
 import { App } from './App';
 
 test('a fresh install shows setup instead of practice', async () => {
-  render(<App dbName="app-fresh" />);
+  render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
   expect(await screen.findByText('Set up your board')).toBeTruthy();
   expect(screen.queryByText('Endless')).toBeNull();
 });
@@ -19,4 +21,35 @@ test('a board set up by hand is named in the header, not as a bundled keymap', a
   render(<App dbName="app-manual" />);
   expect(await screen.findByText('Board: Columns, no number row')).toBeTruthy();
   expect(screen.queryByText('Keymap: bundled snapshot')).toBeNull();
+});
+
+test('Skip on a fresh install opens practice on the standard keyboard', async () => {
+  render(<App dbName="app-skip" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  expect(await screen.findByText('Board: Standard keyboard')).toBeTruthy();
+  expect(screen.getByText('Endless')).toBeTruthy();
+});
+
+test('a saved board loads without touching the catalog', async () => {
+  const repo = await openRepo('app-no-catalog');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm2', name: 'Mine', source: 'manual' });
+  const spy: Catalog = { list: vi.fn(), usb: vi.fn(), board: vi.fn() };
+  render(<App dbName="app-no-catalog" catalog={spy} />);
+  expect(await screen.findByText('Board: Mine')).toBeTruthy();
+  expect(spy.list).not.toHaveBeenCalled();
+  expect(spy.usb).not.toHaveBeenCalled();
+  expect(spy.board).not.toHaveBeenCalled();
+});
+
+test('Set up again then Cancel keeps the standard keyboard', async () => {
+  render(<App dbName="app-again" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  await screen.findByText('Board: Standard keyboard');
+  fireEvent.click(screen.getByText('Settings'));
+  fireEvent.click(await screen.findByText('Set up again'));
+  expect(await screen.findByLabelText('Find your board')).toBeTruthy();
+  fireEvent.click(screen.getByText('Cancel'));
+  // the header and the Settings page both name it
+  expect((await screen.findAllByText('Board: Standard keyboard')).length).toBeGreaterThan(0);
+  expect(screen.queryByLabelText('Find your board')).toBeNull();
 });

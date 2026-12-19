@@ -4,6 +4,9 @@ import type { BoardProfile } from '../board/profile';
 import { generateShape } from '../board/shapes';
 import { pressOrder } from './order';
 import { SETTLE_MS } from './recorder';
+import { deadCatalog, fixtureCatalog } from '../test/catalog';
+import { CatalogError, type Catalog } from '../board/catalog';
+import { QmkError } from '../board/qmk';
 import { SetupScreen } from './SetupScreen';
 
 beforeEach(() => vi.useFakeTimers());
@@ -23,7 +26,16 @@ function hit(code: string, key = code.startsWith('Key') ? code.slice(3).toLowerC
 }
 
 /** Five columns, no number row, one thumb per hand: 32 keys. */
+const TO_SHAPES = 'Not listed? Pick a shape instead.';
+
+/** Lets the catalog's promises settle under fake timers. */
+const flush = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+
 function startSmall() {
+  fireEvent.click(screen.getByText(TO_SHAPES));
   fireEvent.click(screen.getByLabelText('Columns, no number row'));
   fireEvent.change(screen.getByLabelText('Columns per hand'), { target: { value: '5' } });
   fireEvent.change(screen.getByLabelText('Thumb keys per hand'), { target: { value: '1' } });
@@ -38,7 +50,8 @@ const skip = (n: number) => {
 };
 
 test('changing the shape redraws the picture', () => {
-  const { container } = render(<SetupScreen onDone={() => {}} />);
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  fireEvent.click(screen.getByText(TO_SHAPES));
   fireEvent.click(screen.getByLabelText('Columns, no number row'));
   fireEvent.change(screen.getByLabelText('Columns per hand'), { target: { value: '6' } });
   const six = container.querySelectorAll('[data-key-id]').length;
@@ -48,7 +61,7 @@ test('changing the shape redraws the picture', () => {
 
 test('pressing each lit key builds a profile', () => {
   const onDone = vi.fn();
-  render(<SetupScreen onDone={onDone} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
   startSmall();
   expect(screen.getByText('Press the lit key (1 of 32)')).toBeTruthy();
   const pool = [...LETTERS.map(codeOf), 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3'];
@@ -71,7 +84,7 @@ test('pressing each lit key builds a profile', () => {
 
 test('a non-US layout warns and saves layoutTrusted false', () => {
   const onDone = vi.fn();
-  render(<SetupScreen onDone={onDone} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
   startSmall();
   hit('KeyZ', 'y');
   skip(31);
@@ -85,7 +98,7 @@ test('a non-US layout warns and saves layoutTrusted false', () => {
 });
 
 test('missing letters are listed', () => {
-  render(<SetupScreen onDone={() => {}} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   startSmall();
   for (const c of LETTERS.filter((l) => l !== 'q' && l !== 'x')) hit(codeOf(c));
   hit('Space');
@@ -96,7 +109,7 @@ test('missing letters are listed', () => {
 
 test('clicking a key cycles its finger and Looks right saves', () => {
   const onDone = vi.fn();
-  const { container } = render(<SetupScreen onDone={onDone} />);
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
   startSmall();
   skip(32);
   const first = container.querySelector('[data-key-id]') as SVGGElement;
@@ -111,7 +124,7 @@ test('clicking a key cycles its finger and Looks right saves', () => {
 
 test('leaving setup mid-pass saves nothing', () => {
   const onDone = vi.fn();
-  const { unmount } = render(<SetupScreen onDone={onDone} />);
+  const { unmount } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
   startSmall();
   hit('KeyA');
   hit('KeyB');
@@ -120,7 +133,7 @@ test('leaving setup mid-pass saves nothing', () => {
 });
 
 test('Space, Tab and Backspace have their default prevented during the pass', () => {
-  render(<SetupScreen onDone={() => {}} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   startSmall();
   for (const code of ['Space', 'Tab', 'Backspace']) {
     const e = new KeyboardEvent('keydown', { code, key: code, cancelable: true });
@@ -131,12 +144,110 @@ test('Space, Tab and Backspace have their default prevented during the pass', ()
   }
 });
 
-test('the shape step offers Connect board for Vial boards and shows why a read failed', () => {
+test('setup opens on the first screen with Connect, and shows why a read failed', () => {
   const onConnect = vi.fn();
-  render(<SetupScreen onDone={() => {}} onConnect={onConnect} connectError="This board uses VIA, not Vial. Set it up by shape instead." />);
-  fireEvent.click(screen.getByText('Connect board'));
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} onConnect={onConnect} connectError="Lost the connection to the board." />);
+  expect(screen.getByText('For Vial and VIA boards. Chrome lists your keyboards: pick yours.')).toBeTruthy();
+  expect(screen.queryByLabelText('Columns, no number row')).toBeNull();
+  fireEvent.click(screen.getByText('Connect your board'));
   expect(onConnect).toHaveBeenCalled();
-  expect(screen.getByText('This board uses VIA, not Vial. Set it up by shape instead.')).toBeTruthy();
+  expect(screen.getByText('Lost the connection to the board.')).toBeTruthy();
+});
+
+test('without WebHID the first screen says so', () => {
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  expect(screen.getByText('Reading your board automatically needs Chrome or Edge. You can still find it below.')).toBeTruthy();
+  expect(screen.queryByText('Connect your board')).toBeNull();
+});
+
+const search = (text: string) => fireEvent.change(screen.getByLabelText('Find your board'), { target: { value: text } });
+const results = (container: HTMLElement) => [...container.querySelectorAll('[data-board-path]')].map((el) => el.getAttribute('data-board-path'));
+
+test('searching corne lists the Corne first', async () => {
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  await flush();
+  search('corne');
+  expect(results(container)[0]).toMatch(/^crkbd\//);
+});
+
+test('typing before the list arrives shows results once it does', async () => {
+  let arrive: (l: string[]) => void = () => {};
+  const slow: Catalog = { ...fixtureCatalog(), list: () => new Promise((r) => (arrive = r)) };
+  const { container } = render(<SetupScreen catalog={slow} onDone={() => {}} />);
+  search('lily58');
+  expect(screen.getByText('Loading boards...')).toBeTruthy();
+  arrive(['lily58/rev1', 'crkbd/rev1']);
+  await flush();
+  expect(results(container)).toEqual(['lily58/rev1']);
+  expect(screen.queryByText('Loading boards...')).toBeNull();
+});
+
+async function pickCorne(container: HTMLElement) {
+  await flush();
+  search('crkbd');
+  fireEvent.click(container.querySelector('[data-board-path="crkbd/rev1"]')!);
+  await flush();
+}
+
+test('a catalog board starts the press pass on its real picture', async () => {
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  await pickCorne(container);
+  expect(screen.getByText('Press the lit key (1 of 42)')).toBeTruthy();
+  expect(container.querySelectorAll('[data-key-id]')).toHaveLength(42);
+  const layout = screen.getByLabelText('Layout') as HTMLSelectElement;
+  expect([...layout.options].map((o) => o.value).sort()).toEqual(['LAYOUT_split_3x5_3', 'LAYOUT_split_3x6_3']);
+  skip(2);
+  fireEvent.change(layout, { target: { value: 'LAYOUT_split_3x5_3' } });
+  expect(screen.getByText('Press the lit key (1 of 36)')).toBeTruthy();
+});
+
+test('a finished catalog board keeps its catalog entry', async () => {
+  const onDone = vi.fn();
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
+  await pickCorne(container);
+  skip(42);
+  fireEvent.click(screen.getByText('Looks right'));
+  const p: BoardProfile = onDone.mock.calls[0][0];
+  expect(p.source).toBe('manual');
+  expect(p.name).toBe('Corne');
+  expect(p.catalog).toEqual({ path: 'crkbd/rev1', layout: 'LAYOUT_split_3x6_3' });
+  expect(p.keys).toHaveLength(42);
+});
+
+test('an unreachable catalog offers shapes', async () => {
+  render(<SetupScreen catalog={deadCatalog()} onDone={() => {}} />);
+  await flush();
+  expect(screen.getByText('Could not reach the QMK catalog. Pick a shape instead.')).toBeTruthy();
+  fireEvent.click(screen.getByText(TO_SHAPES));
+  expect(screen.getByLabelText('Columns, no number row')).toBeTruthy();
+});
+
+test('a board that cannot be fetched or read says so', async () => {
+  for (const [err, text] of [
+    [new QmkError(), "This board's layout could not be read. Pick a shape instead."],
+    [new CatalogError(), 'Could not reach the QMK catalog. Pick a shape instead.'],
+  ] as const) {
+    const broken: Catalog = { ...fixtureCatalog(), board: () => Promise.reject(err) };
+    const { container, unmount } = render(<SetupScreen catalog={broken} onDone={() => {}} />);
+    await pickCorne(container);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText(/Press the lit key/)).toBeNull();
+    unmount();
+  }
+});
+
+test('the shape step goes back to the first screen', () => {
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  fireEvent.click(screen.getByText(TO_SHAPES));
+  fireEvent.click(screen.getByText('Back'));
+  expect(screen.getByLabelText('Find your board')).toBeTruthy();
+});
+
+test('Skip calls onSkip', () => {
+  const onSkip = vi.fn();
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} onSkip={onSkip} />);
+  fireEvent.click(screen.getByText('Skip: use a standard keyboard'));
+  expect(onSkip).toHaveBeenCalled();
 });
 
 test('a board read over Vial starts at the fingers step', () => {
@@ -149,7 +260,7 @@ test('a board read over Vial starts at the fingers step', () => {
     encoders: [],
     layoutTrusted: true,
   };
-  render(<SetupScreen initial={initial} onDone={onDone} />);
+  render(<SetupScreen catalog={fixtureCatalog()} initial={initial} onDone={onDone} />);
   expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
   fireEvent.click(screen.getByText('Looks right'));
   expect(onDone).toHaveBeenCalledWith(initial);
@@ -157,7 +268,7 @@ test('a board read over Vial starts at the fingers step', () => {
 
 test('a key whose release went elsewhere does not block the pass', () => {
   const onDone = vi.fn();
-  render(<SetupScreen onDone={onDone} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={onDone} />);
   startSmall();
   // Super opens an OS overlay and its keyup never reaches the page
   act(() => {
@@ -209,33 +320,33 @@ test('mod-tap and layer-tap keys from a Vial board are not reported missing', ()
     encoders: [],
     layoutTrusted: true,
   };
-  render(<SetupScreen initial={initial} onDone={() => {}} />);
+  render(<SetupScreen catalog={fixtureCatalog()} initial={initial} onDone={() => {}} />);
   expect(screen.getByText('Check the fingers. Click a key to change its finger.')).toBeTruthy();
   expect(screen.queryByText(/Not found/)).toBeNull();
 });
 
 test('clicking the lit key skips it', () => {
-  const { container } = render(<SetupScreen onDone={() => {}} />);
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   startSmall();
   fireEvent.click(container.querySelector(`[data-key-id="${smallOrder()[0].id}"]`)!);
   expect(screen.getByText('Press the lit key (2 of 32)')).toBeTruthy();
 });
 
 test('clicking a key that is not lit does nothing', () => {
-  const { container } = render(<SetupScreen onDone={() => {}} />);
+  const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   startSmall();
   fireEvent.click(container.querySelector(`[data-key-id="${smallOrder()[1].id}"]`)!);
   expect(screen.getByText('Press the lit key (1 of 32)')).toBeTruthy();
 });
 
 test('the press step explains silent keys', () => {
-  render(<SetupScreen onDone={() => {}} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   startSmall();
   expect(screen.getByText('Layer, Fn and lighting keys send nothing to the computer. Click the lit key to skip it.')).toBeTruthy();
 });
 
 test('thumb keys are named in the prompt', () => {
-  render(<SetupScreen onDone={() => {}} />);
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
   startSmall();
   expect(screen.queryByText(/thumb: key/)).toBeNull();
   skip(15);

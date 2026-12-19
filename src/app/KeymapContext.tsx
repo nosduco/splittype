@@ -3,6 +3,7 @@ import defJson from '../board/data/lotus58-definition.json';
 import snapshotJson from '../board/data/keymap-snapshot.json';
 import type { Board, KeymapData } from '../board/keymap';
 import { boardFromProfile, lotusProfile, type BoardProfile } from '../board/profile';
+import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
 import type { VialDefinition } from '../board/kle';
@@ -36,6 +37,8 @@ export interface KeymapContextValue {
   saveProfile(p: BoardProfile): Promise<void>;
   /** Skips setup: saves the standard keyboard. */
   skipSetup(): Promise<void>;
+  /** QMK's catalog, one instance so setup screens share its cache. */
+  catalog: Catalog;
 }
 
 export interface HidAccess {
@@ -89,7 +92,20 @@ const FALLBACK = lotusProfile(SNAPSHOT, DEFINITION);
 const content = (p: BoardProfile | null) => JSON.stringify(p ? [p.keys, p.encoders, p.layoutTrusted] : null);
 const sameBoard = (a: BoardProfile | null, b: BoardProfile | null) => content(a ?? FALLBACK) === content(b ?? FALLBACK);
 
-export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Repo; hid?: HidAccess; children: ReactNode }) {
+/** Module-level so the provider's effects see the same instance on every render. */
+const QMK_CATALOG = qmkCatalog();
+
+export function KeymapProvider({
+  repo,
+  hid = BROWSER_HID,
+  catalog = QMK_CATALOG,
+  children,
+}: {
+  repo: Repo;
+  hid?: HidAccess;
+  catalog?: Catalog;
+  children: ReactNode;
+}) {
   const [state, setState] = useState<State>({
     profile: null,
     loaded: false,
@@ -152,6 +168,7 @@ export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Re
       version: state.version,
       error: state.error,
       hidAvailable: hid.available,
+      catalog,
       pendingSetup: state.pendingSetup,
       closeSetup: () => setState((s) => ({ ...s, pendingSetup: null })),
       async connect() {
@@ -178,7 +195,7 @@ export function KeymapProvider({ repo, hid = BROWSER_HID, children }: { repo: Re
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [board, state, hid],
+    [board, state, hid, catalog],
   );
 
   return <KeymapContext.Provider value={value}>{children}</KeymapContext.Provider>;

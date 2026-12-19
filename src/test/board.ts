@@ -4,6 +4,7 @@ import keymapJson from './fixtures/keymap-2026-12-12.json';
 import type { VialDefinition } from '../board/kle';
 import type { Board, KeymapData } from '../board/keymap';
 import { buildBoard, lotusProfile } from '../board/profile';
+import { fixtureCatalog } from './catalog';
 
 export const fixtureDef = defJson as unknown as VialDefinition;
 export const fixtureKeymap = keymapJson as KeymapData;
@@ -18,6 +19,7 @@ export const keymapValue = (board: Board = testBoard()): KeymapContextValue => (
   needsSetup: false,
   saveProfile: async () => {},
   skipSetup: async () => {},
+  catalog: fixtureCatalog(),
   source: 'snapshot',
   readAt: null,
   version: 0,

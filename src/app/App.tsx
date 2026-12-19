@@ -8,7 +8,8 @@ import { StatsScreen } from '../stats/StatsScreen';
 import type { Settings } from '../settings/settings';
 import { DailyBar } from './DailyBar';
 import { localDate } from './days';
-import { KeymapProvider, useKeymap } from './KeymapContext';
+import type { Catalog } from '../board/catalog';
+import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
@@ -78,7 +79,7 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
-  const { version, loaded, needsSetup, saveProfile, pendingSetup, closeSetup, hidAvailable, connect, error } = useKeymap();
+  const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, hidAvailable, connect, error, catalog } = useKeymap();
   const [settingUp, setSettingUp] = useState(false);
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
   if (needsSetup || settingUp || pendingSetup) {
@@ -88,8 +89,13 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
         <SetupScreen
           key={pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
           initial={pendingSetup ?? undefined}
+          catalog={catalog}
           onDone={(p) => {
             void saveProfile(p);
+            setSettingUp(false);
+          }}
+          onSkip={() => {
+            void skipSetup();
             setSettingUp(false);
           }}
           onCancel={cancel}
@@ -138,14 +144,14 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
   );
 }
 
-export function App({ dbName }: { dbName?: string } = {}) {
+export function App({ dbName, hid, catalog }: { dbName?: string; hid?: HidAccess; catalog?: Catalog } = {}) {
   const [ready, setReady] = useState<{ repo: Repo; settings: Settings } | null>(null);
   useEffect(() => {
     void openRepo(dbName).then(async (repo) => setReady({ repo, settings: await repo.loadSettings() }));
   }, [dbName]);
   if (!ready) return <div className="min-h-screen bg-zinc-950" />;
   return (
-    <KeymapProvider repo={ready.repo}>
+    <KeymapProvider repo={ready.repo} hid={hid} catalog={catalog}>
       <Shell repo={ready.repo} settings={ready.settings} />
     </KeymapProvider>
   );
