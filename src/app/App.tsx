@@ -13,9 +13,10 @@ import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
+// Lessons first: they bring in a few keys at a time, which is how a new split board is learned
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'endless', label: 'Endless' },
   { id: 'lessons', label: 'Lessons' },
+  { id: 'endless', label: 'Endless' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
 ];
@@ -77,8 +78,8 @@ function KeymapLine() {
   );
 }
 
-function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Settings }) {
-  const [tab, setTab] = useState<Tab>('endless');
+function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Repo; settings: Settings; tab: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
@@ -122,8 +123,10 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
               type="button"
               onClick={(e) => {
                 setTab(t.id);
+                void repo.setKv('tab', t.id);
                 e.currentTarget.blur();
               }}
+              aria-current={tab === t.id ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
             >
               {t.label}
@@ -143,7 +146,7 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
       <main className="px-8 py-6">
         {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
-        {tab === 'stats' && <StatsScreen key={version} repo={repo} />}
+        {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
         {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} />}
       </main>
     </div>
@@ -151,14 +154,18 @@ function Shell({ repo, settings: initialSettings }: { repo: Repo; settings: Sett
 }
 
 export function App({ dbName, hid, catalog }: { dbName?: string; hid?: HidAccess; catalog?: Catalog } = {}) {
-  const [ready, setReady] = useState<{ repo: Repo; settings: Settings } | null>(null);
+  const [ready, setReady] = useState<{ repo: Repo; settings: Settings; tab: Tab } | null>(null);
   useEffect(() => {
-    void openRepo(dbName).then(async (repo) => setReady({ repo, settings: await repo.loadSettings() }));
+    void openRepo(dbName).then(async (repo) => {
+      const saved = await repo.getKv<string>('tab');
+      const tab = TABS.find((t) => t.id === saved)?.id ?? TABS[0].id;
+      setReady({ repo, settings: await repo.loadSettings(), tab });
+    });
   }, [dbName]);
   if (!ready) return <div className="min-h-screen bg-zinc-950" />;
   return (
     <KeymapProvider repo={ready.repo} hid={hid} catalog={catalog}>
-      <Shell repo={ready.repo} settings={ready.settings} />
+      <Shell repo={ready.repo} settings={ready.settings} tab={ready.tab} />
     </KeymapProvider>
   );
 }

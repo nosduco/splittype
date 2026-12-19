@@ -17,3 +17,14 @@ test('stats screen renders its sections and the honesty line on an empty history
   await waitFor(() => expect(screen.getByText(/Per finger/)).toBeTruthy());
   expect(screen.getByText(/Confusion pairs/)).toBeTruthy();
 });
+
+test('stats screen shows the days practiced calendar', async () => {
+  const repo = await openRepo('stats-days');
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <StatsScreen repo={repo} targetMin={20} />
+    </KeymapContext.Provider>,
+  );
+  expect(await screen.findByText('Days practiced')).toBeTruthy();
+  expect(screen.getByText('Reached 20 min')).toBeTruthy();
+});

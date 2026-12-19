@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { Catalog } from '../board/catalog';
 import { fixtureCatalog } from '../test/catalog';
@@ -76,4 +76,27 @@ test('a board whose layout is not US says coaching is off', async () => {
   await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'mine', source: 'manual', name: 'Mine', layoutTrusted: false });
   render(<App dbName="app-not-us" catalog={fixtureCatalog()} />);
   expect(await screen.findByText(LAYOUT_NOT_US)).toBeTruthy();
+});
+
+test('practice opens on Lessons, the first tab', async () => {
+  render(<App dbName="app-tabs-first" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  await screen.findByText('Board: Standard keyboard');
+  const tabs = screen.getAllByRole('button').filter((b) => b.closest('nav'));
+  expect(tabs.map((b) => b.textContent)).toEqual(['Lessons', 'Endless', 'Stats', 'Settings']);
+  expect(screen.getByText('Lessons').getAttribute('aria-current')).toBe('page');
+});
+
+test('the last tab used opens next time', async () => {
+  const first = render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  await screen.findByText('Board: Standard keyboard');
+  fireEvent.click(screen.getByText('Endless'));
+  expect(screen.getByText('Endless').getAttribute('aria-current')).toBe('page');
+  const repo = await openRepo('app-tabs-remember');
+  await waitFor(async () => expect(await repo.getKv('tab')).toBe('endless'));
+  first.unmount();
+  render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
+  await screen.findByText('Board: Standard keyboard');
+  expect(screen.getByText('Endless').getAttribute('aria-current')).toBe('page');
 });

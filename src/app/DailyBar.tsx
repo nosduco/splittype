@@ -1,8 +1,4 @@
-import { localDate } from './days';
-
-const WEEKS = 8;
-const DAY_MS = 86400000;
-
+/** Header: today's practice minutes against the daily target. The calendar of days is on the Stats tab. */
 export function DailyBar({
   days,
   targetMin,
@@ -12,28 +8,24 @@ export function DailyBar({
   targetMin: number;
   today: string;
 }) {
-  const byDate = new Map(days.map((d) => [d.date, d.activeMs]));
-  const todayMin = Math.floor((byDate.get(today) ?? 0) / 60000);
+  const todayMin = Math.floor((days.find((d) => d.date === today)?.activeMs ?? 0) / 60000);
   const done = todayMin >= targetMin;
-  const [y, m, d] = today.split('-').map(Number);
-  const todayNoon = new Date(y, m - 1, d, 12).getTime();
-  const cells = Array.from({ length: WEEKS * 7 }, (_, i) => localDate(todayNoon - (WEEKS * 7 - 1 - i) * DAY_MS));
-
   return (
-    <div className="flex items-center gap-4 text-xs">
-      <div className="grid grid-flow-col grid-rows-7 gap-[2px]" aria-label="practiced days">
-        {cells.map((date) => {
-          const ms = byDate.get(date) ?? 0;
-          const level = ms <= 0 ? 'bg-zinc-900' : ms >= targetMin * 60000 ? 'bg-emerald-500' : 'bg-emerald-900';
-          return <div key={date} title={date} data-day={date} className={`h-1.5 w-1.5 rounded-[1px] ${level}`} />;
-        })}
+    <div className="flex items-center gap-3 text-xs" title="Minutes practiced today against your daily target. Days practiced are on the Stats tab.">
+      <span className={done ? 'text-emerald-300' : 'text-zinc-300'}>
+        Today {todayMin} / {targetMin} min
+      </span>
+      <div
+        role="progressbar"
+        aria-label="today's practice"
+        aria-valuemin={0}
+        aria-valuemax={targetMin}
+        aria-valuenow={Math.min(todayMin, targetMin)}
+        className="h-1 w-20 overflow-hidden rounded bg-zinc-800"
+      >
+        <div className={`h-full ${done ? 'bg-emerald-400' : 'bg-emerald-700'}`} style={{ width: `${Math.min(100, (todayMin / targetMin) * 100)}%` }} />
       </div>
-      <div>
-        <div className={done ? 'text-emerald-300' : 'text-zinc-300'}>
-          {todayMin} / {targetMin} min
-        </div>
-        {done && <div className="text-emerald-400/80">Daily target reached. Stopping here helps it stick.</div>}
-      </div>
+      {done && <span className="text-emerald-400/80">Daily target reached. Stopping here helps it stick.</span>}
     </div>
   );
 }

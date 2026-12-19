@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useKeymap } from '../app/KeymapContext';
 import { BoardView } from '../board/BoardView';
-import type { ChunkRow, Repo, StrokeRow } from '../db/repo';
+import type { ChunkRow, DayRow, Repo, StrokeRow } from '../db/repo';
+import { localDate } from '../app/days';
+import { PracticeCalendar } from './PracticeCalendar';
 import { LABEL_TEXT, type Label } from '../typing/types';
 import { confusionPairs, fingerTable, keyHeat, labelsByDay, wpmByDay, type DayCounts } from './aggregate';
 import { Bars, LineChart } from './charts';
@@ -30,6 +32,7 @@ interface Data {
   strokes: StrokeRow[];
   chunks: ChunkRow[];
   keyStats: Map<string, KeyStat>;
+  days: DayRow[];
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -43,7 +46,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function StatsScreen({ repo }: { repo: Repo }) {
+export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: number }) {
   const { board } = useKeymap();
   const [data, setData] = useState<Data | null>(null);
   const [heat, setHeat] = useState<'errors' | 'speed'>('errors');
@@ -52,8 +55,8 @@ export function StatsScreen({ repo }: { repo: Repo }) {
     let live = true;
     void (async () => {
       await repo.strokeWriter.flush();
-      const [strokes, chunks, keyStats] = await Promise.all([repo.listStrokes(), repo.listChunks(), repo.loadKeyStats()]);
-      if (live) setData({ strokes, chunks, keyStats });
+      const [strokes, chunks, keyStats, days] = await Promise.all([repo.listStrokes(), repo.listChunks(), repo.loadKeyStats(), repo.listDays()]);
+      if (live) setData({ strokes, chunks, keyStats, days });
     })();
     return () => {
       live = false;
@@ -68,6 +71,7 @@ export function StatsScreen({ repo }: { repo: Repo }) {
       pairs: confusionPairs(data.strokes, TOP_PAIRS),
       labels: labelsByDay(data.strokes),
       wpm: wpmByDay(data.chunks),
+      days: data.days,
     };
   }, [data, board, heat]);
 
@@ -78,6 +82,10 @@ export function StatsScreen({ repo }: { repo: Repo }) {
         <div className="text-zinc-500">Loading stats</div>
       ) : (
         <>
+          <Section title="Days practiced">
+            <PracticeCalendar days={derived.days} targetMin={targetMin} today={localDate(Date.now())} />
+          </Section>
+
           <Section title="Per key">
             <div className="flex gap-2 text-xs">
               {(['errors', 'speed'] as const).map((m) => (
