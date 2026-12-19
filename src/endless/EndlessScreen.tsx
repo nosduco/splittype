@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { localDate, isFirstOfDay } from '../app/days';
-import { FatigueBanner } from '../app/FatigueBanner';
+import { FatigueBanner, useFatigueNotice } from '../app/FatigueBanner';
 import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
 import { BoardView } from '../board/BoardView';
@@ -230,6 +230,7 @@ function EndlessRun({
 
   const errorRates = sessionErrorRates(chunks, session.current());
   const tired = settings.fatigueWarning && fatigued(errorRates, FATIGUE_K, 1 - settings.targetAccuracy);
+  const notice = useFatigueNotice(tired, errorRates.length);
 
   const heatmap = useMemo(
     () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),
@@ -243,7 +244,7 @@ function EndlessRun({
   return (
     <div className="flex gap-10">
       <div className="flex-1 min-w-0 pt-6 space-y-10">
-        <FatigueBanner fatigued={tired} trigger={errorRates.length} />
+        {notice.show && <FatigueBanner onDismiss={notice.dismiss} />}
         <TextView view={view} mode="free" />
         <BoardView
           board={board}

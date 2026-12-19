@@ -83,15 +83,30 @@ test('low accuracy shows the slow-down cue', async () => {
   setup(repo, { ...DEFAULT_SETTINGS, restartWordOnError: false });
   await ready();
   await finishLine(repo, 8);
-  await waitFor(() => expect(screen.getByText(/Slow down/)).toBeTruthy());
+  await waitFor(() => expect(document.querySelector('[data-slot="message"]')?.textContent).toMatch(/Slow down/));
 });
 
 test('key strip shows locked / learning per lesson key', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
   const { container } = setup(repo);
   await ready();
-  expect(container.querySelector('[data-strip-key="a"]')?.getAttribute('data-status')).toBe('learning');
-  expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
+  expect(container.querySelector('[data-slot="panel"] [data-strip-key="a"]')?.getAttribute('data-status')).toBe('learning');
+  expect(container.querySelector('[data-slot="panel"] [data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
+});
+
+test('the focus line sits in the top line', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  const { container } = setup(repo);
+  await ready();
+  expect(container.querySelector('[data-slot="top"]')?.textContent).toContain('Focus:');
+});
+
+test('the words and board sit in the main slot', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  const { container } = setup(repo);
+  await ready();
+  expect(container.querySelector('[data-slot="main"] [data-state="cursor"]')).toBeTruthy();
+  expect(container.querySelector('[data-slot="main"] svg[aria-label="keyboard"]')).toBeTruthy();
 });
 
 test('climbing line errors show the fatigue banner when turned on', async () => {

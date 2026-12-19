@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isFirstOfDay, localDate } from '../app/days';
-import { FatigueBanner } from '../app/FatigueBanner';
+import { FatigueBanner, useFatigueNotice } from '../app/FatigueBanner';
+import { FrameMessage, FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
 import { BoardView } from '../board/BoardView';
@@ -216,59 +217,67 @@ export function LessonScreen({
 
   const sessionRates = lineRates.filter((l) => l.sessionId === session.current()).map((l) => l.rate);
   const tired = settings.fatigueWarning && fatigued(sessionRates, FATIGUE_K, 1 - targetAccuracy);
+  const notice = useFatigueNotice(tired, sessionRates.length);
 
   if (!ready || !line) return <div className="text-zinc-500">Loading lessons</div>;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 pt-2">
-      <div className="flex flex-wrap gap-1.5" aria-label="lesson keys">
-        {groups.flat().map((k) => {
-          const st = keyStats.stats.get(k);
-          const status = statuses.get(k) ?? 'locked';
-          const wpm = st ? keyWpm(st) : null;
-          return (
-            <div
-              key={k}
-              data-strip-key={k}
-              data-status={status}
-              title={st ? `${wpm?.toFixed(0) ?? '-'} wpm, ${(keyAccuracy(st) * 100).toFixed(0)}%` : 'no data yet'}
-              className={`w-9 rounded border px-1 py-0.5 text-center font-mono text-sm ${STATUS_CLASS[status]} ${
-                k === line.focus ? 'ring-1 ring-amber-400' : ''
-              }`}
-            >
-              {k}
-              <div className="h-3 text-[9px] leading-3 text-zinc-500">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="text-sm text-zinc-400">
-        Focus: <span className="font-mono text-amber-300">{line.focus}</span>
-        <span className="ml-4 text-zinc-600">stage: {line.stage}</span>
-        {line.contrast && (
-          <span className="ml-4" title="These two keys keep standing in for each other, so this line puts them side by side">
-            Drill:{' '}
-            <span className="font-mono text-sky-300">
-              {line.contrast[0]} / {line.contrast[1]}
+    <PracticeFrame>
+      <FrameSlot area="top">
+        <div className="text-sm text-zinc-400">
+          Focus: <span className="font-mono text-amber-300">{line.focus}</span>
+          <span className="ml-4 text-zinc-600">stage: {line.stage}</span>
+          {line.contrast && (
+            <span className="ml-4" title="These two keys keep standing in for each other, so this line puts them side by side">
+              Drill:{' '}
+              <span className="font-mono text-sky-300">
+                {line.contrast[0]} / {line.contrast[1]}
+              </span>
             </span>
-          </span>
-        )}
-      </div>
-      {slowDown !== null && (
-        <div className="text-sm text-rose-300">
-          Slow down: last line was {(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.
+          )}
         </div>
-      )}
-      <FatigueBanner fatigued={tired} trigger={sessionRates.length} />
-      <TextView view={view} mode="stop" />
-      <BoardView
-        board={board}
-        next={nextRoute}
-        statuses={statuses}
-        hesitating={hesitating}
-        visible={settings.boardVisible}
-        heatmap={heatmap}
-      />
-    </div>
+      </FrameSlot>
+      <FrameSlot area="message">
+        {notice.show ? (
+          <FatigueBanner onDismiss={notice.dismiss} />
+        ) : slowDown !== null ? (
+          <FrameMessage className="text-sm text-rose-300" text={`Slow down: last line was ${(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.`} />
+        ) : null}
+      </FrameSlot>
+      <FrameSlot area="main">
+        <TextView view={view} mode="stop" />
+        <BoardView
+          board={board}
+          next={nextRoute}
+          statuses={statuses}
+          hesitating={hesitating}
+          visible={settings.boardVisible}
+          heatmap={heatmap}
+        />
+      </FrameSlot>
+      <FrameSlot area="panel">
+        <div className="flex flex-wrap gap-1.5" aria-label="lesson keys">
+          {groups.flat().map((k) => {
+            const st = keyStats.stats.get(k);
+            const status = statuses.get(k) ?? 'locked';
+            const wpm = st ? keyWpm(st) : null;
+            return (
+              <div
+                key={k}
+                data-strip-key={k}
+                data-status={status}
+                title={st ? `${wpm?.toFixed(0) ?? '-'} wpm, ${(keyAccuracy(st) * 100).toFixed(0)}%` : 'no data yet'}
+                className={`w-9 rounded border px-1 py-0.5 text-center font-mono text-sm ${STATUS_CLASS[status]} ${
+                  k === line.focus ? 'ring-1 ring-amber-400' : ''
+                }`}
+              >
+                {k}
+                <div className="h-3 text-[9px] leading-3 text-zinc-500">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
+              </div>
+            );
+          })}
+        </div>
+      </FrameSlot>
+    </PracticeFrame>
   );
 }
