@@ -76,8 +76,11 @@ export function TimedRun({
   const [now, setNow] = useState(0);
   const timers = useRef<{ end: ReturnType<typeof setTimeout> | null; tick: ReturnType<typeof setInterval> | null }>({ end: null, tick: null });
   const [result, setResult] = useState<TestRow | null>(null);
-  // the best as it stood when this run began: the saved result must not compare with itself
-  const [bestBefore] = useState(best);
+  // The best is read when the run ends, just before this result is handed up: the stored tests may
+  // still be loading when the run mounts, and after onSaved the parent's best is this very row.
+  const latestBest = useRef(best);
+  latestBest.current = best;
+  const [bestBefore, setBestBefore] = useState<TestRow | null>(null);
   const logged = useRef({ word: -1, n: 0 });
   const restart = useRef(onRestart);
   restart.current = onRestart;
@@ -115,6 +118,7 @@ export function TimedRun({
     void repo.addDayTime(localDate(stats.endedAt || Date.now()), stats.activeMs);
     void repo.addTest(row);
     void repo.strokeWriter.flush();
+    setBestBefore(latestBest.current);
     setResult(row);
     setPhase('done');
     onSaved(row);
@@ -188,7 +192,8 @@ export function TimedRun({
     }
   }
 
-  useKeyCapture(onStroke, phase !== 'done');
+  // capture stays on after the end: onStroke ignores the keys, and the page must not scroll or search
+  useKeyCapture(onStroke, true);
 
   const heatmap = useMemo(
     () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),

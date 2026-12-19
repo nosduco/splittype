@@ -153,3 +153,15 @@ test('the card names a new best, or the best to beat', async () => {
   advance(15000);
   expect(screen.getByText(BEST_LINE('time 15', 999, 95))).toBeTruthy();
 });
+
+test('keys after the end do not reach the page', async () => {
+  const repo = await openRepo(`timed-${dbn++}`);
+  renderRun(repo, { kind: 'time', n: 15 });
+  type('the ');
+  advance(15000);
+  const space = new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true });
+  act(() => {
+    window.dispatchEvent(space);
+  });
+  expect(space.defaultPrevented).toBe(true);
+});

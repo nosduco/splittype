@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../settings/settings';
 import { keymapValue, testBoard } from '../test/board';
 import { codeForChar } from '../test/strokes';
 import { EndlessScreen } from './EndlessScreen';
+import { BEST_LINE } from './TimedRun';
 
 const board = testBoard();
 const settings = { ...DEFAULT_SETTINGS, chunkWords: 5 };
@@ -142,4 +143,13 @@ test('the panel says how to set a best when there is none', async () => {
   const repo = await openRepo(`endless-${dbn++}`);
   setup(repo, { ...settings, practiceMode: { kind: 'words', n: 25 } });
   expect(screen.getByText('No bests yet. A test at 95% accuracy or better sets one.')).toBeTruthy();
+});
+
+test('the first test after opening the tab compares with the stored best', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  await repo.addTest({ ...testRow(9999, 0.99, 1), mode: 'words', n: 25 });
+  setup(repo, { ...settings, practiceMode: { kind: 'words', n: 25 } });
+  await waitFor(() => expect(screen.getAllByTestId('best-row')).toHaveLength(1));
+  press('the '.repeat(24) + 'the');
+  expect(screen.getByText(BEST_LINE('words 25', 9999, 95))).toBeTruthy();
 });
