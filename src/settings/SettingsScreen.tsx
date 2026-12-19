@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { localDate } from '../app/days';
 import { useKeymap } from '../app/KeymapContext';
 import { LAYOUT_NOT_US } from '../app/SettingsCog';
 import type { BoardProfile } from '../board/profile';
 import type { Repo } from '../db/repo';
+import { parseExport, type ExportData } from '../db/importData';
 import type { Settings } from './settings';
 
 export function browserDownload(filename: string, text: string): void {
@@ -93,23 +94,35 @@ const SOURCE_TEXT: Record<BoardProfile['source'], string> = {
   via: 'VIA',
 };
 
+export const IMPORT_BAD = 'That file is not a splittype export.';
+export const IMPORT_CONFIRM =
+  'Replace all data in this browser with this file? The board, settings and practice history here will be replaced. Export first to keep them.';
+export const IMPORT_FAILED = 'Import failed: nothing was changed.';
+
 export function SettingsScreen({
   repo,
   settings,
   onChange,
   download = browserDownload,
   onSetUpAgain,
+  onImported = () => {},
 }: {
   repo: Repo;
   settings: Settings;
   onChange(s: Settings): void;
   download?: (filename: string, text: string) => void;
   onSetUpAgain(): void;
+  /** After an import replaced everything: the app reloads on the new data. */
+  onImported?(): void;
 }) {
   const { profile, hidAvailable, connect, error } = useKeymap();
   const [connecting, setConnecting] = useState(false);
   const [s, setS] = useState(settings);
   const [exporting, setExporting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<ExportData | null>(null);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const update = (patch: Partial<Settings>) => {
     const next = { ...s, ...patch };
@@ -127,6 +140,30 @@ export function SettingsScreen({
       setExporting(false);
     }
   }
+
+  async function readImport(file: File | undefined) {
+    if (!file) return;
+    const data = parseExport(await file.text());
+    setPending(data);
+    setImportNote(data ? null : IMPORT_BAD);
+  }
+
+  async function replaceAll() {
+    if (!pending) return;
+    setImporting(true);
+    try {
+      await repo.importAll(pending);
+      setPending(null);
+      onImported();
+    } catch {
+      setImportNote(IMPORT_FAILED);
+      setPending(null);
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50';
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
@@ -241,17 +278,62 @@ export function SettingsScreen({
 
       <section>
         <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Data</h2>
-        <button
-          type="button"
-          disabled={exporting}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            void exportData();
-          }}
-          className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
-        >
-          Export data
-        </button>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              void exportData();
+            }}
+            className={button}
+          >
+            Export data
+          </button>
+          <button
+            type="button"
+            disabled={importing}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              fileRef.current?.click();
+            }}
+            className={button}
+          >
+            Import data
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            aria-label="Import file"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              // cleared, so picking the same file again still reads it
+              e.target.value = '';
+              void readImport(file);
+            }}
+          />
+        </div>
+        {importNote && <p className="mt-3 text-sm text-rose-400">{importNote}</p>}
+        {pending && (
+          <div className="mt-3 space-y-3 rounded border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200">
+            <p>{IMPORT_CONFIRM}</p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={importing}
+                className="rounded bg-amber-400 px-3 py-1 font-medium text-zinc-950 hover:bg-amber-300 disabled:opacity-50"
+                onClick={() => void replaceAll()}
+              >
+                Replace
+              </button>
+              <button type="button" className={button} onClick={() => setPending(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

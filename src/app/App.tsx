@@ -41,7 +41,17 @@ function useDays(repo: Repo): DayRow[] {
   return days;
 }
 
-function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Repo; settings: Settings; tab: Tab }) {
+function Shell({
+  repo,
+  settings: initialSettings,
+  tab: initialTab,
+  onImported,
+}: {
+  repo: Repo;
+  settings: Settings;
+  tab: Tab;
+  onImported(): void;
+}) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [settings, setSettings] = useState(initialSettings);
   const session = useMemo(() => createSessionClock(), []);
@@ -130,25 +140,29 @@ function Shell({ repo, settings: initialSettings, tab: initialTab }: { repo: Rep
         {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
         {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
         {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
-        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} />}
+        {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} />}
       </main>
     </div>
   );
 }
 
 export function App({ dbName, hid, catalog }: { dbName?: string; hid?: HidAccess; catalog?: Catalog } = {}) {
-  const [ready, setReady] = useState<{ repo: Repo; settings: Settings; tab: Tab } | null>(null);
+  // gen bumps after an import, so the board, settings and screens all load again from the new data
+  const [ready, setReady] = useState<{ repo: Repo; settings: Settings; tab: Tab; gen: number } | null>(null);
   useEffect(() => {
-    void openRepo(dbName).then(async (repo) => {
-      const saved = await repo.getKv<string>('tab');
-      const tab = TABS.find((t) => t.id === saved)?.id ?? TABS[0].id;
-      setReady({ repo, settings: await repo.loadSettings(), tab });
-    });
+    void openRepo(dbName).then(async (repo) => setReady(await load(repo, 0)));
   }, [dbName]);
   if (!ready) return <div className="min-h-screen bg-zinc-950" />;
+  const reload = () => void load(ready.repo, ready.gen + 1).then(setReady);
   return (
-    <KeymapProvider repo={ready.repo} hid={hid} catalog={catalog}>
-      <Shell repo={ready.repo} settings={ready.settings} tab={ready.tab} />
+    <KeymapProvider key={ready.gen} repo={ready.repo} hid={hid} catalog={catalog}>
+      <Shell key={ready.gen} repo={ready.repo} settings={ready.settings} tab={ready.tab} onImported={reload} />
     </KeymapProvider>
   );
+}
+
+async function load(repo: Repo, gen: number) {
+  const saved = await repo.getKv<string>('tab');
+  const tab = TABS.find((t) => t.id === saved)?.id ?? TABS[0].id;
+  return { repo, settings: await repo.loadSettings(), tab, gen };
 }

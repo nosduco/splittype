@@ -4,7 +4,8 @@ import { expect, test, vi } from 'vitest';
 import { openRepo } from '../db/repo';
 import { KeymapContext, type KeymapContextValue } from '../app/KeymapContext';
 import { keymapValue } from '../test/board';
-import { SettingsScreen } from './SettingsScreen';
+import { IMPORT_BAD, IMPORT_CONFIRM, SettingsScreen } from './SettingsScreen';
+import { parseExport } from '../db/importData';
 import { LAYOUT_NOT_US } from '../app/SettingsCog';
 
 test('settings save and export', async () => {
@@ -128,4 +129,42 @@ test('Settings no longer lists the endless content options', async () => {
   );
   expect(screen.queryByText('Endless content')).toBeNull();
   expect(screen.queryByLabelText('Code snippets')).toBeNull();
+});
+
+async function renderImport() {
+  const repo = await openRepo(`settings-import-${Math.random()}`);
+  const importAll = vi.spyOn(repo, 'importAll');
+  const onImported = vi.fn();
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} onImported={onImported} />
+    </KeymapContext.Provider>,
+  );
+  const choose = (text: string) =>
+    fireEvent.change(screen.getByLabelText('Import file'), { target: { files: [new File([text], 'export.json', { type: 'application/json' })] } });
+  return { repo, importAll, onImported, choose };
+}
+
+test('a file that is not an export is refused', async () => {
+  const { importAll, choose } = await renderImport();
+  choose('hello');
+  expect(await screen.findByText(IMPORT_BAD)).toBeTruthy();
+  expect(screen.queryByText(IMPORT_CONFIRM)).toBeNull();
+  expect(importAll).not.toHaveBeenCalled();
+});
+
+test('Import asks first, then replaces and reloads', async () => {
+  const { repo, importAll, onImported, choose } = await renderImport();
+  const text = JSON.stringify(await repo.exportAll());
+  choose(text);
+  expect(await screen.findByText(IMPORT_CONFIRM)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByText(IMPORT_CONFIRM)).toBeNull();
+  choose(text);
+  await screen.findByText(IMPORT_CONFIRM);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+  });
+  await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
+  expect(importAll).toHaveBeenCalledWith(parseExport(text));
 });

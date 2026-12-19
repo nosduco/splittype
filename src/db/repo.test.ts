@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../settings/settings';
 import Dexie from 'dexie';
-import { openRepo, type ChunkRow, type StrokeRow, type TestRow } from './repo';
+import { openRepo, type ChunkRow, type Repo, type StrokeRow, type TestRow } from './repo';
+import { parseExport } from './importData';
 
 let n = 0;
 const fresh = () => openRepo(`test-${n++}`);
@@ -27,6 +28,51 @@ const row = (): StrokeRow => ({
 afterEach(() => vi.restoreAllMocks());
 
 describe('repo', () => {
+  async function source(): Promise<Repo> {
+    const src = await openRepo(`import-src-${n++}`);
+    await src.saveSettings({ ...DEFAULT_SETTINGS, dailyTargetMin: 45 });
+    await src.addDayTime('2026-12-01', 60000);
+    return src;
+  }
+  const dataOf = async (r: Repo) => parseExport(JSON.stringify(await r.exportAll()))!;
+
+  test('importAll replaces every table', async () => {
+    const repo = await fresh();
+    await repo.saveSettings({ ...DEFAULT_SETTINGS, dailyTargetMin: 30 });
+    await repo.addDayTime('2026-11-01', 1000);
+    repo.strokeWriter.push(row());
+    await repo.strokeWriter.flush();
+    await repo.importAll(await dataOf(await source()));
+    expect((await repo.loadSettings()).dailyTargetMin).toBe(45);
+    expect(await repo.listDays()).toEqual([{ date: '2026-12-01', activeMs: 60000 }]);
+    expect(await repo.listStrokes()).toEqual([]);
+  });
+
+  test('keystrokes waiting in the writer do not land after an import', async () => {
+    const repo = await fresh();
+    const data = await dataOf(await source());
+    repo.strokeWriter.push(row());
+    await repo.importAll(data);
+    await repo.strokeWriter.flush();
+    expect(await repo.listStrokes()).toEqual([]);
+  });
+
+  test('the memory repo imports too', async () => {
+    const data = await dataOf(await source());
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IndexedDB unavailable');
+    });
+    const repo = await fresh();
+    expect(repo.persistent).toBe(false);
+    await repo.saveSettings({ ...DEFAULT_SETTINGS, dailyTargetMin: 30 });
+    repo.strokeWriter.push(row());
+    await repo.importAll(data);
+    await repo.strokeWriter.flush();
+    expect((await repo.loadSettings()).dailyTargetMin).toBe(45);
+    expect(await repo.listDays()).toEqual([{ date: '2026-12-01', activeMs: 60000 }]);
+    expect(await repo.listStrokes()).toEqual([]);
+  });
+
   test('settings default and round trip', async () => {
     const repo = await fresh();
     expect(await repo.loadSettings()).toEqual(DEFAULT_SETTINGS);

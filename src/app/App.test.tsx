@@ -137,3 +137,19 @@ test('the header has no Connect board button', async () => {
   await screen.findByText(/^Board: Lotus 58 Glow/);
   expect(screen.queryByText('Connect board')).toBeNull();
 });
+
+test('importing a file shows its settings', async () => {
+  render(<App dbName="app-import" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  await screen.findByText('Board: Standard keyboard');
+  const same = await openRepo('app-import');
+  const data = await same.exportAll();
+  const text = JSON.stringify({
+    ...data,
+    kv: [...data.kv.filter((r) => (r as { key: string }).key !== 'settings'), { key: 'settings', value: { dailyTargetMin: 45 } }],
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.change(await screen.findByLabelText('Import file'), { target: { files: [new File([text], 'export.json')] } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+  expect(await screen.findByText(/\/ 45 min/)).toBeTruthy();
+});

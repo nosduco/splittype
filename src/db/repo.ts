@@ -5,6 +5,7 @@ import type { KeyStat } from '../stats/keystats';
 import type { ChunkStats } from '../stats/wpm';
 import type { Label, ShiftSide, Stroke } from '../typing/types';
 import { SplitDB } from './db';
+import type { ExportData } from './importData';
 
 export interface StrokeRow {
   id?: number;
@@ -88,6 +89,8 @@ export interface Repo {
   addDayTime(date: string, ms: number): Promise<void>;
   listDays(): Promise<DayRow[]>;
   exportAll(): Promise<Record<string, unknown[]>>;
+  /** Replaces every table with an export's rows, in one go. Keystrokes waiting to be written are written first, then replaced. */
+  importAll(data: ExportData): Promise<void>;
   /** Any stroke or key stat saved: someone has practiced in this browser. */
   hasHistory(): Promise<boolean>;
   persistent: boolean;
@@ -169,6 +172,20 @@ function dexieRepo(db: SplitDB): Repo {
       days: await db.days.toArray(),
       tests: await db.tests.toArray(),
     }),
+    async importAll(data) {
+      await this.strokeWriter.flush();
+      const tables = [db.kv, db.strokes, db.keyStats, db.chunks, db.lines, db.days, db.tests];
+      await db.transaction('rw', tables, async () => {
+        for (const t of tables) await t.clear();
+        await db.kv.bulkAdd(data.kv);
+        await db.strokes.bulkAdd(data.strokes);
+        await db.keyStats.bulkAdd(data.keyStats);
+        await db.chunks.bulkAdd(data.chunks);
+        await db.lines.bulkAdd(data.lines);
+        await db.days.bulkAdd(data.days);
+        await db.tests.bulkAdd(data.tests);
+      });
+    },
   };
 }
 
@@ -222,6 +239,19 @@ function memoryRepo(): Repo {
       days: [...days.entries()].map(([date, activeMs]) => ({ date, activeMs })),
       tests,
     }),
+    async importAll(data) {
+      await this.strokeWriter.flush();
+      kv.clear();
+      data.kv.forEach((r) => kv.set(r.key, r.value));
+      strokes.splice(0, strokes.length, ...data.strokes);
+      keyStats.clear();
+      data.keyStats.forEach((k) => keyStats.set(k.char, k));
+      chunks.splice(0, chunks.length, ...data.chunks);
+      lines.splice(0, lines.length, ...data.lines);
+      tests.splice(0, tests.length, ...data.tests);
+      days.clear();
+      data.days.forEach((d) => days.set(d.date, d.activeMs));
+    },
   };
 }
 
