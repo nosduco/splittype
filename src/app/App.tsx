@@ -15,6 +15,7 @@ import { SettingsCog } from './SettingsCog';
 import { AboutPage } from './AboutPage';
 import { HelpButton } from './HelpButton';
 import { GitHubLink } from './GitHubLink';
+import { WelcomeCard } from './WelcomeCard';
 import { useAboutRoute } from './route';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
@@ -51,15 +52,18 @@ function Shell({
   tab: initialTab,
   onImported,
   imported,
+  welcomed: initialWelcomed,
 }: {
   repo: Repo;
   settings: Settings;
   tab: Tab;
   onImported(): void;
   imported: boolean;
+  welcomed: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [settings, setSettings] = useState(initialSettings);
+  const [welcomed, setWelcomed] = useState(initialWelcomed);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
   const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog, osLayoutTrusted } =
@@ -111,9 +115,15 @@ function Shell({
       </div>
     );
   }
+  // the one-time card over the first lesson; everything behind it waits
+  const welcome = tab === 'lessons' && !about && !welcomed;
+  const markWelcomed = () => {
+    setWelcomed(true);
+    void repo.setKv('welcomed', true);
+  };
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
-      <header className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
+      <header inert={welcome} className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
         <span className="font-mono text-zinc-100">splittype</span>
         <nav className="relative flex gap-1">
           {pill && (
@@ -153,18 +163,28 @@ function Shell({
           Storage unavailable: progress from this visit will not be saved.
         </div>
       )}
-      <main className="px-8 py-6">
+      <main inert={welcome} className="px-8 py-6">
         {about ? (
           <AboutPage onStart={leaveAbout} />
         ) : (
           <>
             {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
-            {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} />}
+            {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} paused={welcome} />}
             {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
             {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
           </>
         )}
       </main>
+      {welcome && (
+        <WelcomeCard
+          settings={settings}
+          onClose={markWelcomed}
+          onAbout={() => {
+            markWelcomed();
+            openAbout();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -179,7 +199,15 @@ export function App({ dbName, hid, catalog }: { dbName?: string; hid?: HidAccess
   const reload = () => void load(ready.repo, ready.gen + 1, true).then(setReady);
   return (
     <KeymapProvider key={ready.gen} repo={ready.repo} hid={hid} catalog={catalog}>
-      <Shell key={ready.gen} repo={ready.repo} settings={ready.settings} tab={ready.tab} onImported={reload} imported={ready.imported} />
+      <Shell
+        key={ready.gen}
+        repo={ready.repo}
+        settings={ready.settings}
+        tab={ready.tab}
+        onImported={reload}
+        imported={ready.imported}
+        welcomed={ready.welcomed}
+      />
     </KeymapProvider>
   );
 }
@@ -190,11 +218,13 @@ interface Loaded {
   tab: Tab;
   gen: number;
   imported: boolean;
+  welcomed: boolean;
 }
 
 /** After an import the app opens on Settings, which says the import worked. */
 async function load(repo: Repo, gen: number, imported: boolean): Promise<Loaded> {
   const saved = await repo.getKv<string>('tab');
   const tab = imported ? 'settings' : (TABS.find((t) => t.id === saved)?.id ?? TABS[0].id);
-  return { repo, settings: await repo.loadSettings(), tab, gen, imported };
+  const welcomed = (await repo.getKv<boolean>('welcomed')) === true;
+  return { repo, settings: await repo.loadSettings(), tab, gen, imported, welcomed };
 }

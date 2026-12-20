@@ -12,10 +12,10 @@ import { addAttempt, type KeyStat } from '../stats/keystats';
 const board = testBoard();
 let dbn = 0;
 
-function setup(repo: Repo, settings = DEFAULT_SETTINGS) {
+function setup(repo: Repo, settings = DEFAULT_SETTINGS, paused = false) {
   return render(
     <KeymapContext.Provider value={keymapValue(board)}>
-      <LessonScreen repo={repo} settings={settings} seed={3} />
+      <LessonScreen repo={repo} settings={settings} seed={3} paused={paused} />
     </KeymapContext.Provider>,
   );
 }
@@ -192,4 +192,20 @@ test('progress saved before boards had ids belongs to the Lotus and is recompute
   await waitFor(() => expect(container.querySelector('[data-strip-key="a"]')?.getAttribute('data-status')).toBe('learning'));
   expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('locked');
   await waitFor(async () => expect(await repo.getKv('lessonProgress')).toEqual({ groupIndex: 0, stage: 'letters', profileId: 'manual-x' }));
+});
+
+test('a paused lesson ignores keys', async () => {
+  const repo = await openRepo(`lesson-paused-${dbn++}`);
+  const { rerender } = setup(repo, DEFAULT_SETTINGS, true);
+  await ready();
+  const first = cursorChar()!;
+  press(first);
+  expect(document.querySelectorAll('[data-state="correct"]').length).toBe(0);
+  rerender(
+    <KeymapContext.Provider value={keymapValue(board)}>
+      <LessonScreen repo={repo} settings={DEFAULT_SETTINGS} seed={3} paused={false} />
+    </KeymapContext.Provider>,
+  );
+  press(first);
+  expect(document.querySelectorAll('[data-state="correct"]').length).toBe(1);
 });

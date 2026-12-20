@@ -61,11 +61,14 @@ export function LessonScreen({
   settings,
   session: sessionProp,
   seed,
+  paused = false,
 }: {
   repo: Repo;
   settings: Settings;
   session?: SessionClock;
   seed?: number;
+  /** True while something sits over the lesson (the welcome card): keys are not taken. */
+  paused?: boolean;
 }) {
   const { board, profile } = useKeymap();
   const profileId = profile?.id ?? 'lotus58';
@@ -195,7 +198,7 @@ export function LessonScreen({
     if (r.correct && engine.nextChar() === null) finishLine();
   }
 
-  useKeyCapture(onStroke, ready);
+  useKeyCapture(onStroke, ready && !paused);
   useEffect(() => () => void repo.strokeWriter.flush(), [repo]);
 
   const unlocked = useMemo(() => new Set(line?.keys ?? []), [line]);

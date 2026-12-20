@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Catalog } from '../board/catalog';
 import { fixtureCatalog } from '../test/catalog';
@@ -266,4 +266,63 @@ test('opening and leaving the page starts at the top', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
   expect(scroll).toHaveBeenLastCalledWith(0, 0);
   scroll.mockRestore();
+});
+
+const welcomed = async (dbName: string) => (await openRepo(dbName)).getKv('welcomed');
+const savedBoard = async (dbName: string) => {
+  const repo = await openRepo(dbName);
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'w1', name: 'Mine', source: 'manual' });
+  return repo;
+};
+// lets the app's async loads settle before checking that something did not appear
+const settle = () => new Promise((r) => setTimeout(r, 30));
+
+test('the welcome card shows once on Lessons', async () => {
+  const first = render(<App dbName="app-welcome" catalog={fixtureCatalog()} />);
+  fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
+  const card = await screen.findByRole('dialog', { name: 'How lessons work' });
+  fireEvent.click(within(card).getByRole('button', { name: 'Got it' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(async () => expect(await welcomed('app-welcome')).toBe(true));
+  first.unmount();
+
+  render(<App dbName="app-welcome" catalog={fixtureCatalog()} />);
+  await screen.findByText('Board: Standard keyboard');
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('How it works from the card counts as seen', async () => {
+  await skipToPractice('app-welcome-about');
+  const card = await screen.findByRole('dialog', { name: 'How lessons work' });
+  fireEvent.click(within(card).getByRole('link', { name: 'How it works' }));
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  expect(location.pathname).toBe('/about');
+  await waitFor(async () => expect(await welcomed('app-welcome-about')).toBe(true));
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  await waitFor(() => expect(location.pathname).toBe('/'));
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('the card waits for Lessons', async () => {
+  const repo = await savedBoard('app-welcome-wait');
+  await repo.setKv('tab', 'stats');
+  render(<App dbName="app-welcome-wait" />);
+  await screen.findByText('Board: Mine');
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+  expect(await screen.findByRole('dialog', { name: 'How lessons work' })).toBeTruthy();
+});
+
+test('no card over How it works', async () => {
+  await savedBoard('app-welcome-page');
+  history.replaceState(null, '', '/about');
+  render(<App dbName="app-welcome-page" />);
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  expect(await screen.findByRole('dialog', { name: 'How lessons work' })).toBeTruthy();
 });
