@@ -40,3 +40,15 @@ test('no token, no beacon', () => {
 test('vite.config.ts uses the beacon plugin', () => {
   expect(text('vite.config.ts')).toContain('cloudflareBeacon(CF_BEACON_TOKEN)');
 });
+
+test('the repo has a README and an MIT license', () => {
+  const license = text('LICENSE');
+  expect(license).toContain('MIT License');
+  expect(license).toContain('Copyright (c) 2026 Tony Duco');
+  expect(license).toContain('src/content/data/words.txt');
+  const readme = text('README.md');
+  expect(readme).toContain('https://splittype.app');
+  expect(readme).toContain('docs/screenshot.png');
+  expect(readme).toContain('LICENSE');
+  expect(JSON.parse(text('package.json')).license).toBe('MIT');
+});
