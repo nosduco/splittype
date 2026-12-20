@@ -57,7 +57,7 @@ pnpm build      # type-check and build to dist/
 - `?via` treats any board as VIA (no Vial reads), to test the VIA path on a Vial board.
 - WebHID works on `localhost` because it counts as a secure context.
 
-Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest with Testing Library. `SPEC.md` describes every behavior in detail; `docs/superpowers/` holds the design notes and plans for each feature.
+Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest with Testing Library. `SPEC.md` describes every behavior in detail.
 
 | Folder | What lives there |
 | --- | --- |

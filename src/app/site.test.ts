@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import type { HtmlTagDescriptor } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { BEACON_SRC, cloudflareBeacon } from './beacon';
 
 const text = (path: string) => new TextDecoder().decode(readFileSync(path));
 const DESCRIPTION =
@@ -20,25 +18,12 @@ test('Cloudflare serves the app for /about', () => {
   expect(text('wrangler.jsonc')).toContain('"not_found_handling": "single-page-application"');
 });
 
-const beaconTags = (token: string) => (cloudflareBeacon(token).transformIndexHtml as () => HtmlTagDescriptor[])();
-
-test('production builds carry the analytics beacon', () => {
-  expect(cloudflareBeacon('abc').apply).toBe('build');
-  expect(beaconTags('abc')).toEqual([
-    {
-      tag: 'script',
-      attrs: { type: 'module', src: BEACON_SRC, 'data-cf-beacon': '{"token":"abc"}' },
-      injectTo: 'body',
-    },
-  ]);
-});
-
-test('no token, no beacon', () => {
-  expect(beaconTags('')).toEqual([]);
-});
-
-test('vite.config.ts uses the beacon plugin', () => {
-  expect(text('vite.config.ts')).toContain('cloudflareBeacon(CF_BEACON_TOKEN)');
+// Cloudflare's automatic setup adds the Web Analytics beacon at the edge; a second one in the
+// build would count every visit twice
+test('the build adds no analytics beacon of its own', () => {
+  expect(text('vite.config.ts')).not.toMatch(/beacon|cloudflareinsights/i);
+  expect(text('index.html')).not.toMatch(/beacon|cloudflareinsights/i);
+  expect(existsSync('src/app/beacon.ts')).toBe(false);
 });
 
 test('the repo has a README and an MIT license', () => {
