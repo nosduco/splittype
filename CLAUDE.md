@@ -12,3 +12,4 @@ Personal typing trainer for split keyboards, built on Tony's Lotus 58 Glow (Vial
 - Tests use the frozen fixtures in `src/test/fixtures/`, never the app snapshot.
 - No emojis and no em dashes, in code comments or UI copy.
 - Commits are never co-authored. Never push without being asked.
+- Commit messages follow Conventional Commits, lowercase: `type(scope): description`, type one of `feat`, `fix`, `docs`, `build`, `refactor`, `test`, `chore`, `perf`, the scope optional, the description starting lowercase (proper nouns keep their case), header at most 72 characters (Tony, 2026-12-20).
