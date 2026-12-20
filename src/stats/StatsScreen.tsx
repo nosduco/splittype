@@ -78,9 +78,8 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
   return (
     <div className="mx-auto max-w-4xl space-y-10">
       <p className="text-sm text-zinc-400">{HONESTY_LINE}</p>
-      {!derived ? (
-        <div className="text-zinc-500">Loading stats</div>
-      ) : (
+      {/* nothing below the honesty line for the moment the stats load; a loading line would only flash */}
+      {derived && (
         <>
           <Section title="Days practiced">
             <PracticeCalendar days={derived.days} targetMin={targetMin} today={localDate(Date.now())} />

@@ -28,3 +28,14 @@ test('stats screen shows the days practiced calendar', async () => {
   expect(await screen.findByText('Days practiced')).toBeTruthy();
   expect(screen.getByText('Reached 20 min')).toBeTruthy();
 });
+
+test('no loading text flashes while the stats load', async () => {
+  const repo = await openRepo('stats-loading');
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <StatsScreen repo={repo} />
+    </KeymapContext.Provider>,
+  );
+  expect(screen.queryByText(/Loading/)).toBeNull();
+  await waitFor(() => expect(screen.getByText(/Per finger/)).toBeTruthy());
+});
