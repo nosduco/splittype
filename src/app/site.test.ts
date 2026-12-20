@@ -45,7 +45,8 @@ test('agent and contributor docs are in place, the spec is not', () => {
   expect(agents).toContain('src/board/webhid.ts');
   expect(agents).toContain('src/test/fixtures/');
   expect(agents).toContain('Conventional Commits');
-  expect(text('CLAUDE.md').trim()).toBe('@AGENTS.md');
+  // Claude Code reads AGENTS.md on its own; a CLAUDE.md would only repeat it
+  expect(existsSync('CLAUDE.md')).toBe(false);
   expect(text('.gitignore')).toContain('CLAUDE.local.md');
   expect(text('CONTRIBUTING.md')).toContain('AGENTS.md');
   const readme = text('README.md');
