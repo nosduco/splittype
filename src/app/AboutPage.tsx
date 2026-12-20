@@ -112,7 +112,8 @@ export function AboutPage({ onStart }: { onStart(): void }) {
             <Lead>Will it change my keyboard?</Lead> No. It only ever reads from it.
           </p>
           <p>
-            <Lead>Where is my data?</Lead> Only in this browser. There is no account and nothing is uploaded. Export it, or move it to
+            <Lead>Where is my data?</Lead> Your practice data stays in this browser. There is no account, and nothing you type is
+            uploaded. The site counts visits with Cloudflare Web Analytics, which sets no cookies. Export your data, or move it to
             another browser, from Settings.
           </p>
           <p>

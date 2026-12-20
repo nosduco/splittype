@@ -34,3 +34,11 @@ test('Start practicing calls onStart', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
   expect(onStart).toHaveBeenCalledTimes(1);
 });
+
+test('the data answer says what the site sends', () => {
+  const { container } = render(<AboutPage onStart={() => {}} />);
+  expect(container.textContent).toContain(
+    'Where is my data? Your practice data stays in this browser. There is no account, and nothing you type is uploaded. The site counts visits with Cloudflare Web Analytics, which sets no cookies. Export your data, or move it to another browser, from Settings.',
+  );
+  expect(container.textContent).not.toContain('nothing is uploaded');
+});
