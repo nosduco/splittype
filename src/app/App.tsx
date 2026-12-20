@@ -14,6 +14,7 @@ import { createSessionClock } from './session';
 import { SettingsCog } from './SettingsCog';
 import { AboutPage } from './AboutPage';
 import { HelpButton } from './HelpButton';
+import { GitHubLink } from './GitHubLink';
 import { useAboutRoute } from './route';
 
 type Tab = 'endless' | 'lessons' | 'stats' | 'settings';
@@ -142,6 +143,7 @@ function Shell({
         </nav>
         <div className="ml-auto flex items-center gap-6">
           <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
+          <GitHubLink />
           <HelpButton current={about} onOpen={openAbout} />
           <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
         </div>
