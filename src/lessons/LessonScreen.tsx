@@ -222,7 +222,8 @@ export function LessonScreen({
   const tired = settings.fatigueWarning && fatigued(sessionRates, FATIGUE_K, 1 - targetAccuracy);
   const notice = useFatigueNotice(tired, sessionRates.length);
 
-  if (!ready || !line) return <div className="text-zinc-500">Loading lessons</div>;
+  // a blank frame for the moment the lesson loads; a loading line would only flash
+  if (!ready || !line) return null;
 
   return (
     <PracticeFrame>

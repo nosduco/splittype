@@ -57,6 +57,14 @@ async function finishLine(repo: Repo, wrongFirst = 0, slip: { want: string; hit:
   await waitFor(async () => expect((await repo.listLines()).length).toBe(before + 1));
 }
 
+test('no loading text flashes while the lesson loads', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  const { container } = setup(repo);
+  expect(container.textContent).toBe('');
+  await ready();
+  expect(container.textContent).not.toBe('');
+});
+
 test('wrong key does not advance and shows its label', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);
   setup(repo);
