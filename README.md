@@ -27,8 +27,8 @@ The method and the research behind it are on the [How it works](https://splittyp
 
 ## Keyboards and browsers
 
-- **Any split board.** In Chromium browsers (Chrome, Edge, Brave, Opera), Vial and VIA boards are read automatically over WebHID. Any other board: find it by name in QMK's keyboard catalog, or pick its shape and press its keys.
-- **Firefox and Safari** work too. Only reading the board automatically needs a Chromium browser.
+- **Any split board.** In Chrome or Edge, Vial and VIA boards are read automatically over WebHID. Any other board: find it by name in QMK's keyboard catalog, or pick its shape and press its keys.
+- **Firefox and Safari** work too. Only reading the board automatically needs Chrome or Edge.
 - **Read-only.** The app never writes to your keyboard. It sends only a short list of read commands, enforced in `src/board/webhid.ts`.
 - Technique coaching assumes a US QWERTY layout in the operating system. On other layouts, accuracy and speed still count.
 

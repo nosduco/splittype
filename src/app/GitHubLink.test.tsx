@@ -1,15 +1,21 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { GitHubLink } from './GitHubLink';
 import { formatStars, REPO_URL, STARS_API, STARS_KEY } from './stars';
 
 const HOUR = 60 * 60 * 1000;
 const rejecting = globalThis.fetch;
 
+// the hook asks GitHub only in production builds
+beforeEach(() => {
+  vi.stubEnv('PROD', true);
+});
+
 afterEach(() => {
   globalThis.fetch = rejecting;
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const answer = (status: number, body: unknown = {}) =>
@@ -56,7 +62,7 @@ test('hidden while the repo is private', async () => {
   render(<GitHubLink />);
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByRole('link')).toBeNull());
-  expect(cached()).toBeNull();
+  expect(JSON.parse(cached()!).count).toBeNull();
 });
 
 test('a fresh cached count is shown without asking GitHub', async () => {
@@ -88,6 +94,8 @@ test('a failed request keeps the last count', async () => {
   await link('splittype on GitHub, 7 stars');
   unmount();
 
+  localStorage.clear();
+  cache(7, Date.now() - 25 * HOUR);
   const limited = answer(403, { message: 'API rate limit exceeded' });
   globalThis.fetch = limited;
   render(<GitHubLink />);
@@ -141,4 +149,74 @@ test('works when storage throws', async () => {
   globalThis.fetch = answer(200, { stargazers_count: 3 });
   render(<GitHubLink />);
   await link('splittype on GitHub, 3 stars');
+});
+
+test('a 404 or a failure is remembered for a day', async () => {
+  const notFound = answer(404);
+  globalThis.fetch = notFound;
+  const first = render(<GitHubLink />);
+  await waitFor(() => expect(notFound).toHaveBeenCalledTimes(1));
+  await settle();
+  first.unmount();
+  const second = render(<GitHubLink />);
+  await settle();
+  expect(notFound).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('link')).toBeNull();
+  second.unmount();
+
+  for (const fetch of [
+    answer(403),
+    vi.fn(async () => {
+      throw new Error('offline');
+    }),
+  ]) {
+    localStorage.clear();
+    cache(7, Date.now() - 25 * HOUR);
+    globalThis.fetch = fetch;
+    const a = render(<GitHubLink />);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await settle();
+    a.unmount();
+    const b = render(<GitHubLink />);
+    await link('splittype on GitHub, 7 stars');
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    b.unmount();
+  }
+});
+
+test('leaving mid-request is not remembered', async () => {
+  const hanging = vi.fn(
+    (_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+      ),
+  );
+  globalThis.fetch = hanging as unknown as typeof fetch;
+  render(<GitHubLink />).unmount();
+  await settle();
+  render(<GitHubLink />);
+  await settle();
+  expect(hanging).toHaveBeenCalledTimes(2);
+});
+
+test('the dev server never asks GitHub', async () => {
+  vi.stubEnv('PROD', false);
+  cache(7, Date.now() - 25 * HOUR);
+  const fetch = answer(200, { stargazers_count: 9 });
+  globalThis.fetch = fetch;
+  render(<GitHubLink />);
+  await link('splittype on GitHub, 7 stars');
+  await settle();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('the link lets go of focus when clicked', async () => {
+  cache(7, Date.now());
+  render(<GitHubLink />);
+  const a = await link('splittype on GitHub, 7 stars');
+  a.focus();
+  expect(document.activeElement).toBe(a);
+  fireEvent.click(a);
+  expect(document.activeElement).not.toBe(a);
 });

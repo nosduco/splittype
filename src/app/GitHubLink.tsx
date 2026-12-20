@@ -28,6 +28,8 @@ export function GitHubLink() {
       rel="noopener noreferrer"
       title="splittype on GitHub"
       aria-label={`splittype on GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`}
+      // like the other header controls: let go of focus, so a later Enter never reopens GitHub
+      onClick={(e) => e.currentTarget.blur()}
       className="flex h-8 shrink-0 items-center gap-1.5 rounded px-2 text-sm text-zinc-400 hover:text-zinc-200"
     >
       <Mark />

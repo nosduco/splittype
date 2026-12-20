@@ -45,8 +45,10 @@ test('the repo has a README and an MIT license', () => {
   const license = text('LICENSE');
   expect(license).toContain('MIT License');
   expect(license).toContain('Copyright (c) 2026 Tony Duco');
-  expect(license).toContain('src/content/data/words.txt');
+  // the plain MIT text, so GitHub detects the license; the word list note lives in the README
+  expect(license.trimEnd().endsWith('SOFTWARE.')).toBe(true);
   const readme = text('README.md');
+  expect(readme).toContain('src/content/data/words.txt');
   expect(readme).toContain('https://splittype.app');
   expect(readme).toContain('docs/screenshot.png');
   expect(readme).toContain('LICENSE');
