@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { codeForChar } from '../test/strokes';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Catalog } from '../board/catalog';
 import { fixtureCatalog } from '../test/catalog';
@@ -274,6 +275,12 @@ const savedBoard = async (dbName: string) => {
   await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'w1', name: 'Mine', source: 'manual' });
   return repo;
 };
+const cursorChar = () => document.querySelector('[data-state="cursor"]')?.textContent ?? null;
+const correctCount = () => document.querySelectorAll('[data-state="correct"]').length;
+const press = (c: string) =>
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: c, code: codeForChar(c), cancelable: true }));
+  });
 // lets the app's async loads settle before checking that something did not appear
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
@@ -281,8 +288,17 @@ test('the welcome card shows once on Lessons', async () => {
   const first = render(<App dbName="app-welcome" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
   const card = await screen.findByRole('dialog', { name: 'How lessons work' });
+  // nothing behind the card takes a key or a click
+  expect(document.querySelector('header')!.hasAttribute('inert')).toBe(true);
+  expect(document.querySelector('main')!.hasAttribute('inert')).toBe(true);
+  await waitFor(() => expect(cursorChar()).not.toBeNull());
+  press(cursorChar()!);
+  expect(correctCount()).toBe(0);
   fireEvent.click(within(card).getByRole('button', { name: 'Got it' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.querySelector('header')!.hasAttribute('inert')).toBe(false);
+  press(cursorChar()!);
+  expect(correctCount()).toBe(1);
   await waitFor(async () => expect(await welcomed('app-welcome')).toBe(true));
   first.unmount();
 
