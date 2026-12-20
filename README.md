@@ -57,7 +57,7 @@ pnpm build      # type-check and build to dist/
 - `?via` treats any board as VIA (no Vial reads), to test the VIA path on a Vial board.
 - WebHID works on `localhost` because it counts as a secure context.
 
-Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest with Testing Library. `SPEC.md` describes every behavior in detail.
+Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest with Testing Library.
 
 | Folder | What lives there |
 | --- | --- |
@@ -74,6 +74,10 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest with Tes
 ## Deploying
 
 The site is static files on Cloudflare Workers (`wrangler.jsonc`). Cloudflare builds and deploys every push to `main`. Unknown paths such as `/about` are answered with the app.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers setup, tests and the few rules the code keeps.
 
 ## Credits
 

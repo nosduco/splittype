@@ -5,3 +5,5 @@ dist
 # design notes and board dumps live in the private splittype-notes repo
 docs/superpowers/
 docs/board/
+# personal agent instructions, kept in the private notes repo
+CLAUDE.local.md

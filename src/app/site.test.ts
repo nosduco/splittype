@@ -39,3 +39,18 @@ test('the repo has a README and an MIT license', () => {
   expect(readme).toContain('LICENSE');
   expect(JSON.parse(text('package.json')).license).toBe('MIT');
 });
+
+test('agent and contributor docs are in place, the spec is not', () => {
+  const agents = text('AGENTS.md');
+  expect(agents).toContain('src/board/webhid.ts');
+  expect(agents).toContain('src/test/fixtures/');
+  expect(agents).toContain('Conventional Commits');
+  expect(text('CLAUDE.md').trim()).toBe('@AGENTS.md');
+  expect(text('.gitignore')).toContain('CLAUDE.local.md');
+  expect(text('CONTRIBUTING.md')).toContain('AGENTS.md');
+  const readme = text('README.md');
+  expect(readme).toContain('## Contributing');
+  expect(readme).toContain('CONTRIBUTING.md');
+  expect(readme).not.toContain('SPEC.md');
+  expect(existsSync('SPEC.md')).toBe(false);
+});
