@@ -73,6 +73,17 @@ test('a time test ends when the time is up and saves one result', async () => {
   expect((await repo.listTests())[0]).toMatchObject({ mode: 'time', n: 15, durationMs: 15000 });
 });
 
+test('the result takes the same space as the words, so the board stays put', async () => {
+  const repo = await openRepo(`timed-${dbn++}`);
+  renderRun(repo, { kind: 'time', n: 15 });
+  type('the the ');
+  advance(15000);
+  const result = screen.getByTestId('test-result');
+  expect(result.closest('[data-words-space]')).toBeTruthy();
+  // the best sits on the message line, where the countdown was
+  expect(document.querySelector('[data-slot=message]')?.textContent).toContain(NEW_BEST('time 15'));
+});
+
 test('the seconds count down from the first key', async () => {
   const repo = await openRepo(`timed-${dbn++}`);
   renderRun(repo, { kind: 'time', n: 15 });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { localDate } from '../app/days';
 import type { SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
-import { FrameSlot } from '../app/PracticeFrame';
+import { FrameMessage, FrameSlot } from '../app/PracticeFrame';
 import { BoardView } from '../board/BoardView';
 import { locateStroke, resolveChar } from '../board/keymap';
 import { useHesitation } from '../board/useHesitation';
@@ -13,7 +13,7 @@ import { statusMap, useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
 import { createEngine, type StrokeResult } from '../typing/engine';
 import { useKeyCapture } from '../typing/input';
-import { TextView } from '../typing/TextView';
+import { TextView, WordsSpace } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import { LabelCounts } from './ChunkPanel';
 import { toRow, type SourceFactory } from './strokeRow';
@@ -213,18 +213,16 @@ export function TimedRun({
   return (
     <>
       <FrameSlot area="message">
-        {!result && (
+        {result ? (
+          <FrameMessage className="text-amber-300" text={bestLine(result, bestBefore, modeLabel(mode) + contentLabel(settings.endless), settings.targetAccuracy)} />
+        ) : (
           <div data-testid="test-progress" className="font-mono text-2xl text-amber-300">
             {progress}
           </div>
         )}
       </FrameSlot>
       <FrameSlot area="main">
-        {result ? (
-          <ResultCard row={result} best={bestBefore} label={modeLabel(mode) + contentLabel(settings.endless)} floor={settings.targetAccuracy} />
-        ) : (
-          <TextView view={view} mode="free" />
-        )}
+        {result ? <Result row={result} /> : <TextView view={view} mode="free" />}
         <BoardView
           board={board}
           next={nextRoute}
@@ -238,28 +236,32 @@ export function TimedRun({
   );
 }
 
-function ResultCard({ row, best, label, floor }: { row: TestRow; best: TestRow | null; label: string; floor: number }) {
+/** The line that names a new best, or the best to beat. */
+function bestLine(row: TestRow, best: TestRow | null, label: string, floor: number): string {
+  if (row.accuracy >= floor && (!best || row.netWpm > best.netWpm)) return NEW_BEST(label);
   const pct = Math.round(floor * 100);
-  const bestText =
-    row.accuracy >= floor && (!best || row.netWpm > best.netWpm)
-      ? NEW_BEST(label)
-      : best
-        ? BEST_LINE(label, best.netWpm, pct)
-        : BEST_FLOOR(pct);
+  return best ? BEST_LINE(label, best.netWpm, pct) : BEST_FLOOR(pct);
+}
+
+/** The result, in the space the words had, so the board stays where it was. */
+function Result({ row }: { row: TestRow }) {
   return (
-    <section data-testid="test-result" className="space-y-3 rounded-lg border border-zinc-800 p-6">
-      <div className="text-5xl text-zinc-100">
-        {row.netWpm.toFixed(0)} <span className="text-lg text-zinc-500">wpm</span>
-      </div>
-      <div className="flex gap-6 text-zinc-300">
-        <span>{(row.accuracy * 100).toFixed(1)}% accuracy</span>
-        <span>raw {row.rawWpm.toFixed(0)}</span>
-        <span>{(row.durationMs / 1000).toFixed(1)} s</span>
-      </div>
-      <LabelCounts s={row} />
-      {row.worstKeys.length > 0 && <div className="text-sm text-zinc-400">Worst keys: {row.worstKeys.join(', ')}</div>}
-      <div className="text-amber-300">{bestText}</div>
-      <div className="text-xs text-zinc-500">{NEXT_HINT}</div>
-    </section>
+    <WordsSpace>
+      <section data-testid="test-result" className="space-y-3">
+        <div className="flex flex-wrap items-baseline gap-x-6 text-zinc-300">
+          <span className="text-5xl leading-none text-zinc-100">
+            {row.netWpm.toFixed(0)} <span className="text-lg text-zinc-500">wpm</span>
+          </span>
+          <span>{(row.accuracy * 100).toFixed(1)}% accuracy</span>
+          <span>raw {row.rawWpm.toFixed(0)}</span>
+          <span>{(row.durationMs / 1000).toFixed(1)} s</span>
+        </div>
+        <LabelCounts s={row} />
+        <div className="flex gap-x-6 text-sm">
+          {row.worstKeys.length > 0 && <span className="text-zinc-400">Worst keys: {row.worstKeys.join(', ')}</span>}
+          <span className="text-zinc-500">{NEXT_HINT}</span>
+        </div>
+      </section>
+    </WordsSpace>
   );
 }
