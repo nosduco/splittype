@@ -83,3 +83,38 @@ test('the icons are in place', () => {
   expect(readme).toContain('JetBrains Mono');
   expect(readme).toContain('SIL Open Font License');
 });
+
+test('the preview card and share tags are in place', () => {
+  expect(png('public/og.png')).toEqual({ width: 1200, height: 630 });
+  // small enough for chat apps to show it (300 KB is the limit commonly reported for WhatsApp)
+  expect(readFileSync('public/og.png').length).toBeLessThan(300_000);
+  const html = text('index.html');
+  for (const tag of [
+    '<link rel="canonical" href="https://splittype.app/" />',
+    '<meta name="theme-color" content="#09090b" />',
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:site_name" content="splittype" />',
+    '<meta property="og:url" content="https://splittype.app/" />',
+    '<meta property="og:image" content="https://splittype.app/og.png" />',
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta property="og:image:alt" content="The splittype wordmark above a split keyboard in finger colors." />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+  ])
+    expect(html).toContain(tag);
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  expect(blocks).toHaveLength(1);
+  expect(JSON.parse(blocks[0][1])).toEqual({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'splittype',
+    url: 'https://splittype.app/',
+    description: DESCRIPTION,
+    applicationCategory: 'EducationalApplication',
+    operatingSystem: 'Any',
+    browserRequirements: 'Works in any modern browser. Reading the board from the keyboard needs Chrome or Edge.',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    image: 'https://splittype.app/og.png',
+  });
+});
