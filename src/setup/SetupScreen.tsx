@@ -5,7 +5,7 @@ import { charOfKey, shiftKeys, type Board, type KeymapData } from '../board/keym
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
 import { generateShape, SHAPES } from '../board/shapes';
 import { CATALOG_DOWN, type Catalog } from '../board/catalog';
-import { BAD_LAYOUT, largestLayout, profileFromQmk, QmkError } from '../board/qmk';
+import { BAD_LAYOUT, defaultLayout, profileFromQmk, QmkError } from '../board/qmk';
 import { pressOrder } from './order';
 import { guessKeys } from '../board/guess';
 import { usePressCapture } from './usePressCapture';
@@ -174,7 +174,7 @@ export function SetupScreen({
     setPickError(null);
     const id = ++pickId.current;
     catalog.board(path).then(
-      (board) => pickId.current === id && drawPicked({ board, layout: largestLayout(board) }),
+      (board) => pickId.current === id && drawPicked({ board, layout: defaultLayout(board) }),
       (err: unknown) => pickId.current === id && setPickError(err instanceof QmkError ? BAD_LAYOUT : CATALOG_DOWN),
     );
   };

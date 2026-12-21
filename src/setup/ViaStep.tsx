@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Catalog } from '../board/catalog';
 import type { KeymapData } from '../board/keymap';
 import type { BoardProfile } from '../board/profile';
-import { BAD_LAYOUT, largestLayout, QmkError, type QmkBoard } from '../board/qmk';
+import { BAD_LAYOUT, defaultLayout, QmkError, type QmkBoard } from '../board/qmk';
 import { readVia, VIA_CATALOG_DOWN, type ViaMatch } from '../board/via';
 import type { PendingVia } from '../app/KeymapContext';
 import { BoardSearch } from './BoardSearch';
@@ -62,7 +62,7 @@ export function ViaStep({
 
   const read = (board: QmkBoard) => {
     setView({ kind: 'reading' });
-    const layout = largestLayout(board);
+    const layout = defaultLayout(board);
     readVia(via.device, board, layout, via.trusted).then(
       (r) => {
         if (!live.current) return;

@@ -97,9 +97,15 @@ export function parseQmkInfo(path: string, json: unknown): QmkBoard {
   return { path, name: name.slice(0, MAX_NAME), rows, cols, layouts };
 }
 
-/** The layout with the most keys: the one that draws every key a board can have. */
-export function largestLayout(b: QmkBoard): string {
-  return Object.entries(b.layouts).reduce((best, cur) => (cur[1].length > best[1].length ? cur : best))[0];
+/**
+ * The layout to draw first: the one with the most keys, which draws every key a board can have.
+ * An ANSI one goes before a bigger ISO one, whose extra keys a US board does not have, unless the
+ * board's own name says ISO.
+ */
+export function defaultLayout(b: QmkBoard): string {
+  const all = Object.entries(b.layouts);
+  const ansi = /iso/i.test(b.path) ? [] : all.filter(([name]) => /ansi/i.test(name));
+  return (ansi.length ? ansi : all).reduce((best, cur) => (cur[1].length > best[1].length ? cur : best))[0];
 }
 
 /** Common names people search for, to the catalog path they live under. Our own words, not QMK data. */

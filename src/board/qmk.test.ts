@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import listJson from '../test/fixtures/qmk-keyboard-list.json';
 import lotusJson from '../test/fixtures/qmk-lotus58.json';
+import q11Json from '../test/fixtures/qmk-keychron-q11.json';
+import raiseJson from '../test/fixtures/qmk-dygma-raise.json';
 import crkbdJson from '../test/fixtures/qmk-crkbd-rev1.json';
 import ergodoxJson from '../test/fixtures/qmk-ergodox-ez-base.json';
 import rotatedJson from '../test/fixtures/qmk-rotated.json';
@@ -12,7 +14,7 @@ import {
   allLettersOnBase,
   BAD_LAYOUT,
   BOARD_ALIASES,
-  largestLayout,
+  defaultLayout,
   parseQmkInfo,
   profileFromQmk,
   QmkError,
@@ -61,7 +63,14 @@ describe('parseQmkInfo', () => {
   });
 
   test('picks the layout with the most keys', () => {
-    expect(largestLayout(parseQmkInfo('crkbd/rev1', crkbdJson))).toBe('LAYOUT_split_3x6_3');
+    expect(defaultLayout(parseQmkInfo('crkbd/rev1', crkbdJson))).toBe('LAYOUT_split_3x6_3');
+  });
+
+  test('picks the ANSI layout over a bigger ISO one, except on an ISO board', () => {
+    const q11 = parseQmkInfo('keychron/q11/ansi_encoder', q11Json);
+    expect(defaultLayout(q11)).toBe('LAYOUT_91_ansi');
+    expect(defaultLayout({ ...q11, path: 'keychron/q11/iso_encoder' })).toBe('LAYOUT_92_iso');
+    expect(defaultLayout(parseQmkInfo('handwired/dygma/raise/ansi', raiseJson))).toBe('LAYOUT_ansi');
   });
 
   test('an Ergodox draws without trouble', () => {
