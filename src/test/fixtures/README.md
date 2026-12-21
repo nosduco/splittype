@@ -16,3 +16,13 @@ Frozen copies of outside data. Tests read these and never the network or `src/bo
 | `qmk-rotated.json` | Written by hand: no board among 15 sampled from the catalog has a rotated key |
 
 QMK's keyboard data is GPL-2.0. These copies are test data only; the app fetches the catalog live and ships none of it.
+
+## Vial definitions (GPL-2.0, from [vial-kb/vial-qmk](https://github.com/vial-kb/vial-qmk))
+
+| File | Source |
+|------|--------|
+| `vial-crkbd.json`, `vial-lily58.json`, `vial-sofle.json`, `vial-sweep.json` | `keyboards/<board>/keymaps/vial/vial.json`, branch `vial`, commit `dd43959ae5c08d8a28d38a1acf7b04e86b14a344` |
+| `lotus58-definition.json`, `lotus58-definition.xz` | The Lotus 58 Glow's definition as its Vial firmware serves it, the same as `keyboards/tweetydabird/lotus58/keymaps/vial/vial.json`; the `.xz` is the packed form the board sends |
+
+These copies are test data under vial-qmk's GPL-2.0, like the QMK data above.
+
