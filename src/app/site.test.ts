@@ -84,8 +84,7 @@ test('the repo has a README and an MIT license', () => {
   expect(readme).toContain('docs/screenshot.png');
   expect(readme).toContain('LICENSE');
   // the Deploying section describes the routing in wrangler.jsonc
-  expect(readme).not.toContain('answered with the app');
-  expect(readme).toContain('`404.html`');
+  expect(text('CONTRIBUTING.md')).toContain('`404.html`');
   expect(JSON.parse(text('package.json')).license).toBe('MIT');
 });
 
@@ -160,8 +159,21 @@ test('the preview card and share tags are in place', () => {
   });
 });
 
-test('the README opens with what splittype is', () => {
-  expect(text('README.md')).toContain(
-    '# splittype\n\nA typing trainer for split keyboards. It shows your own board on screen and teaches the keys a few at a time.\n',
+test('the README opens with the logo and what splittype is', () => {
+  const readme = text('README.md');
+  expect(readme.startsWith('<h1>')).toBe(true);
+  expect(readme).toContain(
+    '</h1>\n\nA typing trainer for split keyboards. It shows your own board on screen and teaches the keys a few at a time.\n',
   );
+  expect(readme).toContain('alt="splittype"');
+  for (const [theme, ink] of [
+    ['dark', '#f4f4f5'],
+    ['light', '#18181b'],
+  ]) {
+    expect(readme).toContain(`docs/wordmark-${theme}.svg`);
+    const svg = text(`docs/wordmark-${theme}.svg`);
+    expect(svg).toContain(`fill="${ink}"`);
+    expect(svg).toContain('fill="#fbbf24"');
+    expect(svg).not.toContain('<text');
+  }
 });

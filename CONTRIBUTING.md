@@ -18,7 +18,11 @@ pnpm test
 pnpm build
 ```
 
-Open `http://localhost:5173/?fresh` to get a clean database and first-run setup on every load. WebHID works on `localhost`, in Chrome or Edge.
+- `http://localhost:5173/?fresh` uses a separate database that is emptied on every load, so you see first-run setup each time.
+- `?via` treats any board as VIA (no Vial reads), to test the VIA path on a Vial board.
+- WebHID works on `localhost`, in Chrome or Edge.
+
+The app is Vite, React, TypeScript and Tailwind CSS, with Dexie for IndexedDB and Vitest for tests. [AGENTS.md](AGENTS.md) lists what lives in each folder.
 
 ## What a pull request needs
 
@@ -33,6 +37,10 @@ Open `http://localhost:5173/?fresh` to get a clean database and first-run setup 
 - The app never writes to a keyboard. New HID commands need an issue first.
 - No new network calls, accounts or tracking. Practice data stays in the browser.
 - Keystroke handling stays synchronous.
+
+## Deploying
+
+The site is static files on Cloudflare Workers (`wrangler.jsonc`). Cloudflare builds and deploys every push to `main`. The How it works page at `/about` is `about.html`, which the build writes from `index.html`; any other unknown path gets `404.html`.
 
 ## License
 
