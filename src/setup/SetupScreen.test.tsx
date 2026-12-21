@@ -655,6 +655,16 @@ describe('the check panel', () => {
     expect(saved().layers).toEqual([0x14]);
   });
 
+  test('a guessed board with a letter missing makes pressing the keys the main button', async () => {
+    const { select } = await guessedCorne();
+    const filled = (text: string) => screen.getByText(text).className.includes('bg-amber-400');
+    expect([filled('Looks right'), filled(PRESS_INSTEAD)]).toEqual([true, false]);
+    select();
+    fireEvent.click(screen.getByText(TYPES_NOTHING));
+    expect([filled('Looks right'), filled(PRESS_INSTEAD)]).toEqual([false, true]);
+    expect(screen.getByText('Not found: a. Press the keys instead to place every key, or click a key to fix it.')).toBeTruthy();
+  });
+
   test('Types nothing clears a key', async () => {
     const { select, saved } = await guessedCorne();
     select();

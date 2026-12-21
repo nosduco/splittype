@@ -1,4 +1,5 @@
 import type { Hand, RowName } from './geometry';
+import { rowStaggered } from './infer';
 import type { ProfileKey } from './profile';
 
 /**
@@ -26,6 +27,21 @@ const TABLE: Partial<Record<`${Hand}:${RowName}`, number[]>> = {
   'R:bottom': [...'nm'].map(LETTER).concat(0x36, 0x37, 0x38, 0xe5),
 };
 
+/**
+ * A regular keyboard cut in half: US keys by hand and row, from column 6 (the left 6, past T) down
+ * to column -2 (Backspace and \\ past ] on the right), as the standard keyboard numbers columns.
+ */
+const ROW_TABLE: Partial<Record<`${Hand}:${RowName}`, (number | undefined)[]>> = {
+  'L:number': [DIGIT('6'), DIGIT('5'), DIGIT('4'), DIGIT('3'), DIGIT('2'), DIGIT('1'), 0x35],
+  'L:top': [undefined, ...[...'trewq'].map(LETTER), 0x2b],
+  'L:home': [undefined, ...[...'gfdsa'].map(LETTER), 0x39],
+  'L:bottom': [undefined, ...[...'bvcxz'].map(LETTER), 0xe1],
+  'R:number': [undefined, DIGIT('6'), DIGIT('7'), DIGIT('8'), DIGIT('9'), DIGIT('0'), 0x2d, 0x2e, 0x2a],
+  'R:top': [undefined, ...[...'yuiop'].map(LETTER), 0x2f, 0x30, 0x31],
+  'R:home': [undefined, ...[...'hjkl'].map(LETTER), 0x33, 0x34, ENTER],
+  'R:bottom': [undefined, ...[...'nm'].map(LETTER), 0x36, 0x37, 0x38, 0xe5],
+};
+
 /** The index finger's home column of one hand: letters are placed relative to it. */
 function indexHome(keys: ProfileKey[], hand: Hand): number | null {
   const fingers = keys.filter((k) => k.hand === hand && k.row !== 'thumb');
@@ -50,11 +66,12 @@ function thumbsInsideFirst(keys: ProfileKey[], hand: Hand): ProfileKey[] {
  */
 export function guessKeys(keys: ProfileKey[], spaceId: string | null): ProfileKey[] {
   const home: Record<Hand, number | null> = { L: indexHome(keys, 'L'), R: indexHome(keys, 'R') };
+  const byRows = rowStaggered(keys);
   const codes = new Map<string, number>();
   for (const k of keys) {
     const f = home[k.hand];
-    const row = TABLE[`${k.hand}:${k.row}`];
-    const code = f !== null && row ? row[1 - (k.col - f)] : undefined;
+    const row = (byRows ? ROW_TABLE : TABLE)[`${k.hand}:${k.row}`];
+    const code = f === null || !row ? undefined : byRows ? row[6 - k.col] : row[1 - (k.col - f)];
     codes.set(k.id, code ?? 0);
   }
   const space = keys.find((k) => k.id === spaceId);
@@ -63,7 +80,8 @@ export function guessKeys(keys: ProfileKey[], spaceId: string | null): ProfileKe
     if (space.row === 'thumb') {
       const rank = thumbsInsideFirst(keys, space.hand).findIndex((k) => k.id === space.id);
       const mirror = thumbsInsideFirst(keys, space.hand === 'L' ? 'R' : 'L')[rank];
-      if (mirror) codes.set(mirror.id, ENTER);
+      // a space bar on each half: the other one is Space too
+      if (mirror) codes.set(mirror.id, mirror.w >= 2 ? SPACE : ENTER);
     }
   }
   return keys.map((k) => ({ ...k, layers: [codes.get(k.id) ?? 0] }));

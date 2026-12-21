@@ -4,7 +4,8 @@ import { expect, test, vi } from 'vitest';
 import { KeymapContext } from '../app/KeymapContext';
 import { openRepo, type Repo } from '../db/repo';
 import { DEFAULT_SETTINGS } from '../settings/settings';
-import { keymapValue, testBoard } from '../test/board';
+import { cloneKeymap, fixtureDef, keymapValue, testBoard } from '../test/board';
+import { buildBoard } from '../board/profile';
 import { codeForChar } from '../test/strokes';
 import { LessonScreen } from './LessonScreen';
 import { addAttempt, type KeyStat } from '../stats/keystats';
@@ -56,6 +57,25 @@ async function finishLine(repo: Repo, wrongFirst = 0, slip: { want: string; hit:
   }
   await waitFor(async () => expect((await repo.listLines()).length).toBe(before + 1));
 }
+
+test('a board without the home row letters asks to set it up again instead of making a line', async () => {
+  const repo = await openRepo(`lesson-nohome-${dbn++}`);
+  // the fixture keymap with a, s and j typed by no key on any layer
+  const keymap = cloneKeymap();
+  keymap.layers = keymap.layers.map((layer) => layer.map((row) => row.map((code) => ([0x04, 0x16, 0x0d].includes(code) ? 0 : code))));
+  const blank = buildBoard(keymap, fixtureDef);
+  const onSetUp = vi.fn();
+  render(
+    <KeymapContext.Provider value={keymapValue(blank)}>
+      <LessonScreen repo={repo} settings={DEFAULT_SETTINGS} seed={3} onSetUp={onSetUp} />
+    </KeymapContext.Provider>,
+  );
+  await screen.findByText('Lessons start on the home row, and no key on your board types a, s or j. Set up your board again to fix it.');
+  expect(document.body.textContent).not.toContain('undefined');
+  expect(document.querySelector('[data-state="cursor"]')).toBeNull();
+  screen.getByText('Set up again').click();
+  expect(onSetUp).toHaveBeenCalled();
+});
 
 test('no loading text flashes while the lesson loads', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);

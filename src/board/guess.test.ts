@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import crkbdJson from '../test/fixtures/qmk-crkbd-rev1.json';
 import ergodoxJson from '../test/fixtures/qmk-ergodox-ez-base.json';
+import q11Json from '../test/fixtures/qmk-keychron-q11.json';
+import raiseJson from '../test/fixtures/qmk-dygma-raise.json';
 import lotusJson from '../test/fixtures/qmk-lotus58.json';
 import { fixtureKeymap } from '../test/board';
 import { ENTER, guessKeys, SPACE } from './guess';
@@ -73,11 +75,11 @@ describe('guessKeys', () => {
   });
 
   test('a half the inference cannot read stays blank', () => {
-    // two rows of five per hand: no column of three keys, so every key falls back to one place
+    // two rows of three per hand: no column of three keys, and too few keys a row to read as rows
     const layout = [0, 1].flatMap((hand) =>
-      [0, 1].flatMap((r) => [0, 1, 2, 3, 4].map((c) => ({ matrix: [hand * 2 + r, c], x: c + hand * 8, y: r })))
+      [0, 1].flatMap((r) => [0, 1, 2].map((c) => ({ matrix: [hand * 2 + r, c], x: c + hand * 8, y: r })))
     );
-    const board = parseQmkInfo('test/flat', { keyboards: { 'test/flat': { keyboard_name: 'Flat', matrix_size: { rows: 4, cols: 5 }, layouts: { LAYOUT: { layout } } } } });
+    const board = parseQmkInfo('test/flat', { keyboards: { 'test/flat': { keyboard_name: 'Flat', matrix_size: { rows: 4, cols: 3 }, layouts: { LAYOUT: { layout } } } } });
     const g = guessKeys(profileFromQmk(board, 'LAYOUT', null, true).keys, null);
     expect(g.filter((k) => k.layers[0] !== 0)).toEqual([]);
   });
@@ -88,5 +90,74 @@ describe('guessKeys', () => {
       const g = guessKeys(profileFromQmk(ergodox, layout, null, true).keys, null);
       expect(g.every((k) => k.layers.length === 1)).toBe(true);
     }
+  });
+});
+
+/** What each base-layer letter key types, by letter; a letter on no key or on two keys fails. */
+const letterKeys = (keys: ProfileKey[]) => {
+  const out = new Map<string, ProfileKey>();
+  for (const k of keys.filter((k) => isLetter(k.layers[0]))) {
+    const c = String.fromCharCode(97 + k.layers[0] - 0x04);
+    expect(out.has(c), `${c} on two keys`).toBe(false);
+    out.set(c, k);
+  }
+  return out;
+};
+const ALPHABET = [...'abcdefghijklmnopqrstuvwxyz'];
+
+describe('boards the column reading does not fit', () => {
+  const q11 = parseQmkInfo('keychron/q11/ansi_encoder', q11Json);
+  const raise = parseQmkInfo('handwired/dygma/raise/ansi', raiseJson);
+  const ergodox = parseQmkInfo('ergodox_ez/base', ergodoxJson);
+
+  test.each([
+    ...Object.keys(q11.layouts).map((l) => [q11, l] as const),
+    ...Object.keys(raise.layouts).map((l) => [raise, l] as const),
+    ...Object.keys(ergodox.layouts).map((l) => [ergodox, l] as const),
+  ])('%s %s: every letter is guessed once, on its finger', (board, layout) => {
+    const letters = letterKeys(guessKeys(profileFromQmk(board, layout, null, true).keys, null));
+    expect([...letters.keys()].sort()).toEqual(ALPHABET);
+    const finger = (c: string) => letters.get(c)!.finger;
+    expect([finger('a'), finger('s'), finger('d'), finger('f'), finger('g')]).toEqual(['pinky', 'ring', 'middle', 'index', 'index']);
+    expect([finger('h'), finger('j'), finger('k'), finger('l')]).toEqual(['index', 'index', 'middle', 'ring']);
+    expect(['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'].map((c) => letters.get(c)!.row)).toEqual(Array(9).fill('home'));
+    expect(['q', 't', 'y', 'p'].map((c) => letters.get(c)!.row)).toEqual(Array(4).fill('top'));
+    expect(['z', 'b', 'n', 'm'].map((c) => letters.get(c)!.row)).toEqual(Array(4).fill('bottom'));
+    expect(['g', 't', 'b', 'h', 'y', 'n'].every((c) => letters.get(c)!.inner)).toBe(true);
+  });
+
+  test('a regular keyboard cut in half gets its number row and the keys outside the letters', () => {
+    const g = guessKeys(profileFromQmk(q11, 'LAYOUT_91_ansi', null, true).keys, null);
+    const code = (hand: 'L' | 'R', row: string) =>
+      g.filter((k) => k.hand === hand && k.row === row).sort((a, b) => a.cx - b.cx).map((k) => k.layers[0]).filter((c) => c !== 0);
+    // ` 1 2 3 4 5 6 | 7 8 9 0 - = Backspace, Tab, Caps Lock, both Shifts, [ ] \\, ' and Enter
+    expect(code('L', 'number')).toEqual([0x35, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23]);
+    expect(code('R', 'number')).toEqual([0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a]);
+    expect(code('L', 'top')[0]).toBe(0x2b);
+    expect(code('L', 'home')[0]).toBe(0x39);
+    expect(code('L', 'bottom')[0]).toBe(0xe1);
+    expect(code('R', 'top').slice(-3)).toEqual([0x2f, 0x30, 0x31]);
+    expect(code('R', 'home').slice(-2)).toEqual([0x34, 0x28]);
+    expect(code('R', 'bottom').at(-1)).toBe(0xe5);
+  });
+
+  test('the wide key across from a wide Space is Space too, not Enter', () => {
+    const keys = profileFromQmk(q11, 'LAYOUT_91_ansi', null, true).keys;
+    const leftSpace = thumbs(keys, 'L')[0];
+    expect(leftSpace.w).toBeGreaterThanOrEqual(2);
+    const g = guessKeys(keys, leftSpace.id);
+    const rightSpace = thumbs(g, 'R')[0];
+    expect(rightSpace.w).toBeGreaterThanOrEqual(2);
+    expect(rightSpace.layers).toEqual([SPACE]);
+    expect(g.filter((k) => k.layers[0] === ENTER).every((k) => k.row !== 'thumb')).toBe(true);
+  });
+
+  test('the regular keyboard shape guesses like the standard keyboard', () => {
+    const shape = generateShape(SHAPES['row-split'].defaults).map((k) => ({ ...k, layers: [0] }));
+    const g = guessKeys(shape, null);
+    expect(at(g, 'L', 'number', 0).layers).toEqual([0x35]);
+    expect(at(g, 'L', 'home', 0).layers).toEqual([0x39]);
+    expect(at(g, 'R', 'top', 0).layers).toEqual([0x2f]);
+    expect([...letterKeys(g).keys()].sort()).toEqual(ALPHABET);
   });
 });

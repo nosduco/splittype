@@ -179,7 +179,7 @@ function Shell({
         ) : (
           <>
             {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
-            {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} paused={welcome} />}
+            {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} paused={welcome} onSetUp={() => setSettingUp(true)} />}
             {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
             {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
           </>

@@ -21,13 +21,14 @@ import { activeMs } from '../stats/wpm';
 import { createEngine } from '../typing/engine';
 import { keyHeat } from '../stats/aggregate';
 import { useKeyCapture } from '../typing/input';
-import { TextView } from '../typing/TextView';
+import { TextView, WordsSpace } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import {
   advance,
   focusKey,
   INITIAL_PROGRESS,
   LESSON_KEYS,
+  lessonKeys,
   progressFromStats,
   slippedKeys,
   unlockGroups,
@@ -35,6 +36,15 @@ import {
   type LessonProgress,
 } from './curriculum';
 import { confusionDrill, slipsFromResults, type Slip } from './drill';
+
+/** The first keys every lesson needs: without them there is no line to type. */
+const HOME_LETTERS = ['a', 's', 'd', 'f', 'j', 'k', 'l'];
+
+/** "a", "a or s", "a, s or j". */
+const orList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
+
+export const noHomeText = (absent: string[]) =>
+  `Lessons start on the home row, and no key on your board types ${orList(absent)}. Set up your board again to fix it.`;
 
 const MISSED_DELAY_LINES = 2;
 const FATIGUE_K = 3;
@@ -62,6 +72,7 @@ export function LessonScreen({
   session: sessionProp,
   seed,
   paused = false,
+  onSetUp,
 }: {
   repo: Repo;
   settings: Settings;
@@ -69,6 +80,8 @@ export function LessonScreen({
   seed?: number;
   /** True while something sits over the lesson (the welcome card): keys are not taken. */
   paused?: boolean;
+  /** Opens setup, for a board that cannot make a lesson. */
+  onSetUp?(): void;
 }) {
   const { board, profile } = useKeymap();
   const profileId = profile?.id ?? 'lotus58';
@@ -84,6 +97,10 @@ export function LessonScreen({
   const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
   const slips = useRef<Slip[]>([]);
   const groups = useMemo(() => unlockGroups(board), [board]);
+  const absent = useMemo(() => {
+    const typed = new Set(lessonKeys(board));
+    return HOME_LETTERS.filter((c) => !typed.has(c));
+  }, [board]);
 
   useEffect(() => {
     void Promise.all([repo.getKv<SavedProgress>('lessonProgress'), repo.listLines(1)]).then(([saved, lines]) =>
@@ -98,7 +115,7 @@ export function LessonScreen({
 
   const loadedAll = loaded !== null && keyStats.loaded;
   const foreign = loadedAll && loaded.owner !== null && loaded.owner !== profileId;
-  const ready = loadedAll && !foreign;
+  const ready = loadedAll && !foreign && absent.length === 0;
 
   // Progress saved on another board: rebuild it from per-key stats, which belong to the letters.
   useEffect(() => {
@@ -221,6 +238,24 @@ export function LessonScreen({
   const sessionRates = lineRates.filter((l) => l.sessionId === session.current()).map((l) => l.rate);
   const tired = settings.fatigueWarning && fatigued(sessionRates, FATIGUE_K, 1 - targetAccuracy);
   const notice = useFatigueNotice(tired, sessionRates.length);
+
+  if (absent.length) {
+    return (
+      <PracticeFrame>
+        <FrameSlot area="main">
+          <WordsSpace>
+            <p className="text-amber-300">{noHomeText(absent)}</p>
+            {onSetUp && (
+              <button type="button" onClick={onSetUp} className="mt-4 rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500">
+                Set up again
+              </button>
+            )}
+          </WordsSpace>
+          <BoardView board={board} next={null} statuses={statuses} hesitating={false} visible={settings.boardVisible} heatmap={null} />
+        </FrameSlot>
+      </PracticeFrame>
+    );
+  }
 
   // a blank frame for the moment the lesson loads; a loading line would only flash
   if (!ready || !line) return null;

@@ -270,6 +270,8 @@ export function SetupScreen({
     if (id === lit?.id) record(0);
   };
   const missing = step === 'fingers' ? missingKeys(board) : [];
+  // a guess that left out a letter is likely off elsewhere too: pressing the keys becomes the way on
+  const guessOff = step === 'fingers' && byHand && guessed && missing.some((m) => m.length === 1);
 
   const cycleFinger = (id: string) =>
     setKeys((ks) =>
@@ -470,12 +472,12 @@ export function SetupScreen({
             </>
           )}
           {step === 'fingers' && (
-            <button type="button" className={primary} onClick={finish}>
+            <button type="button" className={guessOff ? button : primary} onClick={finish}>
               Looks right
             </button>
           )}
           {(step === 'space' || (step === 'fingers' && byHand && guessed)) && (
-            <button type="button" className={button} onClick={pressInstead}>
+            <button type="button" className={guessOff ? `${primary} order-first` : button} onClick={pressInstead}>
               {PRESS_INSTEAD}
             </button>
           )}
@@ -597,7 +599,9 @@ export function SetupScreen({
               )}
               {mismatch && <p className="text-amber-300">{LAYOUT_WARNING}</p>}
               {missing.length > 0 && (
-                <p className="text-amber-300">Not found: {missing.join(', ')}. Those letters will not be highlighted or coached.</p>
+                <p className="text-amber-300">
+                  Not found: {missing.join(', ')}. {guessOff ? 'Press the keys instead to place every key, or click a key to fix it.' : 'Those letters will not be highlighted or coached.'}
+                </p>
               )}
             </Section>
           )}
