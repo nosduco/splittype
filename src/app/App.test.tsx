@@ -15,24 +15,34 @@ import { App } from './App';
 import { LAYOUT_NOT_US } from './SettingsCog';
 import { IMPORT_DONE } from '../settings/SettingsScreen';
 
+/** Setup has no cog, so the cog means practice is open. */
+const practiceOpen = () => screen.findByRole('button', { name: 'Settings' });
+/** The name Settings gives the board. */
+const boardName = async () => {
+  fireEvent.click(await practiceOpen());
+  return (await screen.findByText(/^Board: /)).textContent;
+};
+
 test('a fresh install shows setup instead of practice', async () => {
   render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
   expect(await screen.findByText('Set up your board')).toBeTruthy();
   expect(screen.queryByText('Typing')).toBeNull();
 });
 
-test('a board set up by hand is named in the header, not as a bundled keymap', async () => {
+test('a board set up by hand is named in Settings, and nowhere in the header', async () => {
   const repo = await openRepo('app-manual');
   await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm1', name: 'Columns, no number row', source: 'manual' });
   render(<App dbName="app-manual" />);
-  expect(await screen.findByText('Board: Columns, no number row')).toBeTruthy();
-  expect(screen.queryByText('Keymap: bundled snapshot')).toBeNull();
+  await practiceOpen();
+  expect(screen.queryByText(/^Board: /)).toBeNull();
+  expect(await boardName()).toBe('Board: Columns, no number row');
+  expect(document.querySelector('header')!.textContent).not.toContain('Board');
 });
 
 test('Skip on a fresh install opens practice on the standard keyboard', async () => {
   render(<App dbName="app-skip" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  expect(await screen.findByText('Board: Standard keyboard')).toBeTruthy();
+  expect(await boardName()).toBe('Board: Standard keyboard');
   expect(screen.getByText('Typing')).toBeTruthy();
 });
 
@@ -41,7 +51,7 @@ test('a saved board loads without touching the catalog', async () => {
   await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm2', name: 'Mine', source: 'manual' });
   const spy: Catalog = { list: vi.fn(), usb: vi.fn(), board: vi.fn() };
   render(<App dbName="app-no-catalog" catalog={spy} />);
-  expect(await screen.findByText('Board: Mine')).toBeTruthy();
+  expect(await boardName()).toBe('Board: Mine');
   expect(spy.list).not.toHaveBeenCalled();
   expect(spy.usb).not.toHaveBeenCalled();
   expect(spy.board).not.toHaveBeenCalled();
@@ -51,7 +61,7 @@ test('the header wordmark has the cursor under its first letter', async () => {
   const repo = await openRepo('app-wordmark');
   await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm2', name: 'Mine', source: 'manual' });
   render(<App dbName="app-wordmark" catalog={fixtureCatalog()} />);
-  await screen.findByText('Board: Mine');
+  await practiceOpen();
   const mark = document.querySelector('header .font-mono');
   // still one word for screen readers and copy and paste
   expect(mark?.textContent).toBe('splittype');
@@ -63,17 +73,16 @@ test('the header wordmark has the cursor under its first letter', async () => {
 test('Set up again then Cancel keeps the standard keyboard', async () => {
   render(<App dbName="app-again" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByText('Set up again'));
   expect(await screen.findByLabelText('Find your board')).toBeTruthy();
   fireEvent.click(screen.getByText('Cancel'));
-  // the header and the Settings page both name it
-  expect((await screen.findAllByText('Board: Standard keyboard')).length).toBeGreaterThan(0);
+  expect(await screen.findByText('Board: Standard keyboard')).toBeTruthy();
   expect(screen.queryByLabelText('Find your board')).toBeNull();
 });
 
-test('the header names a VIA board and its read time', async () => {
+test('Settings names a VIA board', async () => {
   const repo = await openRepo('app-via');
   await saveProfile(repo, profileFromQmk(parseQmkInfo('tweetydabird/lotus58', qmkLotusJson), 'LAYOUT', fixtureKeymap, true, { vendorId: 0xfeed, productId: 0x23b0 }));
   const hid: HidAccess = {
@@ -84,7 +93,7 @@ test('the header names a VIA board and its read time', async () => {
     layoutTrusted: async () => true,
   };
   render(<App dbName="app-via" hid={hid} catalog={fixtureCatalog()} />);
-  expect(await screen.findByText(/^Board: Lotus 58 Glow \(read .+\)$/)).toBeTruthy();
+  expect(await boardName()).toBe('Board: Lotus 58 Glow');
 });
 
 test('a board whose layout is not US says coaching is off', async () => {
@@ -97,7 +106,7 @@ test('a board whose layout is not US says coaching is off', async () => {
 test('practice opens on Lessons, the first tab', async () => {
   render(<App dbName="app-tabs-first" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   const tabs = screen.getAllByRole('button').filter((b) => b.closest('nav'));
   expect(tabs.map((b) => b.textContent)).toEqual(['Lessons', 'Typing', 'Stats']);
   expect(screen.getByText('Lessons').getAttribute('aria-current')).toBe('page');
@@ -106,21 +115,21 @@ test('practice opens on Lessons, the first tab', async () => {
 test('the last tab used opens next time', async () => {
   const first = render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   fireEvent.click(screen.getByText('Typing'));
   expect(screen.getByText('Typing').getAttribute('aria-current')).toBe('page');
   const repo = await openRepo('app-tabs-remember');
   await waitFor(async () => expect(await repo.getKv('tab')).toBe('endless'));
   first.unmount();
   render(<App dbName="app-tabs-remember" catalog={fixtureCatalog()} />);
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   expect(screen.getByText('Typing').getAttribute('aria-current')).toBe('page');
 });
 
 test('the cog opens Settings and is marked current', async () => {
   render(<App dbName="app-cog" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   const cog = screen.getByRole('button', { name: 'Settings' });
   fireEvent.click(cog);
   expect(await screen.findByText('Set up again')).toBeTruthy();
@@ -149,14 +158,14 @@ test('the header has no Connect board button', async () => {
     layoutTrusted: async () => true,
   };
   render(<App dbName="app-no-connect" hid={hid} catalog={fixtureCatalog()} />);
-  await screen.findByText(/^Board: Lotus 58 Glow/);
+  await practiceOpen();
   expect(screen.queryByText('Connect board')).toBeNull();
 });
 
 test('importing a file shows its settings', async () => {
   render(<App dbName="app-import" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   const same = await openRepo('app-import');
   const data = await same.exportAll();
   const text = JSON.stringify({
@@ -177,7 +186,7 @@ afterEach(() => history.replaceState(null, '', '/'));
 const skipToPractice = async (dbName: string) => {
   render(<App dbName={dbName} catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
 };
 const navCurrent = () =>
   screen
@@ -236,7 +245,7 @@ test('/about/ opened directly shows the page', async () => {
   render(<App dbName="app-about-direct" catalog={fixtureCatalog()} />);
   expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
-  expect(await screen.findByText('Board: Mine')).toBeTruthy();
+  await practiceOpen();
   expect(navCurrent()).toEqual(['Lessons']);
 });
 
@@ -348,7 +357,7 @@ test('the welcome card shows once on Lessons', async () => {
   first.unmount();
 
   render(<App dbName="app-welcome" catalog={fixtureCatalog()} />);
-  await screen.findByText('Board: Standard keyboard');
+  await practiceOpen();
   await settle();
   expect(screen.queryByRole('dialog')).toBeNull();
 });
@@ -370,7 +379,7 @@ test('the card waits for Lessons', async () => {
   const repo = await savedBoard('app-welcome-wait');
   await repo.setKv('tab', 'stats');
   render(<App dbName="app-welcome-wait" />);
-  await screen.findByText('Board: Mine');
+  await practiceOpen();
   await settle();
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));

@@ -18,22 +18,23 @@ const manual = (patch: Partial<NonNullable<KeymapContextValue['profile']>> = {})
   return { ...base, profile: { ...base.profile!, name: 'Mine', source: 'manual', ...patch } };
 };
 
-test('the cog card names the board', () => {
+test('with nothing wrong the cog has no card and no dot', () => {
   const cog = renderCog(manual());
-  expect(screen.getByRole('tooltip').textContent).toContain('Board: Mine');
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  expect(cog.getAttribute('aria-describedby')).toBeNull();
   expect(cog.getAttribute('data-dot')).toBeNull();
 });
 
 test('a board error puts a rose dot on the cog and the error in the card', () => {
   const cog = renderCog({ ...manual(), error: 'Board not found' });
   expect(cog.getAttribute('data-dot')).toBe('error');
-  expect(screen.getByRole('tooltip').textContent).toContain('Board not found');
+  expect(screen.getByRole('tooltip').textContent).toBe('Board not found');
 });
 
 test('a non-US layout puts an amber dot on the cog', () => {
   const cog = renderCog(manual({ layoutTrusted: false }));
   expect(cog.getAttribute('data-dot')).toBe('layout');
-  expect(screen.getByRole('tooltip').textContent).toContain(LAYOUT_NOT_US);
+  expect(screen.getByRole('tooltip').textContent).toBe(LAYOUT_NOT_US);
 });
 
 test('a board error wins the dot over a non-US layout', () => {

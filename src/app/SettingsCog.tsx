@@ -1,19 +1,7 @@
 import { useId } from 'react';
-import { useKeymap, type KeymapContextValue } from './KeymapContext';
+import { useKeymap } from './KeymapContext';
 
 export const LAYOUT_NOT_US = 'Keyboard layout is not US English: finger and hand coaching is off.';
-
-const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-/** The one-line board summary the header used to show, now the first line of the cog's card. */
-export function boardLine({ profile, source, readAt }: Pick<KeymapContextValue, 'profile' | 'source' | 'readAt'>): string {
-  if (profile?.source === 'manual') return `Board: ${profile.name}`;
-  if (profile?.source === 'vial' || profile?.source === 'via')
-    return `Board: ${profile.name}${source === 'device' && readAt ? ` (read ${hhmm(readAt)})` : ''}`;
-  if (source === 'snapshot') return 'Keymap: bundled snapshot';
-  if (source === 'cached') return `Keymap: cached from board (read ${readAt ? hhmm(readAt) : '?'})`;
-  return `Keymap: board (read ${readAt ? hhmm(readAt) : '?'})`;
-}
 
 const DOT_CLASS = { error: 'bg-rose-400', layout: 'bg-amber-300' } as const;
 
@@ -26,10 +14,9 @@ function Gear() {
   );
 }
 
-/** Opens Settings. Hover or focus shows the board, its layout warning and the last board error. */
+/** Opens Settings. A dot marks a board problem, and hover or focus then says what it is. */
 export function SettingsCog({ current, onOpen }: { current: boolean; onOpen(): void }) {
-  const keymap = useKeymap();
-  const { profile, error } = keymap;
+  const { profile, error } = useKeymap();
   const cardId = useId();
   const layoutOff = !!profile && !profile.layoutTrusted;
   const dot = error ? 'error' : layoutOff ? 'layout' : undefined;
@@ -39,7 +26,7 @@ export function SettingsCog({ current, onOpen }: { current: boolean; onOpen(): v
         type="button"
         aria-label="Settings"
         aria-current={current ? 'page' : undefined}
-        aria-describedby={cardId}
+        aria-describedby={dot && cardId}
         data-dot={dot}
         className={`relative flex h-8 w-8 items-center justify-center rounded ${current ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
         onClick={(e) => {
@@ -50,15 +37,16 @@ export function SettingsCog({ current, onOpen }: { current: boolean; onOpen(): v
         <Gear />
         {dot && <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${DOT_CLASS[dot]}`} />}
       </button>
-      <span
-        id={cardId}
-        role="tooltip"
-        className="invisible absolute right-0 top-full z-10 mt-2 w-72 space-y-1 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 opacity-0 shadow-lg group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 motion-safe:transition-opacity"
-      >
-        <span className="block">{boardLine(keymap)}</span>
-        {layoutOff && <span className="block text-amber-300">{LAYOUT_NOT_US}</span>}
-        {error && <span className="block text-rose-400">{error}</span>}
-      </span>
+      {dot && (
+        <span
+          id={cardId}
+          role="tooltip"
+          className="invisible absolute right-0 top-full z-10 mt-2 w-72 space-y-1 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 opacity-0 shadow-lg group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 motion-safe:transition-opacity"
+        >
+          {layoutOff && <span className="block text-amber-300">{LAYOUT_NOT_US}</span>}
+          {error && <span className="block text-rose-400">{error}</span>}
+        </span>
+      )}
     </span>
   );
 }
