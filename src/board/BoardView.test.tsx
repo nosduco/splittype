@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { KeyStatus } from '../stats/keystats';
 import { testBoard } from '../test/board';
-import { BoardView } from './BoardView';
+import { BoardView, LETTERS_HIDDEN } from './BoardView';
 import { resolveChar } from './keymap';
 
 const board = testBoard();
@@ -57,4 +57,14 @@ test('an untrusted layout shows no next key and no legends', () => {
   });
   expect(key('2,1').dataset.highlight).toBeUndefined();
   expect(container.querySelectorAll('text')).toHaveLength(0);
+});
+
+test('an untrusted layout says why the board has no letters', () => {
+  setup({ board: { ...board, layoutTrusted: false } });
+  expect(screen.getByText(LETTERS_HIDDEN)).toBeTruthy();
+});
+
+test('a trusted layout has no such note', () => {
+  setup({});
+  expect(screen.queryByText(LETTERS_HIDDEN)).toBeNull();
 });

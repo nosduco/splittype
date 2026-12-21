@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useKeymap } from './KeymapContext';
 
 export const LAYOUT_NOT_US = 'Keyboard layout is not US English: finger and hand coaching is off.';
+export const LAYOUT_FIX = 'To turn it back on, switch your computer to US English, then set up your board again.';
 
 const DOT_CLASS = { error: 'bg-rose-400', layout: 'bg-amber-300' } as const;
 

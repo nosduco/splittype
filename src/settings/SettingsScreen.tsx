@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { localDate } from '../app/days';
 import { useKeymap } from '../app/KeymapContext';
 import { Page, Section } from '../app/Page';
-import { LAYOUT_NOT_US } from '../app/SettingsCog';
+import { LAYOUT_FIX, LAYOUT_NOT_US } from '../app/SettingsCog';
 import type { BoardProfile } from '../board/profile';
 import type { Repo } from '../db/repo';
 import { parseExport, type ExportData } from '../db/importData';
@@ -184,7 +184,11 @@ export function SettingsScreen({
                 <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
               </div>
               {error && <p className="text-sm text-rose-400">{error}</p>}
-              {!profile.layoutTrusted && <p className="text-sm text-amber-300">{LAYOUT_NOT_US}</p>}
+              {!profile.layoutTrusted && (
+                <p className="text-sm text-amber-300">
+                  {LAYOUT_NOT_US} <span className="block">{LAYOUT_FIX}</span>
+                </p>
+              )}
               {profile.source === 'manual' && (
                 <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
               )}

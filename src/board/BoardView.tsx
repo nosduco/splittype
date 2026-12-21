@@ -35,6 +35,8 @@ function highlighted(board: Board, next: Route | null, statuses: Map<string, Key
   return out;
 }
 
+export const LETTERS_HIDDEN = "Your computer's keyboard layout is not US English, so the board shows no letters. See Settings.";
+
 export function BoardView({
   board,
   next,
@@ -62,7 +64,7 @@ export function BoardView({
   if (board.layoutTrusted) for (const id of alsoLit ?? []) lit.add(id);
   const maxX = Math.max(...board.keys.map((k) => k.phys.cx + k.phys.w / 2)) + 0.3;
   const maxY = Math.max(...board.keys.map((k) => k.phys.cy + k.phys.h / 2)) + 0.4;
-  return (
+  const svg = (
     <svg
       viewBox={`${-PAD} ${-PAD} ${maxX * U + 2 * PAD} ${maxY * U + 2 * PAD}`}
       className="w-full max-w-4xl select-none"
@@ -119,5 +121,13 @@ export function BoardView({
         );
       })}
     </svg>
+  );
+  if (board.layoutTrusted) return svg;
+  // under the board, where nothing else sits on any screen, so the board does not move
+  return (
+    <div>
+      {svg}
+      <p className="mt-2 text-xs text-amber-300">{LETTERS_HIDDEN}</p>
+    </div>
   );
 }
