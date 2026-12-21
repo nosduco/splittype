@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import { ABOUT_TITLE, AboutPage } from './AboutPage';
+import { AboutPage } from './AboutPage';
+import { ABOUT_TITLE, HOME_TITLE } from './pages';
 
 test('the page has its sections in order', () => {
   render(<AboutPage onStart={() => {}} />);
@@ -20,12 +21,13 @@ test('the copy has no em dashes', () => {
   expect(container.textContent).not.toContain('—');
 });
 
-test('the title is set while open and restored after', () => {
-  document.title = 'before';
+test('the title is set while open and the home title comes back after', () => {
+  // a direct visit to /about loads about.html, which already carries the page's own title
+  document.title = ABOUT_TITLE;
   const { unmount } = render(<AboutPage onStart={() => {}} />);
   expect(document.title).toBe(ABOUT_TITLE);
   unmount();
-  expect(document.title).toBe('before');
+  expect(document.title).toBe(HOME_TITLE);
 });
 
 test('Start practicing calls onStart', () => {

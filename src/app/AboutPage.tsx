@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-
-export const ABOUT_TITLE = 'How splittype works';
+import { ABOUT_TITLE, HOME_TITLE } from './pages';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -19,10 +18,10 @@ const list = 'list-disc space-y-1.5 pl-5 marker:text-zinc-600';
 /** What splittype is for and how its lessons work, for someone deciding whether to try it. */
 export function AboutPage({ onStart }: { onStart(): void }) {
   useEffect(() => {
-    const before = document.title;
     document.title = ABOUT_TITLE;
+    // the home title, not the one found on arrival: a direct visit to /about arrives with this page's own
     return () => {
-      document.title = before;
+      document.title = HOME_TITLE;
     };
   }, []);
   return (

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { HOME_TITLE } from './pages';
 
 const text = (path: string) => new TextDecoder().decode(readFileSync(path));
 
@@ -15,9 +16,9 @@ const DESCRIPTION =
 
 test('index.html has the title and description', () => {
   const html = text('index.html');
-  expect(html).toContain('<title>splittype: typing trainer for split keyboards</title>');
+  expect(html).toContain(`<title>${HOME_TITLE}</title>`);
   expect(html).toContain(`<meta name="description" content="${DESCRIPTION}" />`);
-  expect(html).toContain('<meta property="og:title" content="splittype: typing trainer for split keyboards" />');
+  expect(html).toContain(`<meta property="og:title" content="${HOME_TITLE}" />`);
   expect(html).toContain(`<meta property="og:description" content="${DESCRIPTION}" />`);
 });
 
