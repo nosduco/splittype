@@ -229,6 +229,7 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     if (stroke.kind !== 'char') return nonChar(stroke);
     const target = words[wordIndex];
     if (target === undefined) return null;
+    if (stroke.ch === ' ' && stopPos === 0) return null;
     const atSpace = stopPos === target.length;
     const isLastWord = wordIndex === words.length - 1;
     if (atSpace && isLastWord) return null;

@@ -125,6 +125,25 @@ describe('stop mode: one mistake counts once', () => {
   });
 });
 
+describe('stop mode: Space with nothing typed is ignored, as in free mode', () => {
+  test('at the start of a line', () => {
+    const e = createEngine(board, 'stop', ['fall', 'dad'], opts);
+    expect(e.apply(ch(' '))).toBeNull();
+    expect(e.apply(ch('f'))!.correct).toBe(true);
+  });
+  test('a second Space between words', () => {
+    const e = createEngine(board, 'stop', ['fall', 'dad'], opts);
+    type(e, 'fall ');
+    expect(e.apply(ch(' '))).toBeNull();
+    expect(e.nextChar()).toBe('d');
+  });
+  test('Space in the middle of a word is still a mistake', () => {
+    const e = createEngine(board, 'stop', ['fall', 'dad'], opts);
+    type(e, 'fa');
+    expect(e.apply(ch(' '))!.correct).toBe(false);
+  });
+});
+
 describe('labels only where the board model backs them', () => {
   test('no same-hand Shift label when Shift checks are off', () => {
     const on = createEngine(board, 'stop', ['A'], opts).apply(ch('A', 'L'))!;

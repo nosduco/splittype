@@ -314,3 +314,15 @@ test('Space lights up in the first lesson, then only after a pause', async () =>
   expect(lit()).toEqual([]);
   await waitFor(() => expect(lit()).toEqual(['Space']));
 });
+
+test('Space after the last word is not a mistake on the next line', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  setup(repo);
+  await ready();
+  await finishLine(repo);
+  await ready();
+  press(' ');
+  expect(screen.getByTestId('error-label').textContent).toBe('');
+  await finishLine(repo);
+  expect((await repo.listLines()).map((l) => l.accuracy)).toEqual([1, 1]);
+});
