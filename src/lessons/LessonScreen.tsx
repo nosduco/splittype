@@ -99,7 +99,7 @@ export function LessonScreen({
   onSetUp?(): void;
 }) {
   const { board, profile } = useKeymap();
-  const profileId = profile?.id ?? 'lotus58';
+  const profileId = profile?.id ?? 'standard';
   const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
   const [lineRates, setLineRates] = useState<{ sessionId: string; rate: number }[]>([]);
   const [ngrams, setNgrams] = useState<string[]>([]);
@@ -124,7 +124,7 @@ export function LessonScreen({
       setLoaded({
         progress: saved ? { groupIndex: saved.groupIndex, stage: saved.stage } : INITIAL_PROGRESS,
         lastLineEnd: lines[0]?.endedAt ?? null,
-        // progress saved before boards had ids was made on the Lotus (the migration's profile)
+        // progress saved before boards had ids was made on a Lotus 58, the only board then
         owner: saved ? (saved.profileId ?? 'lotus58') : null,
       }),
     );

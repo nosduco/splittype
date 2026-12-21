@@ -1,12 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import defJson from '../board/data/lotus58-definition.json';
-import snapshotJson from '../board/data/keymap-snapshot.json';
 import type { Board, KeymapData } from '../board/keymap';
-import { boardFromProfile, lotusProfile, withKeymap, type BoardProfile } from '../board/profile';
+import { boardFromProfile, withKeymap, type BoardProfile } from '../board/profile';
 import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
-import type { VialDefinition } from '../board/kle';
 import { CatalogError } from '../board/catalog';
 import { layoutMismatch } from '../setup/recorder';
 import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, viaReadMatches, type ViaDevice, type ViaMatch } from '../board/via';
@@ -14,10 +11,8 @@ import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoar
 import { webHidAvailable } from '../board/webhid';
 import type { Repo } from '../db/repo';
 
-export const DEFINITION = defJson as unknown as VialDefinition;
-export const SNAPSHOT = snapshotJson as KeymapData;
-
-export type KeymapSource = 'device' | 'cached' | 'snapshot';
+/** Whether the board was read from the keyboard on this visit, or is as last saved. */
+export type KeymapSource = 'device' | 'saved';
 
 export interface KeymapContextValue {
   board: Board;
@@ -27,7 +22,6 @@ export interface KeymapContextValue {
   /** Loaded, and no board saved yet: show setup instead of practice. */
   needsSetup: boolean;
   source: KeymapSource;
-  readAt: number | null;
   /** Bumps only when the board content changes; practice screens are keyed on it. */
   version: number;
   error: string | null;
@@ -87,12 +81,6 @@ export const sameKeymap = (a: KeymapData, b: KeymapData) =>
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export interface CachedKeymap {
-  data: KeymapData;
-  source: 'device' | 'snapshot';
-  readAt: number;
-}
-
 export const KeymapContext = createContext<KeymapContextValue | null>(null);
 
 export function useKeymap(): KeymapContextValue {
@@ -105,15 +93,14 @@ interface State {
   profile: BoardProfile | null;
   loaded: boolean;
   source: KeymapSource;
-  readAt: number | null;
   version: number;
   error: string | null;
   pendingSetup: BoardProfile | null;
   pendingVia: PendingVia | null;
 }
 
-/** Until a board is saved the app still needs a board model: the bundled Lotus. */
-const FALLBACK = lotusProfile(SNAPSHOT, DEFINITION);
+/** Until a board is saved the app still needs a board model: the standard keyboard. */
+const FALLBACK = standardKeyboard(true);
 const content = (p: BoardProfile | null) => JSON.stringify(p ? [p.keys, p.encoders, p.layoutTrusted] : null);
 const sameBoard = (a: BoardProfile | null, b: BoardProfile | null) => content(a ?? FALLBACK) === content(b ?? FALLBACK);
 
@@ -134,8 +121,7 @@ export function KeymapProvider({
   const [state, setState] = useState<State>({
     profile: null,
     loaded: false,
-    source: 'snapshot',
-    readAt: null,
+    source: 'saved',
     version: 0,
     error: null,
     pendingSetup: null,
@@ -155,19 +141,17 @@ export function KeymapProvider({
   };
 
   /** A read of the profile's own board: applied and saved without asking. */
-  const saveRead = (read: VialRead, next: BoardProfile) => {
-    const readAt = Date.now();
+  const saveRead = (next: BoardProfile) => {
     void saveProfileTo(repo, next);
-    if (next.source === 'lotus') void repo.setKv('keymap', { data: read.keymap, source: 'device', readAt } satisfies CachedKeymap);
-    setProfile(next, { source: 'device', readAt, error: null });
+    setProfile(next, { source: 'device', error: null });
   };
 
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [profile, cached] = await Promise.all([loadProfile(repo, SNAPSHOT, DEFINITION), repo.getKv<CachedKeymap>('keymap')]);
+      const profile = await loadProfile(repo);
       if (!live) return;
-      if (profile) setProfile(profile, cached ? { source: 'cached', readAt: cached.readAt } : {});
+      if (profile) setProfile(profile);
       else setState((s) => ({ ...s, loaded: true }));
       // only the saved profile's own board is read, so the read applies to it
       if (!hid.available || !profile) return;
@@ -179,14 +163,14 @@ export function KeymapProvider({
         // a board reflashed to another matrix reads scrambled: keep the saved keymap
         if (viaReadMatches(next)) {
           void saveProfileTo(repo, next);
-          setProfile(next, { source: 'device', readAt: Date.now(), error: null });
+          setProfile(next, { source: 'device', error: null });
         }
         return;
       }
       if (!profile.vial) return;
       const read = await hid.reconnect(profile).catch(() => null); // a silent background read; the saved board stays
       const prev = current.current;
-      if (live && read && prev) saveRead(read, profileFromVial(read, prev, prev.layoutTrusted));
+      if (live && read && prev) saveRead(profileFromVial(read, prev, prev.layoutTrusted));
     })();
     return () => {
       live = false;
@@ -220,7 +204,6 @@ export function KeymapProvider({
       loaded: state.loaded,
       needsSetup: state.loaded && !state.profile,
       source: state.source,
-      readAt: state.readAt,
       version: state.version,
       error: state.error,
       hidAvailable: hid.available,
@@ -238,7 +221,7 @@ export function KeymapProvider({
               const next = withKeymap(own, await device.readKeymap(own.via.rows, own.via.cols));
               if (viaReadMatches(next)) {
                 void saveProfileTo(repo, next);
-                setProfile(next, { source: 'device', readAt: Date.now(), error: null });
+                setProfile(next, { source: 'device', error: null });
                 return;
               }
             }
@@ -252,7 +235,7 @@ export function KeymapProvider({
           const prev = current.current;
           const next = profileFromVial(read, prev, trusted);
           // the profile's own board refreshes in place; any other board is confirmed first
-          if (prev && next.id === prev.id) saveRead(read, next);
+          if (prev && next.id === prev.id) saveRead(next);
           else setState((s) => ({ ...s, pendingSetup: next, pendingVia: null, error: null }));
         } catch (err) {
           setState((s) => ({ ...s, error: err instanceof CatalogError ? VIA_CATALOG_DOWN : message(err) }));

@@ -215,7 +215,7 @@ export async function reconnectProfileBoard(p: BoardProfile): Promise<VialRead |
 const idSet = (ids: string[]) => JSON.stringify([...ids].sort());
 
 /**
- * A board profile from a Vial read. The migrated Lotus keeps its own key map and gains the UID.
+ * A board profile from a Vial read. A Lotus saved before setup existed keeps its own key map and gains the UID.
  * Reading the same board again (same UID) keeps the person's finger edits by key id.
  */
 export function profileFromVial(read: VialRead, previous: BoardProfile | null, layoutTrusted: boolean): BoardProfile {

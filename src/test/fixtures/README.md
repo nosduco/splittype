@@ -1,6 +1,6 @@
 # Test fixtures
 
-Frozen copies of outside data. Tests read these and never the network or `src/board/data/`.
+Frozen copies of outside data. Tests read these and never the network.
 
 ## QMK catalog (fetched 2026-12-18, catalog `last_updated` 2026-12-15)
 

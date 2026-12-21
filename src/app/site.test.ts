@@ -88,6 +88,13 @@ test('the repo has a README and an MIT license', () => {
   expect(JSON.parse(text('package.json')).license).toBe('MIT');
 });
 
+test('no keyboard ships with the app: the copies under the GPL are test fixtures', () => {
+  expect(existsSync('src/board/data')).toBe(false);
+  const readme = text('README.md');
+  expect(readme).not.toContain('src/board/data');
+  expect(readme).toContain('src/test/fixtures/');
+});
+
 test('agent and contributor docs are in place, the spec is not', () => {
   const agents = text('AGENTS.md');
   expect(agents).toContain('src/board/webhid.ts');

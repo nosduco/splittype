@@ -55,11 +55,11 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers 
 
 - Word list: [first20hours/google-10000-english](https://github.com/first20hours/google-10000-english), derived from the Google Web Trillion Word Corpus. It has its own terms (educational and personal use): see `src/content/data/README.md`.
 - [xz-decompress](https://www.npmjs.com/package/xz-decompress) (MIT) unpacks Vial keyboard definitions.
-- Board layouts in setup come live from [QMK's keyboard API](https://keyboards.qmk.fm). The one layout bundled with the app is the Lotus 58's Vial definition (`src/board/data/lotus58-definition.json`), from [vial-kb/vial-qmk](https://github.com/vial-kb/vial-qmk) (GPL-2.0).
+- Board layouts in setup come live from [QMK's keyboard API](https://keyboards.qmk.fm).
 - Test fixtures in `src/test/fixtures/` include copies of QMK and Vial keyboard data (GPL-2.0), listed in its README.
 - GitHub mark and star icons from [Octicons](https://github.com/primer/octicons) (MIT).
 - The logo and the favicon's "s" are traced from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License 1.1).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Not covered by it, and under their own terms (see Credits): the word list in `src/content/data/words.txt`, the Lotus 58 definition in `src/board/data/lotus58-definition.json` (GPL-2.0), and the QMK and Vial copies in `src/test/fixtures/` (GPL-2.0).
+MIT, see [LICENSE](LICENSE). Not covered by it, and under their own terms (see Credits): the word list in `src/content/data/words.txt`, and the QMK and Vial copies in `src/test/fixtures/` (GPL-2.0).

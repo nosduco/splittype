@@ -6,6 +6,8 @@ import crkbdJson from '../test/fixtures/vial-crkbd.json';
 import type { VialDefinition } from '../board/kle';
 import type { KeymapData } from '../board/keymap';
 import { lotusProfile, type BoardProfile } from '../board/profile';
+import { saveProfile } from '../board/profileStore';
+import { standardKeyboard } from '../board/standard';
 import { reconnectProfileBoard, connectAnyBoard, VialError, type VialRead } from '../board/vial';
 import { openRepo, type Repo } from '../db/repo';
 import { cloneKeymap, fixtureDef, fixtureKeymap } from '../test/board';
@@ -15,7 +17,7 @@ import type { ViaDevice } from '../board/via';
 import { parseQmkInfo, profileFromQmk } from '../board/qmk';
 import qmkLotusJson from '../test/fixtures/qmk-lotus58.json';
 import { deadCatalog, fixtureCatalog } from '../test/catalog';
-import { KeymapProvider, useKeymap, type CachedKeymap, type HidAccess } from './KeymapContext';
+import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 
 let dbn = 0;
 
@@ -26,7 +28,7 @@ function Probe() {
       <span data-testid="source">{k.source}</span>
       <span data-testid="version">{k.version}</span>
       <span data-testid="error">{k.error ?? ''}</span>
-      <span data-testid="key">{k.board.byId.get('2,1')?.layers[0].kind === 'basic' ? 'basic' : 'other'}</span>
+      <span data-testid="keys">{k.board.keys.map((key) => key.id).join(' ')}</span>
       <span data-testid="setup">{k.loaded ? String(k.needsSetup) : 'loading'}</span>
       <span data-testid="profile">{k.profile?.id ?? ''}</span>
       <span data-testid="trusted">{String(k.profile?.layoutTrusted ?? '')}</span>
@@ -72,10 +74,10 @@ function hid(overrides: Partial<HidAccess> = {}): HidAccess {
   };
 }
 
-/** A database from before board profiles: a cached Lotus keymap. */
+/** A database with a Lotus saved, its uid not read yet. */
 async function lotusUser(): Promise<Repo> {
   const repo = await openRepo(`km-${dbn++}`);
-  await repo.setKv('keymap', { data: fixtureKeymap, source: 'device', readAt: 1 } satisfies CachedKeymap);
+  await saveProfile(repo, lotusProfile(fixtureKeymap, fixtureDef));
   return repo;
 }
 
@@ -86,13 +88,14 @@ const renderWith = (repo: Repo, access: HidAccess, catalog: Catalog = fixtureCat
     </KeymapProvider>,
   );
 
-test('a board read on load replaces the keymap and is cached', async () => {
+test('a board read on load replaces the keymap and is saved', async () => {
   const repo = await lotusUser();
   renderWith(repo, hid({ reconnect: async () => lotusRead(remapped()) }));
   await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
-  expect(screen.getByTestId('version').textContent).toBe('1');
+  // one for the saved board, one for the read
+  expect(screen.getByTestId('version').textContent).toBe('2');
   expect(screen.getByTestId('hid21').textContent).toBe(String(0x14));
-  expect((await repo.getKv<CachedKeymap>('keymap'))?.source).toBe('device');
+  await waitFor(async () => expect((await repo.getKv<BoardProfile>('boardProfile'))?.keys.find((k) => k.id === '2,1')?.layers[0]).toBe(0x14));
 });
 
 test('the same keymap read again keeps the version, so screens are not rebuilt', async () => {
@@ -100,7 +103,7 @@ test('the same keymap read again keeps the version, so screens are not rebuilt',
   renderWith(repo, hid({ reconnect: async () => lotusRead(remapped()), connect: async () => ({ kind: 'vial', read: lotusRead(remapped()) }) }));
   await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
   await act(async () => screen.getByText('connect').click());
-  expect(screen.getByTestId('version').textContent).toBe('1');
+  expect(screen.getByTestId('version').textContent).toBe('2');
   expect(screen.getByTestId('pending').textContent).toBe('');
 });
 
@@ -151,7 +154,7 @@ test('a failed read leaves the current profile untouched and shows the message',
     await waitFor(() => expect(screen.getByTestId('error').textContent).toBe(err.message));
     expect(screen.getByTestId('profile').textContent).toBe('lotus58');
     expect(screen.getByTestId('pending').textContent).toBe('');
-    expect(screen.getByTestId('version').textContent).toBe('0');
+    expect(screen.getByTestId('version').textContent).toBe('1');
     unmount();
   }
 });
@@ -162,6 +165,12 @@ test('a fresh database needs setup', async () => {
   renderWith(repo, hid({ reconnect }));
   await waitFor(() => expect(screen.getByTestId('setup').textContent).toBe('true'));
   expect(reconnect).not.toHaveBeenCalled();
+});
+
+test('until a board is saved the board is the standard keyboard', async () => {
+  renderWith(await openRepo(`km-${dbn++}`), hid());
+  await waitFor(() => expect(screen.getByTestId('setup').textContent).toBe('true'));
+  expect(screen.getByTestId('keys').textContent).toBe(standardKeyboard(true).keys.map((k) => k.id).join(' '));
 });
 
 test('saving a profile switches the board and bumps the version', async () => {

@@ -57,7 +57,6 @@ test('an entry the app cannot load is refused', async () => {
   expect(parseExport(withKv('boardProfile', { name: 'x', keys: 'x' }))).toBeNull();
   expect(parseExport(withKv('boardProfile', { name: 'x', keys: [{ id: 'k' }] }))).toBeNull();
   expect(parseExport(withKv('settings', 'fast'))).toBeNull();
-  expect(parseExport(withKv('keymap', 'x'))).toBeNull();
   expect(parseExport(withKv('lessonProgress', 3))).toBeNull();
   expect(parseExport(withKv('everGraduated', 5))).toBeNull();
   expect(parseExport(withKv('tab', 7))).toBeNull();

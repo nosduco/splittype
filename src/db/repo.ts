@@ -94,8 +94,6 @@ export interface Repo {
   exportAll(): Promise<Record<string, unknown[]>>;
   /** Replaces every table with an export's rows, in one go. Keystrokes waiting to be written are written first, then replaced. */
   importAll(data: ExportData): Promise<void>;
-  /** Any stroke or key stat saved: someone has practiced in this browser. */
-  hasHistory(): Promise<boolean>;
   persistent: boolean;
 }
 
@@ -178,7 +176,6 @@ function dexieRepo(db: SplitDB): Repo {
         await db.days.put({ date, activeMs: (prev?.activeMs ?? 0) + ms });
       }),
     listDays: () => db.days.orderBy('date').toArray(),
-    hasHistory: async () => (await db.strokes.limit(1).count()) > 0 || (await db.keyStats.limit(1).count()) > 0,
     exportAll: async () => ({
       kv: await db.kv.toArray(),
       strokes: await db.strokes.toArray(),
@@ -250,7 +247,6 @@ function memoryRepo(): Repo {
       days.set(date, (days.get(date) ?? 0) + ms);
     },
     listDays: async () => [...days.entries()].sort().map(([date, activeMs]) => ({ date, activeMs })),
-    hasHistory: async () => strokes.length > 0 || keyStats.size > 0,
     exportAll: async () => ({
       kv: [...kv.entries()].map(([key, value]) => ({ key, value })),
       strokes,

@@ -51,7 +51,6 @@ const isKeyStat = (r: Record<string, unknown>) =>
 const KV_CHECKS: Record<string, (v: unknown) => boolean> = {
   boardProfile: isProfile,
   settings: isRow,
-  keymap: (v) => isRow(v) && isRow(v.data),
   lessonProgress: isRow,
   everGraduated: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'),
   tab: (v) => typeof v === 'string',
