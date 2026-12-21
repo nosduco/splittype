@@ -11,6 +11,7 @@ import { localDate } from './days';
 import type { Catalog } from '../board/catalog';
 import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
+import { ScreenBoundary } from './ScreenBoundary';
 import { SettingsCog } from './SettingsCog';
 import { TopBar } from './TopBar';
 import { AboutPage } from './AboutPage';
@@ -179,16 +180,18 @@ function Shell({
         </div>
       )}
       <main inert={welcome} className="px-8 py-6 max-sm:px-4">
-        {about ? (
-          <AboutPage />
-        ) : (
-          <>
-            {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
-            {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} paused={welcome} onSetUp={() => setSettingUp(true)} />}
-            {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
-            {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
-          </>
-        )}
+        <ScreenBoundary resetKey={`${about}:${tab}:${version}`}>
+          {about ? (
+            <AboutPage />
+          ) : (
+            <>
+              {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}
+              {tab === 'lessons' && <LessonScreen key={version} repo={repo} settings={settings} session={session} paused={welcome} onSetUp={() => setSettingUp(true)} />}
+              {tab === 'stats' && <StatsScreen key={version} repo={repo} targetMin={settings.dailyTargetMin} />}
+              {tab === 'settings' && <SettingsScreen repo={repo} settings={settings} onChange={setSettings} onSetUpAgain={() => setSettingUp(true)} onImported={onImported} imported={imported} />}
+            </>
+          )}
+        </ScreenBoundary>
       </main>
       {welcome && (
         <WelcomeCard

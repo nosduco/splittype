@@ -63,3 +63,26 @@ test('an entry the app cannot load is refused', async () => {
   expect(parseExport(withKv('tab', 7))).toBeNull();
   expect(parseExport(JSON.stringify(good))).not.toBeNull();
 });
+
+/** The export with one change made to its parsed data. */
+async function changed(edit: (data: Record<string, unknown> & { kv: { key: string; value: unknown }[] }) => void) {
+  const data = JSON.parse(await exportText());
+  edit(data);
+  return JSON.stringify(data);
+}
+const profileOf = (data: { kv: { key: string; value: unknown }[] }) => data.kv.find((r) => r.key === 'boardProfile')!.value as { keys: Record<string, unknown>[]; encoders?: unknown };
+
+test('per-key stats without their samples are refused', async () => {
+  expect(parseExport(await changed((d) => (d.keyStats = [{ char: 'a' }])))).toBeNull();
+  expect(parseExport(await changed((d) => (d.keyStats = [{ char: 'a', samples: [{ t: 'x' }] }])))).toBeNull();
+  expect(parseExport(await changed((d) => (d.keyStats = [{ char: 'a', samples: [{ t: 1, correct: true, latencyMs: null }] }])))).not.toBeNull();
+});
+
+test('a board with no keys, or keys missing their place, is refused', async () => {
+  expect(parseExport(await changed((d) => (profileOf(d).keys = [])))).toBeNull();
+  expect(parseExport(await changed((d) => (profileOf(d).keys = profileOf(d).keys.map((k) => ({ id: k.id, layers: k.layers })))))).toBeNull();
+  expect(parseExport(await changed((d) => (profileOf(d).keys[0].hand = 'X')))).toBeNull();
+  expect(parseExport(await changed((d) => (profileOf(d).keys[0].cx = 'left')))).toBeNull();
+  expect(parseExport(await changed((d) => (profileOf(d).keys[0].layers = ['a'])))).toBeNull();
+  expect(parseExport(await changed((d) => delete profileOf(d).encoders))).toBeNull();
+});

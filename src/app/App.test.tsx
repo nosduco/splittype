@@ -13,6 +13,8 @@ import { openRepo } from '../db/repo';
 import { fixtureDef, fixtureKeymap } from '../test/board';
 import { App } from './App';
 import { LAYOUT_NOT_US } from './SettingsCog';
+import { SCREEN_BROKE } from './ScreenBoundary';
+import type { KeyStat } from '../stats/keystats';
 import { IMPORT_DONE } from '../settings/SettingsScreen';
 
 /** Setup has no cog, so the cog means practice is open. */
@@ -80,6 +82,21 @@ test('Set up again then Cancel keeps the standard keyboard', async () => {
   fireEvent.click(screen.getByText('Cancel'));
   expect(await screen.findByText('Board: Standard keyboard')).toBeTruthy();
   expect(screen.queryByLabelText('Find your board')).toBeNull();
+});
+
+test('a screen that breaks shows a message, and the header still works', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const repo = await openRepo('app-broken-screen');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm3', name: 'Mine', source: 'manual' });
+  await repo.setKv('welcomed', true);
+  // stats from a damaged file, written past the import check
+  await repo.saveKeyStats([{ char: 'a' } as unknown as KeyStat]);
+  render(<App dbName="app-broken-screen" catalog={fixtureCatalog()} />);
+  expect(await screen.findByText(SCREEN_BROKE)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByText('Set up again')).toBeTruthy();
+  expect(screen.queryByText(SCREEN_BROKE)).toBeNull();
+  errors.mockRestore();
 });
 
 test('Set up again has no Skip when a board is already set up', async () => {
