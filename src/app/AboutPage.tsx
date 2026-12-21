@@ -29,35 +29,24 @@ export function AboutPage({ onStart }: { onStart(): void }) {
       <header className="space-y-3">
         <h1 className="text-xl text-zinc-100">{ABOUT_TITLE}</h1>
         <p>
-          splittype is a typing trainer for split keyboards. It retrains your fingers for the switch from a normal keyboard: every
-          finger keeps to its own column, and the pinkies do real work.
+          splittype is a typing trainer for split keyboards. It shows your own board on screen and teaches the keys a few at a time.
         </p>
       </header>
 
       <Section title="Why I made it">
         <p>
-          When I moved to a split board (a Lotus 58), my typing fell apart. My pinkies had never done any work, my hands floated and
-          shifted instead of staying anchored on the home row, and I kept hitting the key next to the one I meant. The typing sites I
-          knew train speed on a normal keyboard. None of them knew where my keys were or which finger should press them.
+          When I moved to a split board (a Lotus 58), my typing fell apart. I had never used my pinkies, my hands wandered off the
+          home row, and I kept hitting the key next to the one I wanted. Other typing sites didn't know my keyboard or which finger
+          goes where, so I made this.
         </p>
       </Section>
 
       <Section title="What's different">
         <ul className={list}>
-          <li>
-            <Lead>It knows your board.</Lead> It reads your keymap, or you set it up in a minute, then draws your board colored by
-            finger.
-          </li>
-          <li>
-            <Lead>It checks technique, not only letters.</Lead> Each wrong key is named: wrong hand, wrong finger, reach miss, or hand
-            drift. Capitals should use the Shift on the other hand.
-          </li>
-          <li>
-            <Lead>Pinkies come early.</Lead> Lessons start on the home row with both pinkies, not with the most common letters.
-          </li>
-          <li>
-            <Lead>Accuracy before speed.</Lead> A key counts as learned only once you hit it reliably, then fast.
-          </li>
+          <li>Shows your own board, with each key colored by finger.</li>
+          <li>Tells you what went wrong: wrong hand, wrong finger, missed reach, or hands out of position.</li>
+          <li>Uses your pinkies from the first lesson.</li>
+          <li>Accuracy first, then speed.</li>
         </ul>
       </Section>
 
@@ -75,19 +64,19 @@ export function AboutPage({ onStart }: { onStart(): void }) {
 
       <Section title="Why it's built this way">
         <ul className={list}>
-          <li>Practicing a mistake rehearses it, so accuracy comes first.</li>
+          <li>Typing a mistake trains the mistake, so accuracy comes first.</li>
           <li>
-            Help that is always there becomes a crutch, so the board fades. <Cite>Salmoni, Schmidt and Walter, 1984</Cite>
+            The board fades so you don't come to depend on it. <Cite>Salmoni, Schmidt and Walter, 1984</Cite>
           </li>
           <li>
-            Mixed practice feels harder but sticks better than repeating one key. <Cite>Shea and Morgan, 1979</Cite>
+            Mixing keys is harder than repeating one, but you remember more. <Cite>Shea and Morgan, 1979</Cite>
           </li>
           <li>
-            Motor skills settle during sleep, so a short session every day beats a long one now and then. The header tracks a 20 minute
-            daily goal. <Cite>Walker et al., 2002</Cite>
+            Sleep helps you keep what you practiced, so short daily sessions beat one long one. The daily goal is 20 minutes.{' '}
+            <Cite>Walker et al., 2002</Cite>
           </li>
-          <li>Your first line of the day shows what you kept overnight, so it is scored on its own.</li>
-          <li>Tired practice builds sloppy habits. Turn on the fatigue warning in Settings and it tells you when to stop.</li>
+          <li>Your first line each day is scored on its own, to show what you kept.</li>
+          <li>Practicing tired makes you sloppy. Settings has a warning for that.</li>
         </ul>
       </Section>
 

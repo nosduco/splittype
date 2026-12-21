@@ -1,6 +1,6 @@
 # splittype
 
-A typing trainer for split keyboards. It learns your board and retrains your fingers for the switch from a normal keyboard: every finger keeps to its own column, and the pinkies do real work.
+A typing trainer for split keyboards. It shows your own board on screen and teaches the keys a few at a time.
 
 **Try it: [splittype.app](https://splittype.app)**. It runs in the browser, with no account and nothing to install.
 
@@ -8,14 +8,14 @@ A typing trainer for split keyboards. It learns your board and retrains your fin
 
 ## Why
 
-Moving to a split board breaks habits a normal keyboard let you get away with: idle pinkies, hands that drift off the home row, keys pressed by whichever finger was closest. Most typing sites train speed on a normal keyboard. They do not know where your keys are or which finger should press them. splittype does.
+When I moved to a split board (a Lotus 58), my typing fell apart. I had never used my pinkies, my hands wandered off the home row, and I kept hitting the key next to the one I wanted. Other typing sites didn't know my keyboard or which finger goes where, so I made this.
 
 ## What's different
 
-- **It knows your board.** It reads your keymap over USB, or you set the board up in a minute, then draws it colored by finger.
-- **It checks technique, not only letters.** A wrong key is named: wrong hand, wrong finger, reach miss, or hand drift. Capitals should use the Shift on the other hand.
-- **Pinkies come early.** Lessons start on the home row with both pinkies, not with the most common letters.
-- **Accuracy before speed.** A key counts as learned only once you hit it reliably, then fast.
+- Shows your own board, with each key colored by finger.
+- Tells you what went wrong: wrong hand, wrong finger, missed reach, or hands out of position.
+- Uses your pinkies from the first lesson.
+- Accuracy first, then speed.
 
 ## How lessons work
 

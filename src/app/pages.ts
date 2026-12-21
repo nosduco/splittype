@@ -5,8 +5,7 @@ export const SITE_URL = 'https://splittype.app';
 export const ABOUT_PATH = '/about';
 export const HOME_TITLE = 'splittype: typing trainer for split keyboards';
 export const ABOUT_TITLE = 'How splittype works';
-export const ABOUT_DESCRIPTION =
-  'Why splittype exists and how its lessons work: every finger keeps to its own column, the pinkies do real work, and the drills follow your own board.';
+export const ABOUT_DESCRIPTION = 'How the lessons work, which keyboards it supports, and where your data goes.';
 
 /** One head tag of index.html, found by its name, and the tag that replaces it. */
 const tags: [name: string, find: RegExp, tag: string][] = [

@@ -16,6 +16,13 @@ test('the page has its sections in order', () => {
   ]);
 });
 
+test('the page opens with what splittype is', () => {
+  const { container } = render(<AboutPage onStart={() => {}} />);
+  expect(container.querySelector('header p')?.textContent).toBe(
+    'splittype is a typing trainer for split keyboards. It shows your own board on screen and teaches the keys a few at a time.',
+  );
+});
+
 test('the copy has no em dashes', () => {
   const { container } = render(<AboutPage onStart={() => {}} />);
   expect(container.textContent).not.toContain('—');

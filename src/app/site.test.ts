@@ -14,7 +14,7 @@ function png(path: string): { width: number; height: number } {
   return { width: v.getUint32(16), height: v.getUint32(20) };
 }
 const DESCRIPTION =
-  'A typing trainer for split keyboards. It learns your board and retrains your fingers: each finger in its own column, pinkies included.';
+  'Typing trainer for split keyboards. It shows your own board and teaches the keys a few at a time. Works with Vial, VIA, QMK and any other split board.';
 
 test('index.html has the title and description', () => {
   const html = text('index.html');
@@ -158,4 +158,10 @@ test('the preview card and share tags are in place', () => {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     image: 'https://splittype.app/og.png',
   });
+});
+
+test('the README opens with what splittype is', () => {
+  expect(text('README.md')).toContain(
+    '# splittype\n\nA typing trainer for split keyboards. It shows your own board on screen and teaches the keys a few at a time.\n',
+  );
 });

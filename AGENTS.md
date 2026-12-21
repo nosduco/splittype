@@ -1,6 +1,6 @@
 # AGENTS.md
 
-splittype is a browser typing trainer for split keyboards: it reads the user's board (over WebHID, from the QMK catalog, or by shape) and retrains each finger in its own column. It is a static site with no backend, live at https://splittype.app.
+splittype is a browser typing trainer for split keyboards: it reads the user's board (over WebHID, from the QMK catalog, or by shape) and teaches the keys a few at a time. It is a static site with no backend, live at https://splittype.app.
 
 ## Commands
 
