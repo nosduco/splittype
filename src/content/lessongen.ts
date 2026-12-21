@@ -22,6 +22,9 @@ export interface LessonLineInput {
  * lessons are English too, instead of made-up words. No English word uses only the home row and j.
  */
 export const HOME_ROW_WORDS = ['alas', 'dads', 'fad', 'fads', 'flak', 'flask', 'flasks', 'lad', 'lads', 'lass', 'salads', 'salsa', 'salsas', 'sass'];
+/** The word list has no apostrophes, and 's on any common word reads badly (and's, up's). */
+export const CONTRACTIONS =
+  "it's that's what's let's he's she's there's here's who's where's don't can't won't isn't aren't wasn't didn't doesn't couldn't wouldn't hasn't haven't you're we're they're you'll we'll they'll you've we've they've".split(' ');
 const LESSON_WORDS = [...WORDS, ...HOME_ROW_WORDS];
 
 const LINE_WORDS = 10;
@@ -30,6 +33,10 @@ const MIN_NGRAM_WORDS = 5;
 const CONTRAST_WORDS = 3;
 const MIN_REAL_WORDS = 20;
 const MAX_MISSED = 3;
+/** Lines draw on this many words, the most common ones that fit the keys (and the focus key). */
+const COMMON_WORDS = 200;
+/** The longest word that joins another with a slash, so a slip near the end does not mean retyping a mouthful. */
+const MAX_JOINED = 5;
 const P_PUNCT = 0.12;
 const P_PUNCT_FOCUS = 0.5;
 const P_CAPITAL = 0.5;
@@ -78,8 +85,9 @@ export function generateLessonLine(input: LessonLineInput): string[] {
     for (let tries = 0; tries < 60; tries++) {
       let w: string | null = null;
       if (useReal) {
-        const pool = mustContain ? dictionary.filter((d) => d.includes(mustContain)) : dictionary;
-        if (pool.length) w = weightedPick(rng, pool, pinky);
+        // the word list is in frequency order
+        const pool = dictionary.filter((d) => (mustContain ? d.includes(mustContain) : focus !== '/' || d.length <= MAX_JOINED));
+        if (pool.length) w = weightedPick(rng, pool.slice(0, COMMON_WORDS), pinky);
       }
       if (w === null) {
         w = pseudoWord(model(), letters, rng);
@@ -125,19 +133,29 @@ export function generateLessonLine(input: LessonLineInput): string[] {
       n++;
     }
   }
-  while (remaining() > 0) add(candidate(null));
+  // words that are here for nothing in particular, so another can take their place
+  const filler = new Set<string>();
+  while (remaining() > 0) {
+    const w = candidate(null);
+    filler.add(w);
+    add(w);
+  }
 
   const punct = keys.filter((k) => !/^[a-z]$/.test(k));
+  const contracted = new Set<string>();
   const decorated = body.map((w, i) => {
     let out = w;
     for (const p of shuffle(rng, punct)) {
       if (rng() >= (p === focus ? P_PUNCT_FOCUS : P_PUNCT)) continue;
       if (p === "'") {
-        if (!letters.has('s')) continue;
-        out = `${out}'s`;
+        const fits = CONTRACTIONS.filter((c) => !contracted.has(c) && !missed.includes(c) && typeable(c));
+        if (!fits.length || !filler.has(w)) continue;
+        out = pick(rng, fits);
+        contracted.add(out);
       } else if (p === '/') {
-        const other = body[(i + 1) % body.length];
-        out = `${out}/${other === out ? w : other}`;
+        const other = [...body.slice(i + 1), ...body.slice(0, i)].find((o) => o.length <= MAX_JOINED);
+        if (w.length > MAX_JOINED || other === undefined) continue;
+        out = `${w}/${other}`;
       } else {
         out = out + p;
       }

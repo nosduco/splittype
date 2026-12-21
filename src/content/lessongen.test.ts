@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { generateLessonLine, HOME_ROW_WORDS, type LessonLineInput } from './lessongen';
+import { CONTRACTIONS, generateLessonLine, HOME_ROW_WORDS, type LessonLineInput } from './lessongen';
 import { pseudoWord, trainMarkov } from './markov';
 import { mulberry32 } from './rng';
 import { WORDS } from './words';
@@ -60,4 +60,51 @@ test('the first lessons are real words; only j, which no home row word has, brin
       expect(words.filter((w) => !w.includes('j') && !real.has(w)), `${focus} ${seed}`).toEqual([]);
       if (focus !== 'j') expect(words.filter((w) => w.includes('j')), `${focus} ${seed}`).toEqual([]);
     }
+});
+
+const ALL = "abcdefghijklmnopqrstuvwxyz,.;'/".split('');
+/** The words of many lines, with every letter unlocked and each letter in turn as the focus. */
+const lines = () => ALL.flatMap((focus) => Array.from({ length: 10 }, (_, seed) => fresh({ keys: ALL, focus, rng: mulberry32(seed) })));
+
+test('words come from the most common ones that fit', () => {
+  const rank = new Map(WORDS.map((w, i) => [w, i]));
+  const text = Array.from({ length: 100 }, (_, seed) => fresh({ keys: ALL, focus: 'e', rng: mulberry32(seed) }));
+  const words = text.flat().flatMap((t) => t.replace(/'s$/, '').split(/[^a-z]+/).filter(Boolean));
+  const common = words.filter((w) => (rank.get(w) ?? Infinity) < 1000);
+  expect(common.length / words.length).toBeGreaterThan(0.95);
+  // and there are enough of them that lines do not repeat themselves
+  expect(new Set(words).size).toBeGreaterThan(200);
+});
+
+test('only short words are joined with a slash', () => {
+  const joined = lines().flat().filter((t) => t.includes('/') && t !== '/');
+  expect(joined.length).toBeGreaterThan(50);
+  expect(joined.filter((t) => t.split('/').some((w) => w.length > 5))).toEqual([]);
+  expect(joined.filter((t) => new Set(t.split('/')).size === 1)).toEqual([]);
+});
+
+test('a line about the slash still has about 4 of them', () => {
+  const slashes = Array.from({ length: 50 }, (_, seed) => fresh({ keys: ALL, focus: '/', rng: mulberry32(seed) }).join('').split('/').length - 1);
+  expect(slashes.reduce((a, b) => a + b, 0) / slashes.length).toBeGreaterThan(3.8);
+});
+
+test('the apostrophe comes in real contractions', () => {
+  const real = new Set(CONTRACTIONS);
+  expect(lines().flat().filter((t) => t.includes("'") && !real.has(t))).toEqual([]);
+  const about = Array.from({ length: 50 }, (_, seed) => fresh({ keys: ALL, focus: "'", rng: mulberry32(seed) }).filter((w) => w.includes("'")).length);
+  expect(about.reduce((a, b) => a + b, 0) / about.length).toBeGreaterThan(3.8);
+});
+
+test('a contraction does not take the place of a drill word', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const n = fresh({ keys: ALL, focus: "'", contrast: ['d', 's'], rng: mulberry32(seed) }).filter((w) => /ds|sd/.test(w)).length;
+    expect(n, `seed ${seed}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test('a contraction does not take the place of a focus word', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const n = fresh({ keys: ALL, focus: 'q', rng: mulberry32(seed) }).filter((w) => w.includes('q')).length;
+    expect(n, `seed ${seed}`).toBeGreaterThanOrEqual(5);
+  }
 });
