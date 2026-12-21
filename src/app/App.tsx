@@ -109,10 +109,15 @@ function Shell({
                 void saveProfile(p);
                 setSettingUp(false);
               }}
-              onSkip={() => {
-                void skipSetup();
-                setSettingUp(false);
-              }}
+              // with a board already set up, Skip would replace it without asking: Cancel is the way out
+              onSkip={
+                needsSetup
+                  ? () => {
+                      void skipSetup();
+                      setSettingUp(false);
+                    }
+                  : undefined
+              }
               onCancel={cancel}
               onConnect={hidAvailable ? () => void connect() : undefined}
               connectError={error}

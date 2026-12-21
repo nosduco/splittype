@@ -82,6 +82,14 @@ test('Set up again then Cancel keeps the standard keyboard', async () => {
   expect(screen.queryByLabelText('Find your board')).toBeNull();
 });
 
+test('Set up again has no Skip when a board is already set up', async () => {
+  await skipToPractice('app-again-noskip');
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByText('Set up again'));
+  expect(await screen.findByLabelText('Find your board')).toBeTruthy();
+  expect(screen.queryByText('Skip: use a standard keyboard')).toBeNull();
+});
+
 test('Settings names a VIA board', async () => {
   const repo = await openRepo('app-via');
   await saveProfile(repo, profileFromQmk(parseQmkInfo('tweetydabird/lotus58', qmkLotusJson), 'LAYOUT', fixtureKeymap, true, { vendorId: 0xfeed, productId: 0x23b0 }));
