@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { Settings } from '../settings/settings';
-import { ABOUT_PATH } from './route';
+import { ABOUT_PATH } from './pages';
 
 /**
  * The one-time card over the first lesson: the few rules that matter before typing a word.

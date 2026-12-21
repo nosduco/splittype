@@ -2,7 +2,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { aboutHtml } from './src/app/pages';
+import { aboutHtml } from './src/app/pages.ts';
 
 /**
  * Writes dist/about.html, the built index.html with the How it works page's own head, so a

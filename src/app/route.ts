@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-
-export const ABOUT_PATH = '/about';
+import { ABOUT_PATH } from './pages';
 
 export const isAboutPath = (path: string): boolean => path === ABOUT_PATH || path === `${ABOUT_PATH}/`;
 

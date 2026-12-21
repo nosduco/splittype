@@ -13,7 +13,7 @@ import { StartStep } from './StartStep';
 import { PRESS_INSTEAD, ViaStep, type Picked, type ViaReady } from './ViaStep';
 import type { PendingVia } from '../app/KeymapContext';
 import type { ViaMatch } from '../board/via';
-import { ABOUT_PATH } from '../app/route';
+import { ABOUT_PATH } from '../app/pages';
 
 type Step = 'start' | 'via' | 'shape' | 'space' | 'press' | 'fingers';
 

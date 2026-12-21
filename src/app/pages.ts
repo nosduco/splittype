@@ -1,8 +1,8 @@
-import { ABOUT_PATH } from './route';
-
 // The site's page strings, read by the pages, the build and the tests. The home page's own
-// head lives in index.html; site.test.ts holds it to these.
+// head lives in index.html; site.test.ts holds it to these. Keep this file free of imports:
+// vite.config.ts loads it.
 export const SITE_URL = 'https://splittype.app';
+export const ABOUT_PATH = '/about';
 export const HOME_TITLE = 'splittype: typing trainer for split keyboards';
 export const ABOUT_TITLE = 'How splittype works';
 export const ABOUT_DESCRIPTION =
