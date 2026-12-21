@@ -49,6 +49,24 @@ test('shows the star count and links to the repo', async () => {
   expect(JSON.parse(cached()!).count).toBe(42);
 });
 
+test('reads as logo, number, star, behind a divider', async () => {
+  cache(42, Date.now());
+  const { container } = render(<GitHubLink />);
+  const a = await link('splittype on GitHub, 42 stars');
+  expect([...a.children].map((c) => c.tagName.toLowerCase())).toEqual(['svg', 'span', 'svg']);
+  const divider = container.firstElementChild!;
+  expect(divider.nextElementSibling).toBe(a);
+  expect(divider.getAttribute('aria-hidden')).toBe('true');
+  // no divider with nothing on its left, as in the later setup steps
+  expect(divider.className).toContain('first:hidden');
+});
+
+test('no divider is left behind while there is no count', async () => {
+  const { container } = render(<GitHubLink />);
+  await settle();
+  expect(container.innerHTML).toBe('');
+});
+
 test('one star is singular', async () => {
   globalThis.fetch = answer(200, { stargazers_count: 1 });
   render(<GitHubLink />);

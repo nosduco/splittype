@@ -42,7 +42,7 @@ export function SettingsCog({ current, onOpen }: { current: boolean; onOpen(): v
         <span
           id={cardId}
           role="tooltip"
-          className="invisible absolute right-0 top-full z-10 mt-2 w-72 space-y-1 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 opacity-0 shadow-lg group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 motion-safe:transition-opacity"
+          className="invisible absolute right-0 top-full z-10 mt-2 w-72 max-sm:w-52 space-y-1 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 opacity-0 shadow-lg group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 motion-safe:transition-opacity"
         >
           {layoutOff && <span className="block text-amber-300">{LAYOUT_NOT_US}</span>}
           {error && <span className="block text-rose-400">{error}</span>}

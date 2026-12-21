@@ -1,6 +1,6 @@
 import { formatStars, REPO_URL, useStars } from './stars';
 
-// Octicons mark-github-16 and star-16 (MIT, github.com/primer/octicons)
+// Octicons mark-github-16 and star-fill-16 (MIT, github.com/primer/octicons)
 function Mark() {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -11,30 +11,38 @@ function Mark() {
 
 function Star() {
   return (
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
-      <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z" />
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+      <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z" />
     </svg>
   );
 }
 
-/** The repo on GitHub with its star count. Hidden until a count is known (and while the repo is private). */
+/**
+ * The repo on GitHub with its star count, last in the header and behind a divider, so it reads as a
+ * link out and not as one of the app's own buttons. Hidden until a count is known.
+ */
 export function GitHubLink() {
   const count = useStars();
   if (count === null) return null;
   return (
-    <a
-      href={REPO_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      title="splittype on GitHub"
-      aria-label={`splittype on GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`}
-      // like the other header controls: let go of focus, so a later Enter never reopens GitHub
-      onClick={(e) => e.currentTarget.blur()}
-      className="flex h-8 shrink-0 items-center gap-1.5 rounded px-2 text-sm text-zinc-400 hover:text-zinc-200"
-    >
-      <Mark />
-      <Star />
-      <span className="tabular-nums">{formatStars(count)}</span>
-    </a>
+    <>
+      {/* first:hidden: nothing to divide when no other control is there */}
+      <span aria-hidden="true" className="h-[18px] w-px shrink-0 bg-zinc-700 first:hidden" />
+      <a
+        href={REPO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="splittype on GitHub"
+        aria-label={`splittype on GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`}
+        // like the other header controls: let go of focus, so a later Enter never reopens GitHub
+        onClick={(e) => e.currentTarget.blur()}
+        // the margin gives back the padding, so the star lines up with the page edge
+        className="-mx-2 flex h-8 shrink-0 items-center gap-1 rounded px-2 text-sm text-zinc-400 hover:text-zinc-200"
+      >
+        <Mark />
+        <span className="ml-0.5 tabular-nums">{formatStars(count)}</span>
+        <Star />
+      </a>
+    </>
   );
 }

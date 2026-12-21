@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { codeForChar } from '../test/strokes';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Catalog } from '../board/catalog';
 import { fixtureCatalog } from '../test/catalog';
 import { parseQmkInfo, profileFromQmk } from '../board/qmk';
@@ -12,6 +12,7 @@ import { saveProfile } from '../board/profileStore';
 import { openRepo } from '../db/repo';
 import { fixtureDef, fixtureKeymap } from '../test/board';
 import { App } from './App';
+import { STARS_KEY } from './stars';
 import { LAYOUT_NOT_US } from './SettingsCog';
 import { SCREEN_BROKE } from './ScreenBoundary';
 import type { KeyStat } from '../stats/keystats';
@@ -170,6 +171,18 @@ test('a saved settings tab reopens Settings', async () => {
   render(<App dbName="app-cog-saved" catalog={fixtureCatalog()} />);
   expect(await screen.findByText('Set up again')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
+});
+
+test('GitHub sits last in the header, after the app buttons', async () => {
+  const repo = await openRepo('app-github-last');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm3', name: 'Mine', source: 'manual' });
+  await repo.setKv('welcomed', true);
+  localStorage.setItem(STARS_KEY, JSON.stringify({ count: 1, at: Date.now() }));
+  onTestFinished(() => localStorage.removeItem(STARS_KEY));
+  render(<App dbName="app-github-last" catalog={fixtureCatalog()} />);
+  await practiceOpen();
+  const controls = [...document.querySelectorAll('header [aria-label]')].map((e) => e.getAttribute('aria-label'));
+  expect(controls.slice(-3)).toEqual(['How it works', 'Settings', 'splittype on GitHub, 1 star']);
 });
 
 test('the header has no Connect board button', async () => {

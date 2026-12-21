@@ -97,9 +97,9 @@ function Shell({
       <div className="min-h-screen bg-zinc-950 text-zinc-200">
         {/* no tabs until there is a board to practice on */}
         <TopBar>
-          <GitHubLink />
           {/* later steps hold keys already set, which opening the page would lose */}
           {((needsSetup && firstStep) || about) && <HelpButton current={about} onOpen={openAbout} />}
+          <GitHubLink />
         </TopBar>
         <main className="px-8 py-6 max-sm:px-4">
           {about ? (
@@ -175,9 +175,11 @@ function Shell({
         }
       >
         <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
+        <div className="flex items-center gap-1.5">
+          <HelpButton current={about} onOpen={openAbout} />
+          <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
+        </div>
         <GitHubLink />
-        <HelpButton current={about} onOpen={openAbout} />
-        <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
       </TopBar>
       {!repo.persistent && (
         <div className="bg-amber-950/60 px-8 py-1 max-sm:px-4 text-xs text-amber-200">

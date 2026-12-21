@@ -47,3 +47,9 @@ test('clicking the cog opens settings', () => {
   fireEvent.click(renderCog(manual(), onOpen));
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
+
+test('the card is narrower on a phone, where the cog is not in the corner', () => {
+  renderCog(manual({ layoutTrusted: false }));
+  // GitHub sits right of the cog: the full width would run off the left edge
+  expect(screen.getByRole('tooltip').className).toContain('max-sm:w-52');
+});
