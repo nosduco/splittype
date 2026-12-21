@@ -46,7 +46,9 @@ async function finishLine(repo: Repo, wrongFirst = 0, slip: { want: string; hit:
       press(c === 'j' ? 'f' : 'j');
       wrong--;
     }
-    if (slip && slip.times > 0 && c === slip.want) {
+    // the letter after the cursor, pressed early, is a rollover and not a mix-up
+    const after = document.querySelector('[data-state="cursor"]')?.nextElementSibling?.textContent;
+    if (slip && slip.times > 0 && c === slip.want && after !== slip.hit) {
       press(slip.hit);
       slip.times--;
     }

@@ -17,11 +17,18 @@ export interface LessonLineInput {
   words?: string[];
 }
 
+/**
+ * Real words on the eight home keys that are too rare for the frequency list. With them the first
+ * lessons are English too, instead of made-up words. No English word uses only the home row and j.
+ */
+export const HOME_ROW_WORDS = ['alas', 'dads', 'fad', 'fads', 'flak', 'flask', 'flasks', 'lad', 'lads', 'lass', 'salads', 'salsa', 'salsas', 'sass'];
+const LESSON_WORDS = [...WORDS, ...HOME_ROW_WORDS];
+
 const LINE_WORDS = 10;
 const MIN_FOCUS_WORDS = 5;
 const MIN_NGRAM_WORDS = 5;
 const CONTRAST_WORDS = 3;
-const MIN_REAL_WORDS = 30;
+const MIN_REAL_WORDS = 20;
 const MAX_MISSED = 3;
 const P_PUNCT = 0.12;
 const P_PUNCT_FOCUS = 0.5;
@@ -55,7 +62,7 @@ export function generateLessonLine(input: LessonLineInput): string[] {
   const { rng, keys, focus, stage, pinky } = input;
   const keySet = new Set(keys);
   const letters = new Set(keys.filter((k) => /^[a-z]$/.test(k)));
-  const dictionary = (input.words ?? WORDS).filter((w) => w.length >= 2 && [...w].every((c) => letters.has(c)));
+  const dictionary = (input.words ?? LESSON_WORDS).filter((w) => w.length >= 2 && [...w].every((c) => letters.has(c)));
   const useReal = dictionary.length >= MIN_REAL_WORDS;
   const chosen = new Set<string>();
 

@@ -9,3 +9,11 @@ test('practice words leave out sexual, drug spam and political words', () => {
     .filter((w) => WORDS.includes(w));
   expect(found).toEqual([]);
 });
+
+test('practice words are English words: no names, places, brands or abbreviations', () => {
+  const found = ['jan', 'january', 'american', 'dallas', 'alaska', 'allah', 'david', 'ebay', 'sony', 'javascript']
+    .concat(['usa', 'fda', 'adsl', 'dsl', 'aka', 'ltd', 'dpi', 'sf', 'll', 'aa', 'ff', 'tion', 'verzeichnis'])
+    .filter((w) => WORDS.includes(w));
+  expect(found).toEqual([]);
+  expect(['the', 'as', 'we', 'web', 'water', 'keyboard', 'has', 'glass'].filter((w) => !WORDS.includes(w))).toEqual([]);
+});

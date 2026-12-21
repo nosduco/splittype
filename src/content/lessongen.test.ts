@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { generateLessonLine, type LessonLineInput } from './lessongen';
+import { generateLessonLine, HOME_ROW_WORDS, type LessonLineInput } from './lessongen';
 import { pseudoWord, trainMarkov } from './markov';
 import { mulberry32 } from './rng';
 import { WORDS } from './words';
@@ -50,4 +50,14 @@ test('a contrast drill puts the confused pair side by side in at least 3 words',
   expect(line).toHaveLength(10);
   expect(new Set(line).size).toBe(10);
   expect(line.join(' ')).toMatch(/^[asdfjkl; ]+$/);
+});
+
+test('the first lessons are real words; only j, which no home row word has, brings made-up ones', () => {
+  const real = new Set([...WORDS, ...HOME_ROW_WORDS]);
+  for (const focus of ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'])
+    for (let seed = 0; seed < 20; seed++) {
+      const words = fresh({ focus, rng: mulberry32(seed) }).map((w) => w.replace(/;$/, ''));
+      expect(words.filter((w) => !w.includes('j') && !real.has(w)), `${focus} ${seed}`).toEqual([]);
+      if (focus !== 'j') expect(words.filter((w) => w.includes('j')), `${focus} ${seed}`).toEqual([]);
+    }
 });
