@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BoardView } from '../board/BoardView';
 import type { Finger } from '../board/geometry';
 import { charOfKey, shiftKeys, type Board, type KeymapData } from '../board/keymap';
@@ -66,6 +66,7 @@ export function SetupScreen({
   onSkip,
   osLayoutTrusted,
   onAbout,
+  onFirstStep,
 }: {
   /** A board already read (Vial): starts at the fingers step. */
   initial?: BoardProfile;
@@ -81,6 +82,8 @@ export function SetupScreen({
   onSkip?(): void;
   /** Opens the How it works page. Given only before any board is set up. */
   onAbout?(): void;
+  /** Told on every step change whether this is the first one, where leaving loses nothing. */
+  onFirstStep?(first: boolean): void;
   /** Whether the computer's keyboard layout is US; guessed boards have no presses to tell. */
   osLayoutTrusted?(): Promise<boolean>;
 }) {
@@ -99,6 +102,7 @@ export function SetupScreen({
   // the keys came from guesses (not presses): only then does the check step offer pressing instead
   const [guessed, setGuessed] = useState(false);
   useEffect(() => setSelected(null), [step]);
+  useLayoutEffect(() => onFirstStep?.(step === 'start'), [step, onFirstStep]);
   const order = useMemo(() => pressOrder(keys), [keys]);
 
   const posRef = useRef(0);
@@ -282,12 +286,21 @@ export function SetupScreen({
   // the one button that moves the person on: the eye lands on it after the instruction
   const primary = 'rounded bg-amber-400 px-3 py-1 text-sm font-medium text-zinc-950 hover:bg-amber-300';
 
+  // choosing a board is a short form, so it sits in a card; the later steps draw the board and need the width
+  const card = step === 'start' || step === 'via';
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div
+      className={
+        card
+          ? 'mx-auto mt-[8vh] w-full max-w-lg space-y-5 rounded-md border border-zinc-800 bg-zinc-900 px-6 py-5 shadow-lg motion-safe:animate-fade-in'
+          : 'mx-auto max-w-4xl space-y-6'
+      }
+    >
       <h1 className="text-lg text-zinc-100">Set up your board</h1>
       {step === 'start' && onAbout && (
-        <p className="text-sm text-zinc-400">
-          New here?{' '}
+        <p className="text-sm leading-relaxed text-zinc-400">
+          A typing trainer for split keyboards. It shows your own board and teaches the keys a few at a time.{' '}
           <a
             href={ABOUT_PATH + location.search}
             className="text-zinc-200 underline hover:text-zinc-100"
@@ -513,76 +526,78 @@ export function SetupScreen({
         />
       )}
 
-      <div className="flex gap-3">
-        {step === 'shape' && (
-          <>
-            <button type="button" className={button} onClick={repick}>
-              Back
-            </button>
-            <button
-              type="button"
-              className={button}
-              onClick={() => {
-                setKeys((ks) => guessKeys(ks, null));
-                toSpace();
-              }}
-            >
-              Next
-            </button>
-          </>
-        )}
-        {step === 'press' && (
-          <>
-            <button type="button" className={button} onClick={() => record(0)}>
-              Skip: this key types nothing
-            </button>
-            <button type="button" className={button} onClick={back}>
-              Back
-            </button>
-            {picked ? (
+      {(!card || onCancel) && (
+        <div className="flex gap-3">
+          {step === 'shape' && (
+            <>
               <button type="button" className={button} onClick={repick}>
-                {REPICK}
+                Back
               </button>
-            ) : (
-              <button type="button" className={button} onClick={toShapes}>
-                {CHANGE_SHAPE}
+              <button
+                type="button"
+                className={button}
+                onClick={() => {
+                  setKeys((ks) => guessKeys(ks, null));
+                  toSpace();
+                }}
+              >
+                Next
               </button>
-            )}
-          </>
-        )}
-        {step === 'space' && (
-          <>
-            <button type="button" className={button} onClick={pressInstead}>
-              {PRESS_INSTEAD}
-            </button>
-            <button type="button" className={button} onClick={picked ? repick : toShapes}>
-              {picked ? REPICK : CHANGE_SHAPE}
-            </button>
-          </>
-        )}
-        {step === 'fingers' && (
-          <button type="button" className={primary} onClick={finish}>
-            Looks right
-          </button>
-        )}
-        {step === 'fingers' && byHand && (
-          <>
-            {guessed && (
+            </>
+          )}
+          {step === 'press' && (
+            <>
+              <button type="button" className={button} onClick={() => record(0)}>
+                Skip: this key types nothing
+              </button>
+              <button type="button" className={button} onClick={back}>
+                Back
+              </button>
+              {picked ? (
+                <button type="button" className={button} onClick={repick}>
+                  {REPICK}
+                </button>
+              ) : (
+                <button type="button" className={button} onClick={toShapes}>
+                  {CHANGE_SHAPE}
+                </button>
+              )}
+            </>
+          )}
+          {step === 'space' && (
+            <>
               <button type="button" className={button} onClick={pressInstead}>
                 {PRESS_INSTEAD}
               </button>
-            )}
-            <button type="button" className={button} onClick={picked ? repick : toShapes}>
-              {picked ? REPICK : CHANGE_SHAPE}
+              <button type="button" className={button} onClick={picked ? repick : toShapes}>
+                {picked ? REPICK : CHANGE_SHAPE}
+              </button>
+            </>
+          )}
+          {step === 'fingers' && (
+            <button type="button" className={primary} onClick={finish}>
+              Looks right
             </button>
-          </>
-        )}
-        {onCancel && (
-          <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-      </div>
+          )}
+          {step === 'fingers' && byHand && (
+            <>
+              {guessed && (
+                <button type="button" className={button} onClick={pressInstead}>
+                  {PRESS_INSTEAD}
+                </button>
+              )}
+              <button type="button" className={button} onClick={picked ? repick : toShapes}>
+                {picked ? REPICK : CHANGE_SHAPE}
+              </button>
+            </>
+          )}
+          {onCancel && (
+            <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

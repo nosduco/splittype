@@ -31,7 +31,7 @@ export function BoardSearch({ catalog, initialQuery = '', onPick }: { catalog: C
         placeholder="lily58, corne, sofle..."
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="w-72 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-sm text-zinc-100"
+        className="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100"
       />
       {failed ? (
         <p className="text-sm text-rose-400">{CATALOG_DOWN}</p>

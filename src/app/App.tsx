@@ -12,6 +12,7 @@ import type { Catalog } from '../board/catalog';
 import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
 import { SettingsCog } from './SettingsCog';
+import { TopBar } from './TopBar';
 import { AboutPage } from './AboutPage';
 import { HelpButton } from './HelpButton';
 import { GitHubLink } from './GitHubLink';
@@ -69,6 +70,7 @@ function Shell({
   const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog, osLayoutTrusted } =
     useKeymap();
   const [settingUp, setSettingUp] = useState(false);
+  const [firstStep, setFirstStep] = useState(true);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const { about, openAbout, leaveAbout } = useAboutRoute();
@@ -85,33 +87,40 @@ function Shell({
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
   if (needsSetup || settingUp || pendingSetup || pendingVia) {
     const cancel = pendingVia ? closeVia : pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
-    if (about)
-      return (
-        <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
-          <AboutPage onStart={leaveAbout} />
-        </div>
-      );
     return (
-      <div className="min-h-screen bg-zinc-950 px-8 py-6 text-zinc-200">
-        <SetupScreen
-          key={pendingVia ? 'via' : pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
-          initial={pendingSetup ?? undefined}
-          via={pendingVia ?? undefined}
-          catalog={catalog}
-          osLayoutTrusted={osLayoutTrusted}
-          onDone={(p) => {
-            void saveProfile(p);
-            setSettingUp(false);
-          }}
-          onSkip={() => {
-            void skipSetup();
-            setSettingUp(false);
-          }}
-          onCancel={cancel}
-          onConnect={hidAvailable ? () => void connect() : undefined}
-          connectError={error}
-          onAbout={needsSetup ? openAbout : undefined}
-        />
+      <div className="min-h-screen bg-zinc-950 text-zinc-200">
+        {/* no tabs until there is a board to practice on */}
+        <TopBar>
+          <GitHubLink />
+          {/* later steps hold keys already set, which opening the page would lose */}
+          {((needsSetup && firstStep) || about) && <HelpButton current={about} onOpen={openAbout} />}
+        </TopBar>
+        <main className="px-8 py-6">
+          {about ? (
+            <AboutPage onStart={leaveAbout} />
+          ) : (
+            <SetupScreen
+              key={pendingVia ? 'via' : pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
+              initial={pendingSetup ?? undefined}
+              via={pendingVia ?? undefined}
+              catalog={catalog}
+              osLayoutTrusted={osLayoutTrusted}
+              onDone={(p) => {
+                void saveProfile(p);
+                setSettingUp(false);
+              }}
+              onSkip={() => {
+                void skipSetup();
+                setSettingUp(false);
+              }}
+              onCancel={cancel}
+              onConnect={hidAvailable ? () => void connect() : undefined}
+              connectError={error}
+              onAbout={needsSetup ? openAbout : undefined}
+              onFirstStep={setFirstStep}
+            />
+          )}
+        </main>
       </div>
     );
   }
@@ -123,44 +132,42 @@ function Shell({
   };
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
-      <header inert={welcome} className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
-        {/* the lesson cursor under the first letter: the logo */}
-        <span className="font-mono text-zinc-100">
-          <span className="border-b-2 border-amber-400">s</span>plittype
-        </span>
-        <nav className="relative flex gap-1">
-          {pill && (
-            <span
-              aria-hidden="true"
-              className="absolute inset-y-0 rounded bg-zinc-800 motion-safe:transition-all motion-safe:duration-150"
-              style={{ left: pill.left, width: pill.width }}
-            />
-          )}
-          {NAV_TABS.map((t) => (
-            <button
-              key={t.id}
-              ref={(el) => {
-                tabRefs.current[t.id] = el;
-              }}
-              type="button"
-              onClick={(e) => {
-                open(t.id);
-                e.currentTarget.blur();
-              }}
-              aria-current={tab === t.id && !about ? 'page' : undefined}
-              className={`relative rounded px-3 py-1 text-sm ${tab === t.id && !about ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-6">
-          <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
-          <GitHubLink />
-          <HelpButton current={about} onOpen={openAbout} />
-          <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
-        </div>
-      </header>
+      <TopBar
+        inert={welcome}
+        nav={
+          <nav className="relative flex gap-1">
+            {pill && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 rounded bg-zinc-800 motion-safe:transition-all motion-safe:duration-150"
+                style={{ left: pill.left, width: pill.width }}
+              />
+            )}
+            {NAV_TABS.map((t) => (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[t.id] = el;
+                }}
+                type="button"
+                onClick={(e) => {
+                  open(t.id);
+                  e.currentTarget.blur();
+                }}
+                aria-current={tab === t.id && !about ? 'page' : undefined}
+                className={`relative rounded px-3 py-1 text-sm ${tab === t.id && !about ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        }
+      >
+        <DailyBar days={days} targetMin={settings.dailyTargetMin} today={localDate(Date.now())} />
+        <GitHubLink />
+        <HelpButton current={about} onOpen={openAbout} />
+        <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
+      </TopBar>
       {!repo.persistent && (
         <div className="bg-amber-950/60 px-8 py-1 text-xs text-amber-200">
           Storage unavailable: progress from this visit will not be saved.

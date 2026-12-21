@@ -26,13 +26,13 @@ export function StartStep({
   onSkip?(): void;
 }) {
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       {onConnect ? (
         <div className="space-y-2">
           <button
             type="button"
             onClick={onConnect}
-            className="rounded border border-amber-400/60 px-4 py-2 text-zinc-100 hover:border-amber-300"
+            className="w-full rounded border border-amber-400/60 px-4 py-2 text-zinc-100 hover:border-amber-300 hover:bg-amber-400/10"
           >
             Connect your board
           </button>
@@ -47,7 +47,7 @@ export function StartStep({
         <BoardSearch catalog={catalog} onPick={onPick} />
         {pickError && <p className="text-sm text-rose-400">{pickError}</p>}
       </div>
-      <div className="flex gap-6 text-sm">
+      <div className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-zinc-800 pt-4 text-sm">
         <button type="button" onClick={onShapes} className="text-zinc-400 hover:text-zinc-200">
           {TO_SHAPES}
         </button>

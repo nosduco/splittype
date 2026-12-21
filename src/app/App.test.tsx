@@ -243,7 +243,6 @@ test('/about/ opened directly shows the page', async () => {
 test('setup links to How it works', async () => {
   render(<App dbName="app-about-setup" catalog={fixtureCatalog()} />);
   await screen.findByText('Set up your board');
-  expect(screen.getByText(/New here\?/)).toBeTruthy();
   const link = screen.getByRole('link', { name: 'How splittype works' });
   expect(link.getAttribute('href')).toMatch(/\/about$/);
   fireEvent.click(link);
@@ -255,6 +254,37 @@ test('setup links to How it works', async () => {
   expect(location.pathname).toBe('/');
 });
 
+test('setup has the top bar: the logo and How it works, no tabs', async () => {
+  render(<App dbName="app-setup-bar" catalog={fixtureCatalog()} />);
+  await screen.findByText('Set up your board');
+  // the first header on the page: the About article has a header of its own
+  const bar = () => within(document.querySelector('header')!);
+  expect(screen.getByRole('banner').textContent).toBe('splittype');
+  expect(document.querySelector('header .border-amber-400')?.textContent).toBe('s');
+  expect(bar().queryByRole('button', { name: 'Lessons' })).toBeNull();
+  expect(bar().queryByRole('button', { name: 'Settings' })).toBeNull();
+  fireEvent.click(bar().getByRole('button', { name: 'How it works' }));
+  expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
+  // the page keeps the bar while there is no board yet
+  expect(bar().getByRole('button', { name: 'How it works' }).getAttribute('aria-current')).toBe('page');
+});
+
+test('How it works is only on the first setup step, so opening it never loses keys already set', async () => {
+  render(<App dbName="app-setup-help" catalog={fixtureCatalog()} />);
+  await screen.findByText('Set up your board');
+  expect(screen.getByRole('button', { name: 'How it works' })).toBeTruthy();
+  fireEvent.click(screen.getByText('Not listed? Pick a shape instead.'));
+  expect(screen.queryByRole('button', { name: 'How it works' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('button', { name: 'How it works' })).toBeTruthy();
+});
+
+test('the first setup screen says what splittype is', async () => {
+  render(<App dbName="app-setup-intro" catalog={fixtureCatalog()} />);
+  await screen.findByText('Set up your board');
+  expect(screen.getByText(/^A typing trainer for split keyboards\. It shows your own board and teaches the keys a few at a time\./)).toBeTruthy();
+});
+
 test('a fresh install opened at /about shows the page', async () => {
   history.replaceState(null, '', '/about');
   render(<App dbName="app-about-fresh" catalog={fixtureCatalog()} />);
@@ -262,12 +292,14 @@ test('a fresh install opened at /about shows the page', async () => {
   expect(screen.queryByText('Set up your board')).toBeNull();
 });
 
-test('Set up again from Settings has no New here line', async () => {
+test('Set up again from Settings has the bar but no introduction', async () => {
   await skipToPractice('app-about-again');
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByText('Set up again'));
   await screen.findByText('Set up your board');
-  expect(screen.queryByText(/New here\?/)).toBeNull();
+  expect(screen.getByRole('banner').textContent).toBe('splittype');
+  expect(screen.queryByText(/A typing trainer/)).toBeNull();
+  expect(screen.queryByRole('link', { name: 'How splittype works' })).toBeNull();
 });
 
 test('opening and leaving the page starts at the top', async () => {
