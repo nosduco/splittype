@@ -3,6 +3,9 @@
 `words.txt` is `google-10000-english-usa-no-swears.txt` from
 https://github.com/first20hours/google-10000-english (downloaded 2026-12-12).
 
+123 words are taken out (2026-12-21): sexual words, drug names from spam, and politics (parties, elections,
+office holders, politicians, terrorism and similar issues). The rest is unchanged and in the same order.
+
 Terms (from the repo's LICENSE.md): data derived from the Google Web Trillion Word Corpus
 (Brants and Franz, distributed by the Linguistic Data Consortium), subsets by Peter Norvig,
 cleanup by Josh Kaufman. Educational and personal/research use is permitted. Not for
