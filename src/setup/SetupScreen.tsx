@@ -298,7 +298,7 @@ export function SetupScreen({
   const primary = 'rounded bg-amber-400 px-3 py-1 text-sm font-medium text-zinc-950 hover:bg-amber-300';
 
   const cancel = onCancel && (
-    <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>
+    <button type="button" className="px-3 py-1 text-sm text-dim hover:text-zinc-300" onClick={onCancel}>
       Cancel
     </button>
   );
@@ -385,7 +385,7 @@ export function SetupScreen({
               <div className="space-y-2 pt-9 @max-xl:pt-0">
                 <p className="text-[length:clamp(1rem,2.4cqw,1.25rem)] font-medium leading-normal text-amber-300">{prompt}</p>
                 {step === 'press' && thumbText && <p className="text-sm text-zinc-200">{thumbText}</p>}
-                {hint && <p className="text-sm text-zinc-500">{hint}</p>}
+                {hint && <p className="text-sm text-dim">{hint}</p>}
                 {fixing && (
                   <div className="flex gap-3 pt-1">
                     <button type="button" className={button} onClick={() => setSelectedCode(0, true)}>
@@ -501,7 +501,7 @@ export function SetupScreen({
                     />
                     <span>
                       <span className="text-zinc-200">{SHAPES[kind].title}</span>
-                      <span className="block text-xs text-zinc-500">{SHAPES[kind].examples}</span>
+                      <span className="block text-xs text-dim">{SHAPES[kind].examples}</span>
                     </span>
                   </label>
                 ))}
@@ -567,7 +567,7 @@ export function SetupScreen({
             <Section title="Board">
               <div>
                 <p className="text-zinc-200">{known?.name ?? picked?.board.name ?? SHAPES[params.kind].title}</p>
-                <p className="text-xs text-zinc-500">{SOURCE_TEXT[known?.source ?? 'manual']}</p>
+                <p className="text-xs text-dim">{SOURCE_TEXT[known?.source ?? 'manual']}</p>
               </div>
               {layoutPick && layoutPick.all.length > 1 && (
                 <label className="flex items-center gap-2 text-zinc-300">

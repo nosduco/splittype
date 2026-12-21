@@ -250,7 +250,7 @@ function Result({ row }: { row: TestRow }) {
       <section data-testid="test-result" className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-x-6 text-zinc-300">
           <span className="text-5xl leading-none text-zinc-100">
-            {row.netWpm.toFixed(0)} <span className="text-lg text-zinc-500">wpm</span>
+            {row.netWpm.toFixed(0)} <span className="text-lg text-dim">wpm</span>
           </span>
           <span>{(row.accuracy * 100).toFixed(1)}% accuracy</span>
           <span>raw {row.rawWpm.toFixed(0)}</span>
@@ -259,7 +259,7 @@ function Result({ row }: { row: TestRow }) {
         <LabelCounts s={row} />
         <div className="flex gap-x-6 text-sm">
           {row.worstKeys.length > 0 && <span className="text-zinc-400">Worst keys: {row.worstKeys.join(', ')}</span>}
-          <span className="text-zinc-500">{NEXT_HINT}</span>
+          <span className="text-dim">{NEXT_HINT}</span>
         </div>
       </section>
     </WordsSpace>

@@ -13,7 +13,7 @@ export function LabelCounts({ s }: { s: Pick<ChunkStats, 'labels' | 'drift' | 's
     ['same-hand Shift', s.sameHandShift],
   ];
   const all = [...entries.map(([l, n]) => [LABEL_TEXT[l], n] as [string, number]), ...flags].filter(([, n]) => n > 0);
-  if (!all.length) return <div className="text-xs text-zinc-500">no technique errors</div>;
+  if (!all.length) return <div className="text-xs text-dim">no technique errors</div>;
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-zinc-400">
       {all.map(([name, n]) => (
@@ -47,13 +47,13 @@ export function ChunkPanel({
         {current && current.words > 0 ? (
           <div className="mt-2 space-y-1">
             <div className="text-2xl text-zinc-100">
-              {current.netWpm.toFixed(0)} <span className="text-sm text-zinc-500">wpm</span>{' '}
+              {current.netWpm.toFixed(0)} <span className="text-sm text-dim">wpm</span>{' '}
               <span className="text-base text-zinc-300">{pct(current.accuracy)}</span>
             </div>
             <LabelCounts s={current} />
           </div>
         ) : (
-          <div className="mt-2 text-zinc-500">start typing</div>
+          <div className="mt-2 text-dim">start typing</div>
         )}
       </section>
       {trend.length > 1 && (
@@ -68,7 +68,7 @@ export function ChunkPanel({
               <span className="text-zinc-100">
                 {c.netWpm.toFixed(0)} wpm <span className="text-zinc-400">{pct(c.accuracy)}</span>
               </span>
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-dim">
                 {c.words} words{c.partial ? ', partial' : ''}
                 {c.cold ? ', cold' : ''}
               </span>

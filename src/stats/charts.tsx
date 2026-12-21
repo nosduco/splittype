@@ -28,7 +28,7 @@ const HALF_DATE = 32;
 /** Lines over a shared x axis of labels; null values leave a gap. */
 export function LineChart({ labels, series, width = 640, height = 180 }: { labels: string[]; series: Series[]; width?: number; height?: number }) {
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-  if (!labels.length || !all.length) return <div className="text-sm text-zinc-600">No data yet.</div>;
+  if (!labels.length || !all.length) return <div className="text-sm text-dim">No data yet.</div>;
   const pad = { l: 36, r: 8, t: 8, b: 22 };
   const max = Math.max(...all) * 1.1 || 1;
   const x = (i: number) => pad.l + (labels.length === 1 ? (width - pad.l - pad.r) / 2 : (i / (labels.length - 1)) * (width - pad.l - pad.r));
@@ -37,12 +37,12 @@ export function LineChart({ labels, series, width = 640, height = 180 }: { label
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-3xl" role="img" aria-label={series.map((s) => s.label).join(', ')}>
       <line x1={pad.l} x2={width - pad.r} y1={height - pad.b} y2={height - pad.b} stroke={AXIS} />
       {[0, 0.5, 1].map((f) => (
-        <text key={f} x={pad.l - 6} y={y(max * f * 0.9) + 4} textAnchor="end" fontSize={10} fill="#71717a">
+        <text key={f} x={pad.l - 6} y={y(max * f * 0.9) + 4} textAnchor="end" fontSize={10} fill="#82828c">
           {Math.round(max * f * 0.9)}
         </text>
       ))}
       {[0, labels.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i) => (
-        <text key={i} x={Math.min(x(i), width - HALF_DATE)} y={height - 6} textAnchor="middle" fontSize={10} fill="#71717a">
+        <text key={i} x={Math.min(x(i), width - HALF_DATE)} y={height - 6} textAnchor="middle" fontSize={10} fill="#82828c">
           {labels[i]}
         </text>
       ))}
@@ -65,7 +65,7 @@ export function LineChart({ labels, series, width = 640, height = 180 }: { label
 /** Stacked bars, one per label. */
 export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: string[]; stacks: Series[]; width?: number; height?: number }) {
   const totals = labels.map((_, i) => stacks.reduce((sum, s) => sum + (s.values[i] ?? 0), 0));
-  if (!labels.length || Math.max(...totals) === 0) return <div className="text-sm text-zinc-600">No errors recorded yet.</div>;
+  if (!labels.length || Math.max(...totals) === 0) return <div className="text-sm text-dim">No errors recorded yet.</div>;
   const pad = { l: 36, r: 8, t: 8, b: 22 };
   const max = Math.max(...totals);
   const slot = (width - pad.l - pad.r) / labels.length;
@@ -74,7 +74,7 @@ export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: st
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-3xl" role="img" aria-label="error labels by day">
       <line x1={pad.l} x2={width - pad.r} y1={height - pad.b} y2={height - pad.b} stroke={AXIS} />
-      <text x={pad.l - 6} y={pad.t + 8} textAnchor="end" fontSize={10} fill="#71717a">
+      <text x={pad.l - 6} y={pad.t + 8} textAnchor="end" fontSize={10} fill="#82828c">
         {max}
       </text>
       {labels.map((label, i) => {
@@ -93,7 +93,7 @@ export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: st
               );
             })}
             {(i === 0 || i === labels.length - 1) && (
-              <text x={Math.min(cx, width - HALF_DATE)} y={height - 6} textAnchor="middle" fontSize={10} fill="#71717a">
+              <text x={Math.min(cx, width - HALF_DATE)} y={height - 6} textAnchor="middle" fontSize={10} fill="#82828c">
                 {label}
               </text>
             )}

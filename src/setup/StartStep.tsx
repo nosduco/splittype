@@ -36,7 +36,7 @@ export function StartStep({
           >
             Connect your board
           </button>
-          <p className="text-xs text-zinc-500">{CONNECT_HINT}</p>
+          <p className="text-xs text-dim">{CONNECT_HINT}</p>
           {connectError && <p className="text-sm text-rose-400">{connectError}</p>}
         </div>
       ) : (

@@ -42,7 +42,7 @@ export function PracticeCalendar({
           );
         })}
       </div>
-      <div className="flex flex-col gap-1 text-xs text-zinc-500">
+      <div className="flex flex-col gap-1 text-xs text-dim">
         {legend.map(([level, text]) => (
           <span key={level} className="flex items-center gap-1.5">
             <span className={`h-3 w-3 rounded-sm ${LEVEL_CLASS[level]}`} />

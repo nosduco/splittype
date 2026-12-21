@@ -25,7 +25,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
     <label className="grid grid-cols-[16rem_1fr] items-center gap-4 py-2 max-sm:grid-cols-[minmax(0,1fr)_auto]">
       <span>
         <span className="text-zinc-200">{label}</span>
-        {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+        {hint && <span className="block text-xs text-dim">{hint}</span>}
       </span>
       {children}
     </label>
@@ -186,7 +186,7 @@ export function SettingsScreen({
             <div className="space-y-2 py-2">
               <div className="flex items-center gap-3">
                 <span className="text-zinc-200">Board: {profile.name}</span>
-                <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
+                <span className="text-xs text-dim">{SOURCE_TEXT[profile.source]}</span>
               </div>
               {error && <p className="text-sm text-rose-400">{error}</p>}
               {!profile.layoutTrusted && (
@@ -195,7 +195,7 @@ export function SettingsScreen({
                 </p>
               )}
               {profile.source === 'manual' && (
-                <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
+                <p className="text-xs text-dim">Changed your keymap? Set up again so the coaching matches.</p>
               )}
               <div className="flex gap-3">
                 <button

@@ -3,7 +3,7 @@ import { Page, Section } from './Page';
 import { ABOUT_TITLE, HOME_TITLE } from './pages';
 
 const Lead = ({ children }: { children: ReactNode }) => <strong className="font-medium text-zinc-100">{children}</strong>;
-const Cite = ({ children }: { children: ReactNode }) => <span className="text-zinc-500">({children})</span>;
+const Cite = ({ children }: { children: ReactNode }) => <span className="text-dim">({children})</span>;
 
 const list = 'list-disc space-y-1.5 pl-5 marker:text-zinc-600';
 

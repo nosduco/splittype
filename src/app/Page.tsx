@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 /** A section's title, the same on every screen. */
 export function Heading({ children }: { children: ReactNode }) {
-  return <h2 className="text-sm uppercase tracking-wide text-zinc-500">{children}</h2>;
+  return <h2 className="text-sm uppercase tracking-wide text-dim">{children}</h2>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {

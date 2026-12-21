@@ -34,7 +34,7 @@ export function TimedPanel({ tests, minAccuracy }: { tests: TestRow[]; minAccura
             </div>
           ))
         ) : (
-          <div className="text-zinc-500">{NO_BESTS(Math.round(minAccuracy * 100))}</div>
+          <div className="text-dim">{NO_BESTS(Math.round(minAccuracy * 100))}</div>
         )}
       </section>
       {tests.length > 0 && (
@@ -46,7 +46,7 @@ export function TimedPanel({ tests, minAccuracy }: { tests: TestRow[]; minAccura
                 <span className="text-zinc-100">
                   {t.netWpm.toFixed(0)} wpm <span className="text-zinc-400">{pct1(t.accuracy)}</span>
                 </span>
-                <span className="text-xs text-zinc-500">{labelOf(t)}</span>
+                <span className="text-xs text-dim">{labelOf(t)}</span>
               </li>
             ))}
           </ol>

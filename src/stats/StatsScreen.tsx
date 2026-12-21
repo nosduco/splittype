@@ -97,7 +97,7 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
                     setHeat(m);
                     e.currentTarget.blur();
                   }}
-                  className={`rounded px-2 py-0.5 ${heat === m ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`rounded px-2 py-0.5 ${heat === m ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
                 >
                   {m === 'errors' ? 'Error rate' : 'Slowness'}
                 </button>
@@ -113,7 +113,7 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
                 labels={derived.labels.map((d) => d.date)}
                 stacks={COUNT_COLORS.map(([k, label, color]) => ({ label, color, values: derived.labels.map((d) => d.counts[k] ?? 0) }))}
               />
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
                 {COUNT_COLORS.map(([k, label, color]) => (
                   <span key={k as Label} className="flex items-center gap-1.5">
                     <span className="inline-block h-2 w-2 rounded-sm" style={{ background: color }} />
@@ -131,7 +131,7 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
                   { label: 'first chunk of the day', color: '#60a5fa', dashed: true, values: derived.wpm.map((d) => d.coldNetWpm) },
                 ]}
               />
-              <div className="flex gap-4 text-xs text-zinc-500">
+              <div className="flex gap-4 text-xs text-dim">
                 <span className="text-amber-400">net WPM</span>
                 <span className="text-blue-400">first chunk of the day (cold)</span>
               </div>
@@ -144,7 +144,7 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
           <div className="grid gap-10 sm:max-lg:grid-cols-2">
             <Section title="Per finger">
               <table className="text-sm">
-                <thead className="text-left text-xs text-zinc-500">
+                <thead className="text-left text-xs text-dim">
                   <tr>
                     <th className="pr-6 font-normal">Finger</th>
                     <th className="pr-6 font-normal">Attempts</th>
@@ -154,7 +154,7 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
                 </thead>
                 <tbody className="font-mono">
                   {derived.fingers.map((f) => (
-                    <tr key={`${f.hand}${f.finger}`} className={f.attempts ? 'text-zinc-200' : 'text-zinc-600'}>
+                    <tr key={`${f.hand}${f.finger}`} className={f.attempts ? 'text-zinc-200' : 'text-dim'}>
                       <td className="pr-6 font-sans">
                         {f.hand === 'L' ? 'Left' : 'Right'} {f.finger}
                       </td>
@@ -169,15 +169,15 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
 
             <Section title="Confusion pairs">
               {derived.pairs.length === 0 ? (
-                <div className="text-sm text-zinc-600">No technique errors recorded yet.</div>
+                <div className="text-sm text-dim">No technique errors recorded yet.</div>
               ) : (
                 <ol className="space-y-1 font-mono text-sm">
                   {derived.pairs.map((p) => (
                     <li key={`${p.expected}${p.typed}`} className="flex gap-4">
                       <span className="w-24 text-zinc-300">
-                        {p.expected} <span className="text-zinc-600">got</span> {p.typed}
+                        {p.expected} <span className="text-dim">got</span> {p.typed}
                       </span>
-                      <span className="text-zinc-500">{p.count}</span>
+                      <span className="text-dim">{p.count}</span>
                     </li>
                   ))}
                 </ol>

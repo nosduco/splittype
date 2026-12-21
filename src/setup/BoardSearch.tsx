@@ -37,7 +37,7 @@ export function BoardSearch({ catalog, initialQuery = '', onPick }: { catalog: C
       {failed ? (
         <p className="text-sm text-rose-400">{CATALOG_DOWN}</p>
       ) : !list ? (
-        <p className="text-xs text-zinc-500">{LOADING_BOARDS}</p>
+        <p className="text-xs text-dim">{LOADING_BOARDS}</p>
       ) : query.trim() && !found.length ? (
         <p className="text-sm text-zinc-400">{NO_MATCH}</p>
       ) : (

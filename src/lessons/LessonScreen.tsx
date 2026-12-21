@@ -265,7 +265,7 @@ export function LessonScreen({
       <FrameSlot area="top">
         <div className="text-sm text-zinc-400">
           Focus: <span className="font-mono text-amber-300">{line.focus}</span>
-          <span className="ml-4 text-zinc-600">stage: {line.stage}</span>
+          <span className="ml-4 text-dim">stage: {line.stage}</span>
           {line.contrast && (
             <span className="ml-4" title="These two keys keep standing in for each other, so this line puts them side by side">
               Drill:{' '}
@@ -311,7 +311,7 @@ export function LessonScreen({
                 }`}
               >
                 {k}
-                <div className="h-3 text-[9px] leading-3 text-zinc-500">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
+                <div className="h-3 text-[9px] leading-3 text-dim">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
               </div>
             );
           })}
