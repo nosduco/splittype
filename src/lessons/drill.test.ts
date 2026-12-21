@@ -9,7 +9,7 @@ const keys = ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'];
 
 test('first-press technique slips only: no retries, no rollover', () => {
   const e = createEngine(board, 'stop', ['ask'], { strictShift: false, idleMs: 5000 });
-  const rs = ['a', 'd', 'd', 's', 'j', 'k'].map((c) => e.apply(ch(c))!);
+  const rs = ['a', 'd', 'd', 's', 'j', 'k'].map((c) => e.apply(ch(c))).filter((r) => r !== null);
   expect(slipsFromResults(rs, 4)).toEqual([
     { expected: 's', typed: 'd', line: 4 },
     { expected: 'k', typed: 'j', line: 4 },

@@ -93,6 +93,36 @@ describe('stop mode: restart the word after a mistake', () => {
     e.apply(ch('l'));
     expect(e.nextChar()).toBe('s');
   });
+  test('keys already on their way after a mistake are not scored', () => {
+    const e = createEngine(board, 'stop', ['flask', 'dad'], restart);
+    type(e, 'fl');
+    const slip = e.apply(ch('d'))!;
+    // the rest of the word was already on its way
+    expect(type(e, 'sk')).toEqual([null, null]);
+    expect(e.view().lastResult).toBe(slip);
+    type(e, 'flask dad');
+    const results = e.view().committed.flatMap((w) => w.results);
+    expect(results.filter((r) => !r.correct)).toEqual([slip]);
+    expect(attemptsFromResults(results, 'stop').filter((a) => !a.sample.correct).map((a) => a.key)).toEqual(['a']);
+  });
+  test('the time it takes to notice a mistake is not the speed of the first letter', () => {
+    const e = createEngine(board, 'stop', ['sad'], restart);
+    e.apply(ch('s', 'none', 0));
+    e.apply(ch('f', 'none', 200));
+    expect(e.apply(ch('s', 'none', 1400))!.latencyMs).toBeNull();
+    expect(e.apply(ch('a', 'none', 1600))!.latencyMs).toBe(200);
+  });
+});
+
+describe('stop mode: one mistake counts once', () => {
+  test('more wrong keys before the missed letter are not scored, with the restart off too', () => {
+    const e = createEngine(board, 'stop', ['sad'], opts);
+    e.apply(ch('s'));
+    expect(e.apply(ch('f'))!.correct).toBe(false);
+    expect(e.apply(ch('d'))).toBeNull();
+    expect(e.apply(ch('a'))!.correct).toBe(true);
+    expect(e.apply(ch('f'))!.correct).toBe(false);
+  });
 });
 
 describe('labels only where the board model backs them', () => {

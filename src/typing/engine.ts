@@ -86,6 +86,8 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
   let cachedView: EngineView | null = null;
   // stop mode cursor inside the current word
   let stopPos = 0;
+  // stop mode: a mistake was made and the letter to type next has not been hit yet
+  let missed = false;
 
   const routeCache = new Map<string, ReturnType<typeof resolveChar>>();
   const route = (c: string) => {
@@ -237,6 +239,10 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     const { shifted, sameHandShift } = shiftInfo(expected, stroke);
     const typedRight = stroke.ch === expected;
     const correct = typedRight && !(opts.strictShift && sameHandShift);
+    // Fingers run ahead: the keys after a mistake were meant for the letters after it, so they say nothing
+    // about the letter the cursor went back to.
+    if (missed && !correct) return null;
+    missed = !correct;
     let label: Label | null = null;
     let crossedGap = false;
     if (!typedRight) {
@@ -266,6 +272,8 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
       if (opts.restartWordOnError) {
         stopPos = 0;
         buffer = '';
+        // the time to notice the mistake is not the first letter's speed
+        prevCharT = null;
       }
       return result;
     }
