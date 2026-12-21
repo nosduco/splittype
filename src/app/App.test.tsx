@@ -465,3 +465,62 @@ test('on a small window the tabs go on their own line and the minutes shrink bef
   expect(bar.className).toContain('max-sm:hidden');
   expect(bar.parentElement!.className).toContain('max-[27rem]:hidden');
 });
+
+/** Where the page was scrolled to: the text of the last element scrolled into view. */
+const watchScroll = () => {
+  const seen: string[] = [];
+  // jsdom has no scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen.push(this.textContent ?? '');
+  };
+  onTestFinished(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+  return seen;
+};
+
+test('Privacy in the footer opens How it works at the data answer, from any page', async () => {
+  const seen = watchScroll();
+  await skipToPractice('app-privacy');
+  fireEvent.click(screen.getByRole('link', { name: 'Privacy' }));
+  await screen.findByRole('heading', { name: 'How splittype works', level: 1 });
+  expect(location.pathname + location.hash).toBe('/about#privacy');
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatch(/^Where is my data\?/);
+  // already on the page: only the scroll
+  fireEvent.click(screen.getByRole('link', { name: 'Privacy' }));
+  expect(seen).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
+  await practiceOpen();
+  expect(location.pathname + location.hash).toBe('/');
+});
+
+test('/about#privacy opened directly goes to the data answer, and /about does not scroll', async () => {
+  const seen = watchScroll();
+  history.replaceState(null, '', '/about#privacy');
+  const { unmount } = render(<App dbName="app-privacy-direct" catalog={fixtureCatalog()} />);
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  expect(seen).toHaveLength(1);
+  unmount();
+  history.replaceState(null, '', '/about');
+  render(<App dbName="app-privacy-direct" catalog={fixtureCatalog()} />);
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  expect(seen).toHaveLength(1);
+});
+
+test('later setup steps open Privacy in a new tab, so keys already set are kept', async () => {
+  render(<App dbName="app-privacy-setup" catalog={fixtureCatalog()} />);
+  await screen.findByRole('heading', { name: 'Set up your board' });
+  expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('target')).toBeNull();
+  fireEvent.click(screen.getByText('Not listed? Pick a shape instead.'));
+  expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('target')).toBe('_blank');
+});
+
+test('the footer waits behind the welcome card', async () => {
+  await savedBoard('app-footer-welcome');
+  render(<App dbName="app-footer-welcome" catalog={fixtureCatalog()} />);
+  const gotIt = await screen.findByRole('button', { name: 'Got it' });
+  expect(document.querySelector('footer')!.hasAttribute('inert')).toBe(true);
+  fireEvent.click(gotIt);
+  expect(document.querySelector('footer')!.hasAttribute('inert')).toBe(false);
+});

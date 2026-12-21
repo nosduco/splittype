@@ -18,6 +18,7 @@ import { TopBar } from './TopBar';
 import { AboutPage } from './AboutPage';
 import { HelpButton } from './HelpButton';
 import { GitHubLink } from './GitHubLink';
+import { Footer } from './Footer';
 import { WelcomeCard } from './WelcomeCard';
 import { useAboutRoute } from './route';
 
@@ -75,7 +76,7 @@ function Shell({
   const [firstStep, setFirstStep] = useState(true);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-  const { about, openAbout, leaveAbout } = useAboutRoute();
+  const { about, openAbout, openPrivacy, leaveAbout } = useAboutRoute();
   // the highlight slides to the active tab; Settings lives on the cog and the About page on ?, so no highlight there
   useLayoutEffect(() => {
     const el = about ? null : tabRefs.current[tab];
@@ -92,16 +93,17 @@ function Shell({
   };
   if (!loaded) return <div className="min-h-screen bg-zinc-950" />;
   if (needsSetup || settingUp || pendingSetup || pendingVia) {
+    // later steps hold keys already set, which opening the page would lose
+    const canLeave = (needsSetup && firstStep) || about;
     const cancel = pendingVia ? closeVia : pendingSetup ? closeSetup : settingUp ? () => setSettingUp(false) : undefined;
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-200">
+      <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-200">
         {/* no tabs until there is a board to practice on */}
         <TopBar>
-          {/* later steps hold keys already set, which opening the page would lose */}
-          {((needsSetup && firstStep) || about) && <HelpButton current={about} onOpen={openAbout} />}
+          {canLeave && <HelpButton current={about} onOpen={openAbout} />}
           <GitHubLink />
         </TopBar>
-        <main className="px-8 py-6 max-sm:px-4">
+        <main className="flex-1 px-8 py-6 max-sm:px-4">
           {about ? (
             <AboutPage onSetUp={leaveAbout} />
           ) : (
@@ -132,6 +134,7 @@ function Shell({
             />
           )}
         </main>
+        <Footer onPrivacy={canLeave ? openPrivacy : undefined} />
       </div>
     );
   }
@@ -142,7 +145,7 @@ function Shell({
     void repo.setKv('welcomed', true);
   };
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-200">
+    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-200">
       <TopBar
         inert={welcome}
         nav={
@@ -186,7 +189,7 @@ function Shell({
           Storage unavailable: progress from this visit will not be saved.
         </div>
       )}
-      <main inert={welcome} className="px-8 py-6 max-sm:px-4">
+      <main inert={welcome} className="flex-1 px-8 py-6 max-sm:px-4">
         <ScreenBoundary resetKey={`${about}:${tab}:${version}`}>
           {about ? (
             <AboutPage />
@@ -200,6 +203,7 @@ function Shell({
           )}
         </ScreenBoundary>
       </main>
+      <Footer inert={welcome} onPrivacy={openPrivacy} />
       {welcome && (
         <WelcomeCard
           settings={settings}

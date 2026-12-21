@@ -28,7 +28,7 @@ pnpm build                    # tsc -b, then vite build to dist/
 | `src/stats`, `src/settings` | Stats and Settings screens |
 | `src/db` | IndexedDB storage (Dexie) and data import |
 | `src/content` | Word list, pseudo-words, code snippets |
-| `src/app` | Shell, header, routing, the How it works page, the welcome card |
+| `src/app` | Shell, header, footer, routing, the How it works page, the welcome card |
 | `src/test` | Test setup and frozen fixtures |
 | `public` | Icons, preview card, robots.txt, sitemap.xml and the 404 page, copied to the build as is |
 

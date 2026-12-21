@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Page, Section } from './Page';
 import { ABOUT_TITLE, HOME_TITLE } from './pages';
+import { PRIVACY_HASH } from './route';
 
 const Lead = ({ children }: { children: ReactNode }) => <strong className="font-medium text-zinc-100">{children}</strong>;
 const Cite = ({ children }: { children: ReactNode }) => <span className="text-dim">({children})</span>;
@@ -18,6 +19,10 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
     return () => {
       document.title = HOME_TITLE;
     };
+  }, []);
+  // the page is drawn after the browser looked for the address's anchor, so go there now
+  useEffect(() => {
+    if (location.hash === PRIVACY_HASH) document.getElementById(PRIVACY_HASH.slice(1))?.scrollIntoView();
   }, []);
   return (
     <Page title={ABOUT_TITLE}>
@@ -92,7 +97,7 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             <p>
               <Lead>Will it change my keyboard?</Lead> No. It only ever reads from it.
             </p>
-            <p>
+            <p id={PRIVACY_HASH.slice(1)} className="scroll-mt-6">
               <Lead>Where is my data?</Lead> Your practice data stays in this browser. There is no account, and nothing you type is
               uploaded. The site counts visits with Cloudflare Web Analytics, which sets no cookies. Export your data, or move it to
               another browser, from Settings.
