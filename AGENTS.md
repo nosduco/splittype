@@ -15,7 +15,6 @@ pnpm build                    # tsc -b, then vite build to dist/
 ```
 
 - `?fresh` uses a separate database emptied on every load, so setup runs each time. `?via` treats any board as VIA.
-- `tsc -b` rewrites the tracked `tsconfig.tsbuildinfo`. Restore it with `git checkout -- tsconfig.tsbuildinfo` unless you mean to change it.
 
 ## Layout
 
