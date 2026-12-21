@@ -47,6 +47,19 @@ test('a saved board loads without touching the catalog', async () => {
   expect(spy.board).not.toHaveBeenCalled();
 });
 
+test('the header wordmark has the cursor under its first letter', async () => {
+  const repo = await openRepo('app-wordmark');
+  await saveProfile(repo, { ...lotusProfile(fixtureKeymap, fixtureDef), id: 'm2', name: 'Mine', source: 'manual' });
+  render(<App dbName="app-wordmark" catalog={fixtureCatalog()} />);
+  await screen.findByText('Board: Mine');
+  const mark = document.querySelector('header .font-mono');
+  // still one word for screen readers and copy and paste
+  expect(mark?.textContent).toBe('splittype');
+  const cursor = mark?.querySelector('.border-amber-400');
+  expect(cursor?.textContent).toBe('s');
+  expect(cursor?.classList.contains('border-b-2')).toBe(true);
+});
+
 test('Set up again then Cancel keeps the standard keyboard', async () => {
   render(<App dbName="app-again" catalog={fixtureCatalog()} />);
   fireEvent.click(await screen.findByText('Skip: use a standard keyboard'));

@@ -124,7 +124,10 @@ function Shell({
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-200">
       <header inert={welcome} className="flex items-center gap-6 border-b border-zinc-900 px-8 py-3">
-        <span className="font-mono text-zinc-100">splittype</span>
+        {/* the lesson cursor under the first letter: the logo */}
+        <span className="font-mono text-zinc-100">
+          <span className="border-b-2 border-amber-400">s</span>plittype
+        </span>
         <nav className="relative flex gap-1">
           {pill && (
             <span
