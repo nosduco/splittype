@@ -97,7 +97,7 @@ function Shell({
         </TopBar>
         <main className="px-8 py-6 max-sm:px-4">
           {about ? (
-            <AboutPage onStart={leaveAbout} />
+            <AboutPage onSetUp={leaveAbout} />
           ) : (
             <SetupScreen
               key={pendingVia ? 'via' : pendingSetup ? `vial:${pendingSetup.id}` : 'manual'}
@@ -175,7 +175,7 @@ function Shell({
       )}
       <main inert={welcome} className="px-8 py-6 max-sm:px-4">
         {about ? (
-          <AboutPage onStart={leaveAbout} />
+          <AboutPage />
         ) : (
           <>
             {tab === 'endless' && <EndlessScreen key={version} repo={repo} settings={settings} session={session} onSettings={setSettings} />}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useKeymap } from '../app/KeymapContext';
+import { Heading, Section } from '../app/Page';
 import { FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { BoardView } from '../board/BoardView';
 import type { ChunkRow, DayRow, Repo, StrokeRow } from '../db/repo';
@@ -38,19 +39,6 @@ interface Data {
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-
-function Heading({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-sm uppercase tracking-wide text-zinc-500">{children}</h2>;
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <Heading>{title}</Heading>
-      {children}
-    </section>
-  );
-}
 
 export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: number }) {
   const { board } = useKeymap();

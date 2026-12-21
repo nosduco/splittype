@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { localDate } from '../app/days';
 import { useKeymap } from '../app/KeymapContext';
+import { Page, Section } from '../app/Page';
 import { LAYOUT_NOT_US } from '../app/SettingsCog';
 import type { BoardProfile } from '../board/profile';
 import type { Repo } from '../db/repo';
@@ -15,6 +16,9 @@ export function browserDownload(filename: string, text: string): void {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+// the rows' own padding would add to the space under the title and after the section
+const rows = '-my-2';
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -170,118 +174,120 @@ export function SettingsScreen({
   const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50';
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Board</h2>
-        {profile && (
-          <div className="space-y-2 py-2">
-            <div className="flex items-center gap-3">
-              <span className="text-zinc-200">Board: {profile.name}</span>
-              <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
-            </div>
-            {error && <p className="text-sm text-rose-400">{error}</p>}
-            {!profile.layoutTrusted && <p className="text-sm text-amber-300">{LAYOUT_NOT_US}</p>}
-            {profile.source === 'manual' && (
-              <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
-            )}
-            <div className="flex gap-3">
-              <button
-                type="button"
-                className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500"
-                onClick={onSetUpAgain}
-              >
-                Set up again
-              </button>
-              {hidAvailable && (
+    <Page title="Settings">
+      <Section title="Board">
+        <div className={rows}>
+          {profile && (
+            <div className="space-y-2 py-2">
+              <div className="flex items-center gap-3">
+                <span className="text-zinc-200">Board: {profile.name}</span>
+                <span className="text-xs text-zinc-500">{SOURCE_TEXT[profile.source]}</span>
+              </div>
+              {error && <p className="text-sm text-rose-400">{error}</p>}
+              {!profile.layoutTrusted && <p className="text-sm text-amber-300">{LAYOUT_NOT_US}</p>}
+              {profile.source === 'manual' && (
+                <p className="text-xs text-zinc-500">Changed your keymap? Set up again so the coaching matches.</p>
+              )}
+              <div className="flex gap-3">
                 <button
                   type="button"
-                  disabled={connecting}
-                  className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
-                  onClick={() => {
-                    setConnecting(true);
-                    void connect().finally(() => setConnecting(false));
-                  }}
+                  className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500"
+                  onClick={onSetUpAgain}
                 >
-                  {connecting ? 'Reading board' : 'Connect board'}
+                  Set up again
                 </button>
-              )}
+                {hidAvailable && (
+                  <button
+                    type="button"
+                    disabled={connecting}
+                    className="rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
+                    onClick={() => {
+                      setConnecting(true);
+                      void connect().finally(() => setConnecting(false));
+                    }}
+                  >
+                    {connecting ? 'Reading board' : 'Connect board'}
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-        <Toggle label="Show the board" hint="Turn off to practice without looking" checked={s.boardVisible} onChange={(v) => update({ boardVisible: v })} />
-        <Row label="Heatmap overlay">
-          <select
-            aria-label="Heatmap overlay"
-            value={s.heatmap}
-            onChange={(e) => update({ heatmap: e.target.value as Settings['heatmap'] })}
-            className="w-40 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-100"
-          >
-            <option value="off">Off</option>
-            <option value="errors">Error rate</option>
-            <option value="speed">Speed</option>
-          </select>
-        </Row>
-      </section>
+          )}
+          <Toggle label="Show the board" hint="Turn off to practice without looking" checked={s.boardVisible} onChange={(v) => update({ boardVisible: v })} />
+          <Row label="Heatmap overlay">
+            <select
+              aria-label="Heatmap overlay"
+              value={s.heatmap}
+              onChange={(e) => update({ heatmap: e.target.value as Settings['heatmap'] })}
+              className="w-40 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-zinc-100"
+            >
+              <option value="off">Off</option>
+              <option value="errors">Error rate</option>
+              <option value="speed">Speed</option>
+            </select>
+          </Row>
+        </div>
+      </Section>
 
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Targets</h2>
-        <NumberField label="Target speed (WPM)" hint="A key graduates at this speed" value={s.targetWpm} min={5} max={200} onCommit={(v) => update({ targetWpm: v })} />
-        <NumberField
-          label="Target accuracy (%)"
-          hint="Checked before speed"
-          value={s.targetAccuracy}
-          min={50}
-          max={100}
-          scale={0.01}
-          onCommit={(v) => update({ targetAccuracy: v })}
-        />
-        <NumberField label="Daily target (minutes)" value={s.dailyTargetMin} min={1} max={240} onCommit={(v) => update({ dailyTargetMin: v })} />
-        <Toggle
-          label="Fatigue warning"
-          hint="Suggests stopping when errors climb well above your best this session"
-          checked={s.fatigueWarning}
-          onChange={(v) => update({ fatigueWarning: v })}
-        />
-      </section>
+      <Section title="Targets">
+        <div className={rows}>
+          <NumberField label="Target speed (WPM)" hint="A key graduates at this speed" value={s.targetWpm} min={5} max={200} onCommit={(v) => update({ targetWpm: v })} />
+          <NumberField
+            label="Target accuracy (%)"
+            hint="Checked before speed"
+            value={s.targetAccuracy}
+            min={50}
+            max={100}
+            scale={0.01}
+            onCommit={(v) => update({ targetAccuracy: v })}
+          />
+          <NumberField label="Daily target (minutes)" value={s.dailyTargetMin} min={1} max={240} onCommit={(v) => update({ dailyTargetMin: v })} />
+          <Toggle
+            label="Fatigue warning"
+            hint="Suggests stopping when errors climb well above your best this session"
+            checked={s.fatigueWarning}
+            onChange={(v) => update({ fatigueWarning: v })}
+          />
+        </div>
+      </Section>
 
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Timing</h2>
-        <NumberField label="Chunk size (words)" hint="Endless stats close every N words" value={s.chunkWords} min={10} max={1000} onCommit={(v) => update({ chunkWords: v })} />
-        <NumberField
-          label="Idle threshold (seconds)"
-          hint="Longer pauses do not count as typing time"
-          value={s.idleMs}
-          min={1}
-          max={60}
-          step={0.5}
-          scale={1000}
-          onCommit={(v) => update({ idleMs: v })}
-        />
-        <NumberField
-          label="Hint delay (seconds)"
-          hint="A graduated key lights up after this long without a stroke"
-          value={s.hintDelayMs}
-          min={0}
-          max={10}
-          step={0.1}
-          scale={1000}
-          onCommit={(v) => update({ hintDelayMs: v })}
-        />
-      </section>
+      <Section title="Timing">
+        <div className={rows}>
+          <NumberField label="Chunk size (words)" hint="Endless stats close every N words" value={s.chunkWords} min={10} max={1000} onCommit={(v) => update({ chunkWords: v })} />
+          <NumberField
+            label="Idle threshold (seconds)"
+            hint="Longer pauses do not count as typing time"
+            value={s.idleMs}
+            min={1}
+            max={60}
+            step={0.5}
+            scale={1000}
+            onCommit={(v) => update({ idleMs: v })}
+          />
+          <NumberField
+            label="Hint delay (seconds)"
+            hint="A graduated key lights up after this long without a stroke"
+            value={s.hintDelayMs}
+            min={0}
+            max={10}
+            step={0.1}
+            scale={1000}
+            onCommit={(v) => update({ hintDelayMs: v })}
+          />
+        </div>
+      </Section>
 
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Lessons</h2>
-        <Toggle
-          label="Retype the word after a mistake"
-          hint="Resets your rhythm and practices the whole word cleanly"
-          checked={s.restartWordOnError}
-          onChange={(v) => update({ restartWordOnError: v })}
-        />
-      </section>
+      <Section title="Lessons">
+        <div className={rows}>
+          <Toggle
+            label="Retype the word after a mistake"
+            hint="Resets your rhythm and practices the whole word cleanly"
+            checked={s.restartWordOnError}
+            onChange={(v) => update({ restartWordOnError: v })}
+          />
+        </div>
+      </Section>
 
-
-      <section>
-        <h2 className="mb-2 text-sm uppercase tracking-wide text-zinc-500">Data</h2>
+      <Section title="Data">
         <div className="flex gap-3">
           <button
             type="button"
@@ -339,7 +345,7 @@ export function SettingsScreen({
             </div>
           </div>
         )}
-      </section>
-    </div>
+      </Section>
+    </Page>
   );
 }

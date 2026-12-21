@@ -25,7 +25,7 @@ const boardName = async () => {
 
 test('a fresh install shows setup instead of practice', async () => {
   render(<App dbName="app-fresh" catalog={fixtureCatalog()} />);
-  expect(await screen.findByText('Set up your board')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Set up your board' })).toBeTruthy();
   expect(screen.queryByText('Typing')).toBeNull();
 });
 
@@ -233,9 +233,30 @@ test('the address keeps its query', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
   await screen.findByRole('heading', { name: 'How splittype works' });
   expect(location.search).toBe('?fresh');
-  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
   expect(location.pathname).toBe('/');
   expect(location.search).toBe('?fresh');
+});
+
+test('with a board, the tabs are the way out of How it works: no button at the end', async () => {
+  await skipToPractice('app-about-no-button');
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  await screen.findByRole('heading', { name: 'How splittype works' });
+  expect(within(document.querySelector('main')!).queryByRole('button')).toBeNull();
+});
+
+test('How it works and Settings share one page style', async () => {
+  await skipToPractice('app-page-style');
+  const look = () => {
+    const page = document.querySelector('main > *')!;
+    return [page, page.querySelector('h1')!, page.querySelector('h2')!].map((e) => e.className);
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  await screen.findByRole('heading', { name: 'How splittype works', level: 1 });
+  const about = look();
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await screen.findByRole('heading', { name: 'Settings', level: 1 });
+  expect(look()).toEqual(about);
 });
 
 test('/about/ opened directly shows the page', async () => {
@@ -244,28 +265,28 @@ test('/about/ opened directly shows the page', async () => {
   history.replaceState(null, '', '/about/');
   render(<App dbName="app-about-direct" catalog={fixtureCatalog()} />);
   expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
   await practiceOpen();
   expect(navCurrent()).toEqual(['Lessons']);
 });
 
 test('setup links to How it works', async () => {
   render(<App dbName="app-about-setup" catalog={fixtureCatalog()} />);
-  await screen.findByText('Set up your board');
+  await screen.findByRole('heading', { name: 'Set up your board' });
   const link = screen.getByRole('link', { name: 'How splittype works' });
   expect(link.getAttribute('href')).toMatch(/\/about$/);
   fireEvent.click(link);
   expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
-  expect(screen.queryByText('Set up your board')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Set up your board' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Typing' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
-  expect(await screen.findByText('Set up your board')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Set up your board' }));
+  expect(await screen.findByRole('heading', { name: 'Set up your board' })).toBeTruthy();
   expect(location.pathname).toBe('/');
 });
 
 test('setup has the top bar: the logo and How it works, no tabs', async () => {
   render(<App dbName="app-setup-bar" catalog={fixtureCatalog()} />);
-  await screen.findByText('Set up your board');
+  await screen.findByRole('heading', { name: 'Set up your board' });
   // the first header on the page: the About article has a header of its own
   const bar = () => within(document.querySelector('header')!);
   expect(screen.getByRole('banner').textContent).toBe('splittype');
@@ -280,7 +301,7 @@ test('setup has the top bar: the logo and How it works, no tabs', async () => {
 
 test('How it works is only on the first setup step, so opening it never loses keys already set', async () => {
   render(<App dbName="app-setup-help" catalog={fixtureCatalog()} />);
-  await screen.findByText('Set up your board');
+  await screen.findByRole('heading', { name: 'Set up your board' });
   expect(screen.getByRole('button', { name: 'How it works' })).toBeTruthy();
   fireEvent.click(screen.getByText('Not listed? Pick a shape instead.'));
   expect(screen.queryByRole('button', { name: 'How it works' })).toBeNull();
@@ -290,7 +311,7 @@ test('How it works is only on the first setup step, so opening it never loses ke
 
 test('the first setup screen says what splittype is', async () => {
   render(<App dbName="app-setup-intro" catalog={fixtureCatalog()} />);
-  await screen.findByText('Set up your board');
+  await screen.findByRole('heading', { name: 'Set up your board' });
   expect(screen.getByText(/^A typing trainer for split keyboards\. It shows your own board and teaches the keys a few at a time\./)).toBeTruthy();
 });
 
@@ -298,14 +319,14 @@ test('a fresh install opened at /about shows the page', async () => {
   history.replaceState(null, '', '/about');
   render(<App dbName="app-about-fresh" catalog={fixtureCatalog()} />);
   expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
-  expect(screen.queryByText('Set up your board')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Set up your board' })).toBeNull();
 });
 
 test('Set up again from Settings has the bar but no introduction', async () => {
   await skipToPractice('app-about-again');
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByText('Set up again'));
-  await screen.findByText('Set up your board');
+  await screen.findByRole('heading', { name: 'Set up your board' });
   expect(screen.getByRole('banner').textContent).toBe('splittype');
   expect(screen.queryByText(/A typing trainer/)).toBeNull();
   expect(screen.queryByRole('link', { name: 'How splittype works' })).toBeNull();
@@ -318,7 +339,7 @@ test('opening and leaving the page starts at the top', async () => {
   await screen.findByRole('heading', { name: 'How splittype works' });
   expect(scroll).toHaveBeenLastCalledWith(0, 0);
   scroll.mockClear();
-  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
   expect(scroll).toHaveBeenLastCalledWith(0, 0);
   scroll.mockRestore();
 });
@@ -369,7 +390,7 @@ test('How it works from the card counts as seen', async () => {
   expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
   expect(location.pathname).toBe('/about');
   await waitFor(async () => expect(await welcomed('app-welcome-about')).toBe(true));
-  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
   await waitFor(() => expect(location.pathname).toBe('/'));
   await settle();
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -393,7 +414,7 @@ test('no card over How it works', async () => {
   expect(await screen.findByRole('heading', { name: 'How splittype works' })).toBeTruthy();
   await settle();
   expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Lessons' }));
   expect(await screen.findByRole('dialog', { name: 'How lessons work' })).toBeTruthy();
 });
 
