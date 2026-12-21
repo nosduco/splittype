@@ -3,6 +3,7 @@ import { CATALOG_DOWN, type Catalog } from '../board/catalog';
 import { searchBoards } from '../board/qmk';
 
 export const LOADING_BOARDS = 'Loading boards...';
+export const NO_MATCH = 'No board by that name. Try part of the name, or pick a shape below.';
 
 /** A search box over QMK's catalog. The list loads when the box appears; results follow the text. */
 export function BoardSearch({ catalog, initialQuery = '', onPick }: { catalog: Catalog; initialQuery?: string; onPick(path: string): void }) {
@@ -37,6 +38,8 @@ export function BoardSearch({ catalog, initialQuery = '', onPick }: { catalog: C
         <p className="text-sm text-rose-400">{CATALOG_DOWN}</p>
       ) : !list ? (
         <p className="text-xs text-zinc-500">{LOADING_BOARDS}</p>
+      ) : query.trim() && !found.length ? (
+        <p className="text-sm text-zinc-400">{NO_MATCH}</p>
       ) : (
         found.length > 0 && (
           <ul className="space-y-1">

@@ -10,6 +10,7 @@ import { profileFromQmk, QmkError } from '../board/qmk';
 import { BOARD_LOST } from '../board/webhid';
 import type { ViaDevice, ViaMatch } from '../board/via';
 import { cloneKeymap, fixtureKeymap } from '../test/board';
+import { NO_MATCH } from './BoardSearch';
 import { CHANGE_SHAPE, CHECK_TEXT, LAYOUT_WARNING, PANEL_PRESS, PRESS_INSTEAD, REPICK, SetupScreen, SHAPE_PROMPT, SPACE_HINT, SPACE_PROMPT, TYPES_NOTHING } from './SetupScreen';
 
 beforeEach(() => vi.useFakeTimers());
@@ -99,6 +100,17 @@ test('a non-US layout warns and saves layoutTrusted false', () => {
   ).toBeTruthy();
   fireEvent.click(screen.getByText('Looks right'));
   expect(onDone.mock.calls[0][0].layoutTrusted).toBe(false);
+});
+
+test('a search with no match says so and points at the shapes', async () => {
+  render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+  await flush();
+  fireEvent.change(screen.getByLabelText('Find your board'), { target: { value: 'glove80' } });
+  expect(screen.getByText(NO_MATCH)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Find your board'), { target: { value: 'lily' } });
+  expect(screen.queryByText(NO_MATCH)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Find your board'), { target: { value: '' } });
+  expect(screen.queryByText(NO_MATCH)).toBeNull();
 });
 
 test('missing letters are listed', () => {
