@@ -11,6 +11,7 @@ import { localDate } from './days';
 import type { Catalog } from '../board/catalog';
 import { KeymapProvider, useKeymap, type HidAccess } from './KeymapContext';
 import { createSessionClock } from './session';
+import { keepData } from './keepData';
 import { ScreenBoundary } from './ScreenBoundary';
 import { SettingsCog } from './SettingsCog';
 import { TopBar } from './TopBar';
@@ -80,6 +81,10 @@ function Shell({
     const el = about ? null : tabRefs.current[tab];
     setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
   }, [tab, about, loaded, needsSetup, settingUp, pendingSetup, pendingVia]);
+  // once there is a board there is practice to lose
+  useEffect(() => {
+    if (loaded && !needsSetup) keepData();
+  }, [loaded, needsSetup]);
   const open = (t: Tab) => {
     leaveAbout();
     setTab(t);
