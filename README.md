@@ -19,7 +19,7 @@ When I moved to a split board (a Lotus 58), my typing fell apart. I had never us
 
 ## How lessons work
 
-You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned (35 wpm and 95% accuracy by default). A wrong key stops you and you retype the word. Each line leans on your weakest key, the on-screen board fades as you learn, and missed words come back a few lines later. After the letters come capitals, then your slowest letter combinations.
+You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned (35 wpm and 95% accuracy by default). A wrong key stops you and you retype the word. Each line uses your weakest key more than the others, the on-screen board fades as you learn, and missed words come back a few lines later. After the letters come capitals, then your slowest letter combinations.
 
 The Typing tab is free practice on every key: endless text, or a timed or word-count test, with caps, punctuation, numbers or code mixed in.
 

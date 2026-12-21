@@ -23,6 +23,11 @@ test('the page opens with what splittype is', () => {
   );
 });
 
+test('lessons say plainly that the weakest key comes up most', () => {
+  render(<AboutPage onStart={() => {}} />);
+  expect(screen.getByText('Each line uses your weakest key more than the others.')).toBeTruthy();
+});
+
 test('the copy has no em dashes', () => {
   const { container } = render(<AboutPage onStart={() => {}} />);
   expect(container.textContent).not.toContain('—');
