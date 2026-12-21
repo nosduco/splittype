@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { openRepo } from '../db/repo';
 import { KeymapContext, type KeymapContextValue } from '../app/KeymapContext';
 import { keymapValue } from '../test/board';
-import { IMPORT_BAD, IMPORT_CONFIRM, IMPORT_DONE, IMPORT_FAILED, SettingsScreen } from './SettingsScreen';
+import { EXPORT_FAILED, IMPORT_BAD, IMPORT_CONFIRM, IMPORT_DONE, IMPORT_FAILED, SettingsScreen } from './SettingsScreen';
 import { parseExport } from '../db/importData';
 import { LAYOUT_FIX, LAYOUT_NOT_US } from '../app/SettingsCog';
 
@@ -168,6 +168,18 @@ test('Import asks first, then replaces and reloads', async () => {
   });
   await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
   expect(importAll).toHaveBeenCalledWith(parseExport(text));
+});
+
+test('a failed export says so', async () => {
+  const repo = await openRepo('settings-export-fails');
+  repo.exportAll = () => Promise.reject(new RangeError('Invalid string length'));
+  render(
+    <KeymapContext.Provider value={keymapValue()}>
+      <SettingsScreen repo={repo} settings={await repo.loadSettings()} onChange={() => {}} onSetUpAgain={() => {}} />
+    </KeymapContext.Provider>,
+  );
+  fireEvent.click(await screen.findByText('Export data'));
+  expect(await screen.findByText(EXPORT_FAILED)).toBeTruthy();
 });
 
 test('a failed import says nothing was changed and does not reload', async () => {

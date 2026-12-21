@@ -102,6 +102,7 @@ export const IMPORT_BAD = 'That file is not a splittype export.';
 export const IMPORT_CONFIRM =
   'Replace all data in this browser with this file? The board, settings and practice history here will be replaced. Export first to keep them.';
 export const IMPORT_FAILED = 'Import failed: nothing was changed.';
+export const EXPORT_FAILED = 'Export failed: no file was saved.';
 export const IMPORT_DONE = "Imported: this browser now has the file's board, settings and history.";
 
 export function SettingsScreen({
@@ -129,7 +130,7 @@ export function SettingsScreen({
   const [exporting, setExporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ExportData | null>(null);
-  const [importNote, setImportNote] = useState<string | null>(null);
+  const [dataNote, setDataNote] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
   const update = (patch: Partial<Settings>) => {
@@ -141,9 +142,13 @@ export function SettingsScreen({
 
   async function exportData() {
     setExporting(true);
+    setDataNote(null);
     try {
       const data = await repo.exportAll();
-      download(`splittype-export-${localDate(Date.now())}.json`, JSON.stringify(data, null, 2));
+      // one line: indenting every keystroke would make the file about twice the size
+      download(`splittype-export-${localDate(Date.now())}.json`, JSON.stringify(data));
+    } catch {
+      setDataNote(EXPORT_FAILED);
     } finally {
       setExporting(false);
     }
@@ -153,7 +158,7 @@ export function SettingsScreen({
     if (!file) return;
     const data = parseExport(await file.text());
     setPending(data);
-    setImportNote(data ? null : IMPORT_BAD);
+    setDataNote(data ? null : IMPORT_BAD);
   }
 
   async function replaceAll() {
@@ -164,7 +169,7 @@ export function SettingsScreen({
       setPending(null);
       onImported();
     } catch {
-      setImportNote(IMPORT_FAILED);
+      setDataNote(IMPORT_FAILED);
       setPending(null);
     } finally {
       setImporting(false);
@@ -234,7 +239,7 @@ export function SettingsScreen({
 
       <Section title="Targets">
         <div className={rows}>
-          <NumberField label="Target speed (WPM)" hint="A key graduates at this speed" value={s.targetWpm} min={5} max={200} onCommit={(v) => update({ targetWpm: v })} />
+          <NumberField label="Target speed (WPM)" hint="A key is learned at this speed" value={s.targetWpm} min={5} max={200} onCommit={(v) => update({ targetWpm: v })} />
           <NumberField
             label="Target accuracy (%)"
             hint="Checked before speed"
@@ -269,7 +274,7 @@ export function SettingsScreen({
           />
           <NumberField
             label="Hint delay (seconds)"
-            hint="A graduated key lights up after this long without a stroke"
+            hint="A learned key lights up after this long without a stroke"
             value={s.hintDelayMs}
             min={0}
             max={10}
@@ -329,8 +334,8 @@ export function SettingsScreen({
             }}
           />
         </div>
-        {imported && !importNote && !pending && <p className="mt-3 text-sm text-emerald-300">{IMPORT_DONE}</p>}
-        {importNote && <p className="mt-3 text-sm text-rose-400">{importNote}</p>}
+        {imported && !dataNote && !pending && <p className="mt-3 text-sm text-emerald-300">{IMPORT_DONE}</p>}
+        {dataNote && <p className="mt-3 text-sm text-rose-400">{dataNote}</p>}
         {pending && (
           <div className="mt-3 space-y-3 rounded border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-200">
             <p>{IMPORT_CONFIRM}</p>
