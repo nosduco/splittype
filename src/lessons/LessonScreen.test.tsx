@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from '../settings/settings';
 import { cloneKeymap, fixtureDef, keymapValue, testBoard } from '../test/board';
 import { buildBoard } from '../board/profile';
 import { codeForChar } from '../test/strokes';
+import { unlockGroups } from './curriculum';
 import { LessonScreen } from './LessonScreen';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 
@@ -238,4 +239,57 @@ test('a paused lesson ignores keys', async () => {
   );
   press(first);
   expect(document.querySelectorAll('[data-state="correct"]').length).toBe(1);
+});
+
+const message = () => document.querySelector('[data-slot="message"]')?.textContent ?? '';
+/** Saved progress on this board, with every key up to and including that group already fast and clean. */
+async function learnedThrough(repo: Repo, groupIndex: number) {
+  await repo.setKv('lessonProgress', { groupIndex, stage: 'letters', profileId: 'lotus58' });
+  const known = unlockGroups(board).slice(0, groupIndex + 1).flat();
+  await repo.saveKeyStats(
+    known.map((char) => {
+      let st: KeyStat = { char, samples: [] };
+      for (let i = 0; i < 30; i++) st = addAttempt(st, { t: i, correct: true, latencyMs: 150 });
+      return st;
+    }),
+  );
+}
+
+test('unlocking keys names them above the next line, for that line only', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  await learnedThrough(repo, 0);
+  const { container } = setup(repo);
+  await ready();
+  expect(message()).toBe('');
+  await finishLine(repo);
+  await ready();
+  expect(container.querySelector('[data-strip-key="g"]')?.getAttribute('data-status')).toBe('learning');
+  expect(message()).toBe('Unlocked g h');
+  await finishLine(repo);
+  await ready();
+  expect(message()).toBe('');
+});
+
+test('an unlock shows in place of the slow-down cue', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  await learnedThrough(repo, 0);
+  // keys that were learned before stay learned through a few slips, though the line itself is under target
+  await repo.setKv('everGraduated', unlockGroups(board)[0]);
+  setup(repo, { ...DEFAULT_SETTINGS, restartWordOnError: false });
+  await ready();
+  await finishLine(repo, 4);
+  expect((await repo.listLines())[0].accuracy).toBeLessThan(DEFAULT_SETTINGS.targetAccuracy);
+  await ready();
+  expect(message()).toBe('Unlocked g h');
+});
+
+test('the last keys lead to the shift stage without an unlock notice', async () => {
+  const repo = await openRepo(`lesson-${dbn++}`);
+  await learnedThrough(repo, unlockGroups(board).length - 1);
+  const { container } = setup(repo);
+  await ready();
+  await finishLine(repo);
+  await ready();
+  expect(container.querySelector('[data-slot="top"]')?.textContent).toContain('stage: shift');
+  expect(message()).toBe('');
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isFirstOfDay, localDate } from '../app/days';
 import { FatigueBanner, useFatigueNotice } from '../app/FatigueBanner';
 import { FrameMessage, FrameSlot, PracticeFrame } from '../app/PracticeFrame';
@@ -66,6 +66,21 @@ const STATUS_CLASS: Record<KeyStatus, string> = {
   graduated: 'text-emerald-300 border-emerald-800',
 };
 
+/** Names the keys that just unlocked. */
+function UnlockedKeys({ keys }: { keys: string[] }) {
+  return (
+    <FrameMessage className="text-sm text-zinc-200">
+      Unlocked
+      {keys.map((k) => (
+        <Fragment key={k}>
+          {' '}
+          <span className="ml-1 inline-block w-7 rounded border border-amber-400/60 text-center font-mono leading-6 text-amber-300">{k}</span>
+        </Fragment>
+      ))}
+    </FrameMessage>
+  );
+}
+
 export function LessonScreen({
   repo,
   settings,
@@ -93,6 +108,8 @@ export function LessonScreen({
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [lineIndex, setLineIndex] = useState(0);
   const [slowDown, setSlowDown] = useState<number | null>(null);
+  /** The keys the last line unlocked. */
+  const [opened, setOpened] = useState<string[]>([]);
   const rng = useMemo(() => mulberry32(seed ?? Date.now() >>> 0), [seed]);
   const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
   const slips = useRef<Slip[]>([]);
@@ -196,6 +213,7 @@ export function LessonScreen({
     if (progress !== loaded.progress) void repo.setKv('lessonProgress', { ...progress, profileId } satisfies SavedProgress);
 
     setSlowDown(accuracy < targetAccuracy ? accuracy : null);
+    setOpened(progress.groupIndex > loaded.progress.groupIndex ? groups[progress.groupIndex] : []);
     setLoaded({ progress, lastLineEnd: endedAt, owner: profileId });
     setLineIndex((i) => i + 1);
   }
@@ -277,7 +295,9 @@ export function LessonScreen({
         </div>
       </FrameSlot>
       <FrameSlot area="message">
-        {notice.show ? (
+        {opened.length > 0 ? (
+          <UnlockedKeys keys={opened} />
+        ) : notice.show ? (
           <FatigueBanner onDismiss={notice.dismiss} />
         ) : slowDown !== null ? (
           <FrameMessage className="text-sm text-rose-300" text={`Slow down: last line was ${(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.`} />
