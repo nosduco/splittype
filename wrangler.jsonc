@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-18",
   "assets": {
     "directory": "./dist",
-    // a direct visit to /about (the How it works page) gets the app, not a 404
-    "not_found_handling": "single-page-application"
+    // /about is the about.html the build writes; any other unknown address gets 404.html
+    "not_found_handling": "404-page"
   }
 }

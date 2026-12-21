@@ -22,9 +22,26 @@ test('index.html has the title and description', () => {
   expect(html).toContain(`<meta property="og:description" content="${DESCRIPTION}" />`);
 });
 
-// without it Cloudflare answers a direct visit to /about with a 404
-test('Cloudflare serves the app for /about', () => {
-  expect(text('wrangler.jsonc')).toContain('"not_found_handling": "single-page-application"');
+// /about is the about.html the build writes; anything else unknown gets a real 404, not the app with 200
+test('Cloudflare answers made-up addresses with a 404 page', () => {
+  const config = text('wrangler.jsonc');
+  expect(config).toContain('"not_found_handling": "404-page"');
+  expect(config).not.toContain('single-page-application');
+  const page = text('public/404.html');
+  expect(page).toContain('<meta name="robots" content="noindex" />');
+  expect(page).toContain('Page not found');
+  expect(page).toContain('href="/"');
+  expect(page).not.toContain('<script');
+});
+
+test('robots.txt and the sitemap are in place', () => {
+  const robots = text('public/robots.txt');
+  expect(robots).toContain('User-agent: *');
+  expect(robots).toContain('Allow: /');
+  expect(robots).toContain('Sitemap: https://splittype.app/sitemap.xml');
+  const locs = [...text('public/sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+  expect(locs).toEqual(['https://splittype.app/', 'https://splittype.app/about']);
+  expect(text('AGENTS.md')).toContain('`public`');
 });
 
 // Cloudflare's automatic setup adds the Web Analytics beacon at the edge; a second one in the
