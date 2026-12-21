@@ -144,9 +144,9 @@ function EndlessRun({
   const view = useSyncExternalStore(engine.subscribe, engine.view);
   const keyStats = useKeyStats(repo, settings);
   const statuses = useMemo(
-    () => statusMap(keyStats.stats, settings, null, keyStats.everGraduated),
+    () => statusMap(keyStats.stats, settings, board, keyStats.everGraduated),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keyStats.version, settings.targetWpm, settings.targetAccuracy],
+    [keyStats.version, settings.targetWpm, settings.targetAccuracy, board],
   );
   const [chunks, setChunks] = useState<ChunkRow[]>([]);
   const chunkStart = useRef(0);

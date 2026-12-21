@@ -33,6 +33,29 @@ describe('BoardView', () => {
     rerenderWith({ hesitating: true });
     expect(key('2,1').dataset.highlight).toBe('true');
   });
+  test('a lit key always shows its letter, learned or not', () => {
+    const { key } = setup({ next: route('a'), statuses: new Map([['a', 'graduated'], ['s', 'graduated']]), hesitating: true });
+    expect(key('2,1').textContent).toBe('A');
+    expect(key('2,2').textContent).toBe('');
+  });
+  test('a locked key is dimmer than one being learned', () => {
+    const { key } = setup({ statuses: new Map([['q', 'locked'], ['a', 'learning']]) });
+    const opacity = parseFloat(key('1,1').getAttribute('opacity') ?? '1');
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(0.6);
+    expect(key('1,1').textContent).toBe('Q');
+    expect(key('2,1').getAttribute('opacity')).toBeNull();
+  });
+  test('Space once learned lights only after a pause, and keeps its name', () => {
+    const { container, rerenderWith } = setup({ next: route(' '), statuses: new Map([[' ', 'learning']]) });
+    const lit = () => [...container.querySelectorAll('[data-highlight]')].map((g) => g.textContent);
+    expect(lit()).toEqual(['Space']);
+    rerenderWith({ statuses: grad(' ') });
+    expect(lit()).toEqual([]);
+    expect(container.textContent).toContain('Space');
+    rerenderWith({ statuses: grad(' '), hesitating: true });
+    expect(lit()).toEqual(['Space']);
+  });
   test('capital highlights the opposite-hand Shift', () => {
     const { key } = setup({ next: route('A') });
     expect(key('8,0').dataset.highlight).toBe('true');

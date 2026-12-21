@@ -5,6 +5,8 @@ import type { KeyStatus } from '../stats/keystats';
 
 const U = 54;
 const PAD = 8;
+/** A key no lesson has reached yet, so it does not look like one being taught. */
+const LOCKED_OPACITY = 0.35;
 
 export const FINGER_COLOR: Record<Finger, string> = {
   pinky: '#a78bfa',
@@ -78,8 +80,10 @@ export function BoardView({
       ))}
       {board.keys.map((key) => {
         const ch = charOfKey(key);
-        const hideLegend = !board.layoutTrusted || (ch !== null && ch !== ' ' && statuses.get(ch) === 'graduated');
         const isLit = lit.has(key.id);
+        const status = ch === null || ch === ' ' ? undefined : statuses.get(ch);
+        // a learned key is blank until it lights up; the help is for finding the key, so it names it
+        const hideLegend = !board.layoutTrusted || (status === 'graduated' && !isLit);
         const color = FINGER_COLOR[key.finger];
         const heat = heatmap?.get(key.id);
         const w = key.phys.w * U - 6;
@@ -91,6 +95,7 @@ export function BoardView({
             data-highlight={isLit ? 'true' : undefined}
             data-legend-hidden={hideLegend ? 'true' : undefined}
             data-finger={key.finger}
+            opacity={status === 'locked' && !isLit ? LOCKED_OPACITY : undefined}
             onClick={onKeyClick ? () => onKeyClick(key.id) : undefined}
             style={onKeyClick ? { cursor: 'pointer' } : undefined}
             transform={`translate(${key.phys.cx * U} ${key.phys.cy * U}) rotate(${key.phys.rotation})`}

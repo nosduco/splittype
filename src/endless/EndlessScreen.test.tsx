@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest';
 import { KeymapContext } from '../app/KeymapContext';
 import { openRepo, type Repo, type TestRow } from '../db/repo';
+import { unlockGroups } from '../lessons/curriculum';
 import { DEFAULT_SETTINGS, type Settings } from '../settings/settings';
 import { keymapValue, testBoard } from '../test/board';
 import { codeForChar } from '../test/strokes';
@@ -252,4 +253,16 @@ test('bests are kept apart by content', async () => {
   const labels = screen.getAllByTestId('best-row').map((r) => r.textContent);
   expect(labels.some((t) => t?.includes('time 30 + punctuation') && t.includes('70 wpm'))).toBe(true);
   expect(labels.some((t) => !t?.includes('+') && t?.includes('50 wpm'))).toBe(true);
+});
+
+test('once the home row is learned, Space lights only after a pause', async () => {
+  const repo = await openRepo(`endless-${dbn++}`);
+  await repo.setKv('everGraduated', unlockGroups(board)[0]);
+  setup(repo, { ...settings, hintDelayMs: 300 });
+  const lit = () => [...document.querySelectorAll('[data-highlight]')].map((g) => g.textContent);
+  await waitFor(() => expect(lit()).toEqual(['T']));
+  await act(() => new Promise((r) => setTimeout(r, 0)));
+  press('the');
+  expect(lit()).toEqual([]);
+  await waitFor(() => expect(lit()).toEqual(['Space']));
 });

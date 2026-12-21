@@ -31,6 +31,7 @@ import {
   lessonKeys,
   progressFromStats,
   slippedKeys,
+  spaceStatus,
   unlockGroups,
   unlockedKeys,
   type LessonProgress,
@@ -238,11 +239,11 @@ export function LessonScreen({
 
   const unlocked = useMemo(() => new Set(line?.keys ?? []), [line]);
   const statuses = useMemo(() => {
-    const m = new Map<string, KeyStatus>();
+    const m = new Map<string, KeyStatus>([[' ', spaceStatus(board, keyStats.everGraduated)]]);
     for (const k of LESSON_KEYS) m.set(k, keyStatus(k, unlocked, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated));
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unlocked, keyStats.version, targetWpm, targetAccuracy]);
+  }, [unlocked, keyStats.version, targetWpm, targetAccuracy, board]);
 
   const heatmap = useMemo(
     () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),

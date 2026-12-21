@@ -293,3 +293,24 @@ test('the last keys lead to the shift stage without an unlock notice', async () 
   expect(container.querySelector('[data-slot="top"]')?.textContent).toContain('stage: shift');
   expect(message()).toBe('');
 });
+
+/** Lit keys on the board, by what is written on them. */
+const lit = () => [...document.querySelectorAll('[data-highlight]')].map((g) => g.textContent);
+
+test('Space lights up in the first lesson, then only after a pause', async () => {
+  const first = await openRepo(`lesson-${dbn++}`);
+  const { unmount } = setup(first);
+  await ready();
+  while (cursorChar() !== ' ') press(cursorChar()!);
+  expect(lit()).toEqual(['Space']);
+  unmount();
+
+  const later = await openRepo(`lesson-${dbn++}`);
+  await learnedThrough(later, 0);
+  await later.setKv('everGraduated', unlockGroups(board)[0]);
+  setup(later, { ...DEFAULT_SETTINGS, hintDelayMs: 100 });
+  await ready();
+  while (cursorChar() !== ' ') press(cursorChar()!);
+  expect(lit()).toEqual([]);
+  await waitFor(() => expect(lit()).toEqual(['Space']));
+});

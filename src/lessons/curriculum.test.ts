@@ -9,6 +9,7 @@ import {
   lessonKeys,
   progressFromStats,
   slippedKeys,
+  spaceStatus,
   unlockGroups,
   unlockedKeys,
 } from './curriculum';
@@ -154,4 +155,11 @@ describe('focus goes to the key furthest from graduating, accuracy first', () =>
     expect(advance(groups, INITIAL_PROGRESS, stats, T.wpm, T.acc, new Set())).toEqual(INITIAL_PROGRESS);
     expect(slippedKeys(keys, stats, T.wpm, T.acc, new Set(keys))).toEqual([]);
   });
+});
+
+test('Space counts as learned once every key of the first lesson has been learned', () => {
+  const home = unlockGroups(board)[0];
+  expect(spaceStatus(board, new Set())).toBe('learning');
+  expect(spaceStatus(board, new Set(home.slice(1)))).toBe('learning');
+  expect(spaceStatus(board, new Set(home))).toBe('graduated');
 });

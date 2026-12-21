@@ -1,6 +1,6 @@
 import type { RowName } from '../board/geometry';
 import { charOfKey, resolveChar, type Board } from '../board/keymap';
-import { isGraduated, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat } from '../stats/keystats';
+import { isGraduated, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat, type KeyStatus } from '../stats/keystats';
 
 const PINKY_WEIGHT = 1.25;
 
@@ -91,6 +91,14 @@ export function progressFromStats(
   while (done < groups.length && groups[done].every((k) => isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)))) done++;
   if (done === groups.length) return { groupIndex: Math.max(0, groups.length - 1), stage: prev.stage };
   return { groupIndex: Math.min(done, Math.max(0, groups.length - 1)), stage: 'letters' };
+}
+
+/**
+ * Space has no stats of its own: it counts as learned once every key of the first lesson has been
+ * learned, and stays so, so the board stops lighting it after every word.
+ */
+export function spaceStatus(board: Board, everGraduated: Set<string>): KeyStatus {
+  return unlockGroups(board)[0]?.every((k) => everGraduated.has(k)) ? 'graduated' : 'learning';
 }
 
 export function unlockedKeys(groups: string[][], p: LessonProgress): string[] {

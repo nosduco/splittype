@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Board } from '../board/keymap';
 import type { Repo } from '../db/repo';
+import { spaceStatus } from '../lessons/curriculum';
 import type { Settings } from '../settings/settings';
 import type { StrokeResult } from '../typing/engine';
 import { addAttempt, attemptsFromResults, isGraduated, keyStatus, SHIFT_KEY, type KeyStat, type KeyStatus } from './keystats';
@@ -7,15 +9,16 @@ import { addAttempt, attemptsFromResults, isGraduated, keyStatus, SHIFT_KEY, typ
 const SAVE_STATS_MS = 2000;
 const EVER_KEY = 'everGraduated';
 
+/** Key statuses for the Typing tab, where no key is locked. */
 export function statusMap(
   stats: Map<string, KeyStat>,
   settings: Settings,
-  unlocked: Set<string> | null = null,
-  everGraduated: Set<string> = new Set(),
+  board: Board,
+  everGraduated: Set<string>,
 ) {
-  const m = new Map<string, KeyStatus>();
+  const m = new Map<string, KeyStatus>([[' ', spaceStatus(board, everGraduated)]]);
   for (const char of stats.keys()) {
-    m.set(char, keyStatus(char, unlocked, stats, settings.targetWpm, settings.targetAccuracy, everGraduated));
+    m.set(char, keyStatus(char, null, stats, settings.targetWpm, settings.targetAccuracy, everGraduated));
   }
   return m;
 }
