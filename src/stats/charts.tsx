@@ -22,6 +22,9 @@ export interface Series {
   dashed?: boolean;
 }
 
+/** About half the width of a date in the 10px label text. */
+const HALF_DATE = 32;
+
 /** Lines over a shared x axis of labels; null values leave a gap. */
 export function LineChart({ labels, series, width = 640, height = 180 }: { labels: string[]; series: Series[]; width?: number; height?: number }) {
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
@@ -39,7 +42,7 @@ export function LineChart({ labels, series, width = 640, height = 180 }: { label
         </text>
       ))}
       {[0, labels.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i) => (
-        <text key={i} x={x(i)} y={height - 6} textAnchor="middle" fontSize={10} fill="#71717a">
+        <text key={i} x={Math.min(x(i), width - HALF_DATE)} y={height - 6} textAnchor="middle" fontSize={10} fill="#71717a">
           {labels[i]}
         </text>
       ))}
@@ -90,7 +93,7 @@ export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: st
               );
             })}
             {(i === 0 || i === labels.length - 1) && (
-              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill="#71717a">
+              <text x={Math.min(cx, width - HALF_DATE)} y={height - 6} textAnchor="middle" fontSize={10} fill="#71717a">
                 {label}
               </text>
             )}
