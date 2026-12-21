@@ -2,6 +2,7 @@ import type { EndlessOptions } from '../content/endlessgen';
 import type { Finger } from '../board/geometry';
 import { mergeSettings, type Settings } from '../settings/settings';
 import type { KeyStat } from '../stats/keystats';
+import { addStrokes, type DayTotals } from '../stats/totals';
 import type { ChunkStats } from '../stats/wpm';
 import type { Label, ShiftSide, Stroke } from '../typing/types';
 import { SplitDB } from './db';
@@ -75,6 +76,8 @@ export interface Repo {
   saveSettings(s: Settings): Promise<void>;
   strokeWriter: { push(r: StrokeRow): void; flush(): Promise<void> };
   listStrokes(sinceT?: number): Promise<StrokeRow[]>;
+  /** Counts per day, oldest first, up to the last keystroke written. Only keystrokes not counted before are read. */
+  loadTotals(): Promise<DayTotals[]>;
   loadKeyStats(): Promise<Map<string, KeyStat>>;
   saveKeyStats(s: KeyStat[]): Promise<void>;
   addChunk(c: ChunkRow): Promise<void>;
@@ -132,6 +135,18 @@ function dexieRepo(db: SplitDB): Repo {
     saveSettings: (s) => setKv('settings', s),
     strokeWriter: writer,
     listStrokes: (sinceT) => (sinceT === undefined ? db.strokes.toArray() : db.strokes.where('t').aboveOrEqual(sinceT).toArray()),
+    // one transaction, so two tabs cannot count the same keystroke twice
+    loadTotals: () =>
+      db.transaction('rw', db.strokes, db.totals, async () => {
+        const totals = await db.totals.toArray();
+        const upTo = totals.reduce((n, d) => Math.max(n, d.upTo), 0);
+        const rows = await db.strokes.where(':id').above(upTo).toArray();
+        if (!rows.length) return totals;
+        const next = addStrokes(totals, rows);
+        const before = new Set(totals);
+        await db.totals.bulkPut(next.filter((d) => !before.has(d)));
+        return next;
+      }),
     loadKeyStats: async () => new Map((await db.keyStats.toArray()).map((s) => [s.char, s])),
     saveKeyStats: async (s) => {
       await db.keyStats.bulkPut(s);
@@ -175,8 +190,9 @@ function dexieRepo(db: SplitDB): Repo {
     }),
     async importAll(data) {
       await writer.flush();
-      const tables = [db.kv, db.strokes, db.keyStats, db.chunks, db.lines, db.days, db.tests];
+      const tables = [db.kv, db.strokes, db.keyStats, db.chunks, db.lines, db.days, db.tests, db.totals];
       await db.transaction('rw', tables, async () => {
+        // the totals stay empty: the next Stats visit counts them from the file's keystrokes
         for (const t of tables) await t.clear();
         await db.kv.bulkAdd(data.kv);
         await db.strokes.bulkAdd(data.strokes);
@@ -215,6 +231,7 @@ function memoryRepo(): Repo {
     },
     strokeWriter: writer,
     listStrokes: async (sinceT) => strokes.filter((r) => sinceT === undefined || r.t >= sinceT),
+    loadTotals: async () => addStrokes([], strokes),
     loadKeyStats: async () => new Map(keyStats),
     saveKeyStats: async (s) => s.forEach((k) => keyStats.set(k.char, k)),
     addChunk: async (c) => {

@@ -4,6 +4,7 @@ import { testBoard } from '../test/board';
 import type { Label } from '../typing/types';
 import { confusionPairs, fingerTable, keyHeat, labelsByDay, wpmByDay } from './aggregate';
 import { addAttempt, type KeyStat } from './keystats';
+import { addStrokes, type DayTotals } from './totals';
 
 const board = testBoard();
 const DAY1 = new Date(2026, 11, 12, 10).getTime();
@@ -30,6 +31,9 @@ function row(expected: string, typed: string, opts: { label?: Label | null; t?: 
   };
 }
 
+/** The daily totals of some keystrokes, counted in one go. */
+const totals = (rows: StrokeRow[]): DayTotals[] => addStrokes([], rows);
+
 const rows: StrokeRow[] = [
   row('b', 'n', { label: 'wrong-hand' }),
   row('b', 'n', { label: 'wrong-hand' }),
@@ -44,20 +48,20 @@ const rows: StrokeRow[] = [
 
 describe('aggregate', () => {
   test('confusion pairs: spatial labels only, most frequent first', () => {
-    expect(confusionPairs(rows, 2)).toEqual([
+    expect(confusionPairs(totals(rows), 2)).toEqual([
       { expected: 'b', typed: 'n', count: 3 },
       { expected: 'x', typed: 'z', count: 1 },
     ]);
   });
   test('finger table: attempts, accuracy and speed per finger and hand', () => {
-    expect(fingerTable(rows, board).find((f) => f.finger === 'pinky' && f.hand === 'L')).toMatchObject({
+    expect(fingerTable(totals(rows), board).find((f) => f.finger === 'pinky' && f.hand === 'L')).toMatchObject({
       attempts: 4,
       accuracy: 0.75,
       wpm: 40,
     });
   });
   test('labels by day, with flags', () => {
-    const days = labelsByDay(rows);
+    const days = labelsByDay(totals(rows));
     expect(days.map((d) => d.date)).toEqual(['2026-12-12', '2026-12-13']);
     expect(days[0].counts['wrong-hand']).toBe(3);
     expect(days[0].counts.drift).toBe(1);
@@ -89,5 +93,5 @@ describe('aggregate', () => {
 });
 
 test('rollover is not a confusion pair', () => {
-  expect(confusionPairs([row('t', 'h', { label: 'rollover' })], 5)).toEqual([]);
+  expect(confusionPairs(totals([row('t', 'h', { label: 'rollover' })]), 5)).toEqual([]);
 });

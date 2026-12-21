@@ -3,14 +3,15 @@ import { useKeymap } from '../app/KeymapContext';
 import { Heading, Section } from '../app/Page';
 import { FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { BoardView } from '../board/BoardView';
-import type { ChunkRow, DayRow, Repo, StrokeRow } from '../db/repo';
+import type { ChunkRow, DayRow, Repo } from '../db/repo';
 import { localDate } from '../app/days';
 import { PracticeCalendar } from './PracticeCalendar';
 import { WordsSpace } from '../typing/TextView';
 import { LABEL_TEXT, type Label } from '../typing/types';
-import { confusionPairs, fingerTable, keyHeat, labelsByDay, wpmByDay, type DayCounts } from './aggregate';
+import { confusionPairs, fingerTable, keyHeat, labelsByDay, wpmByDay } from './aggregate';
 import { Bars, LineChart } from './charts';
 import type { KeyStat } from './keystats';
+import type { DayCounts, DayTotals } from './totals';
 
 export const HONESTY_LINE = 'Inferred from which key landed. The app cannot see your fingers.';
 
@@ -32,7 +33,7 @@ const COUNT_COLORS: [keyof DayCounts, string, string][] = [
 ];
 
 interface Data {
-  strokes: StrokeRow[];
+  totals: DayTotals[];
   chunks: ChunkRow[];
   keyStats: Map<string, KeyStat>;
   days: DayRow[];
@@ -49,8 +50,8 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
     let live = true;
     void (async () => {
       await repo.strokeWriter.flush();
-      const [strokes, chunks, keyStats, days] = await Promise.all([repo.listStrokes(), repo.listChunks(), repo.loadKeyStats(), repo.listDays()]);
-      if (live) setData({ strokes, chunks, keyStats, days });
+      const [totals, chunks, keyStats, days] = await Promise.all([repo.loadTotals(), repo.listChunks(), repo.loadKeyStats(), repo.listDays()]);
+      if (live) setData({ totals, chunks, keyStats, days });
     })();
     return () => {
       live = false;
@@ -61,9 +62,9 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
     if (!data) return null;
     return {
       heatmap: keyHeat(data.keyStats, board, heat),
-      fingers: fingerTable(data.strokes, board),
-      pairs: confusionPairs(data.strokes, TOP_PAIRS),
-      labels: labelsByDay(data.strokes),
+      fingers: fingerTable(data.totals, board),
+      pairs: confusionPairs(data.totals, TOP_PAIRS),
+      labels: labelsByDay(data.totals),
       wpm: wpmByDay(data.chunks),
       days: data.days,
     };

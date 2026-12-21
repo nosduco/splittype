@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { KeyStat } from '../stats/keystats';
+import type { DayTotals } from '../stats/totals';
 import type { ChunkRow, LineRow, StrokeRow, TestRow } from './repo';
 
 export class SplitDB extends Dexie {
@@ -10,6 +11,8 @@ export class SplitDB extends Dexie {
   lines!: Table<LineRow, number>;
   days!: Table<{ date: string; activeMs: number }, string>;
   tests!: Table<TestRow, number>;
+  /** Counted from `strokes` when Stats opens; never exported, since a file's keystrokes give them again. */
+  totals!: Table<DayTotals, string>;
 
   constructor(name: string) {
     super(name);
@@ -23,5 +26,6 @@ export class SplitDB extends Dexie {
     });
     // version 2 only adds a table: existing data is kept as it is
     this.version(2).stores({ tests: '++id, endedAt' });
+    this.version(3).stores({ totals: 'date' });
   }
 }

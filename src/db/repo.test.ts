@@ -135,6 +135,79 @@ describe('repo', () => {
     expect(Object.keys(await repo.exportAll()).sort()).toEqual(['chunks', 'days', 'keyStats', 'kv', 'lines', 'strokes', 'tests']);
   });
 
+  const attempts = async (r: Repo) => (await r.loadTotals()).reduce((n, d) => n + (d.chars.t?.attempts ?? 0), 0);
+  const practice = async (r: Repo, strokes: number) => {
+    for (let i = 0; i < strokes; i++) r.strokeWriter.push(row());
+    await r.strokeWriter.flush();
+  };
+
+  test('daily totals count every keystroke once, however often they are read', async () => {
+    const repo = await fresh();
+    expect(await repo.loadTotals()).toEqual([]);
+    await practice(repo, 3);
+    expect(await attempts(repo)).toBe(3);
+    expect(await attempts(repo)).toBe(3);
+    await practice(repo, 2);
+    expect(await attempts(repo)).toBe(5);
+  });
+
+  test('two tabs opening Stats at once do not count a keystroke twice', async () => {
+    const name = `test-tabs-${n++}`;
+    const [one, two] = [await openRepo(name), await openRepo(name)];
+    await practice(one, 4);
+    await Promise.all([one.loadTotals(), two.loadTotals()]);
+    expect(await attempts(two)).toBe(4);
+  });
+
+  test('keystrokes already counted are not read again', async () => {
+    const name = `test-reread-${n++}`;
+    const repo = await openRepo(name);
+    await practice(repo, 3);
+    await repo.loadTotals();
+    const raw = new Dexie(name);
+    await raw.open();
+    await raw.table('strokes').clear();
+    raw.close();
+    expect(await attempts(repo)).toBe(3);
+  });
+
+  test('an import counts the totals again from its own keystrokes', async () => {
+    const src = await fresh();
+    await practice(src, 2);
+    await src.loadTotals();
+    const data = await dataOf(src);
+    const repo = await fresh();
+    await practice(repo, 7);
+    await repo.loadTotals();
+    await repo.importAll(data);
+    expect(await attempts(repo)).toBe(2);
+    await practice(repo, 1);
+    expect(await attempts(repo)).toBe(3);
+  });
+
+  test('the memory repo has daily totals too', async () => {
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IndexedDB unavailable');
+    });
+    const repo = await fresh();
+    await practice(repo, 3);
+    expect(repo.persistent).toBe(false);
+    expect(await attempts(repo)).toBe(3);
+  });
+
+  test('a version 2 database keeps its keystrokes and counts them', async () => {
+    const name = `test-v2-${n++}`;
+    const old = new Dexie(name);
+    old.version(1).stores({ kv: 'key', strokes: '++id, t, sessionId', keyStats: 'char', chunks: '++id, endedAt, sessionId', lines: '++id, endedAt, sessionId', days: 'date' });
+    old.version(2).stores({ tests: '++id, endedAt' });
+    await old.table('strokes').bulkAdd([row(), row()]);
+    old.close();
+    const repo = await openRepo(name);
+    expect(repo.persistent).toBe(true);
+    expect(await repo.listStrokes()).toHaveLength(2);
+    expect(await attempts(repo)).toBe(2);
+  });
+
   test('tests are saved and listed newest first', async () => {
     const repo = await fresh();
     await repo.addTest(testRow(1));
