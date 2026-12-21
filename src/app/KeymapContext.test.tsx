@@ -284,6 +284,7 @@ test('a letter typing another letter in practice marks the layout as not US, onc
   const repo = await lotusUser();
   renderWith(repo, hid({}));
   await waitFor(() => expect(screen.getByTestId('trusted').textContent).toBe('true'));
+  await act(async () => {}); // the key listener attaches just after the page shows it
   act(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', key: 'a' }));
   });
