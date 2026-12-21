@@ -129,6 +129,18 @@ test('leaving mid-test saves no result and the timer does not fire', async () =>
   await vi.waitFor(async () => expect((await repo.listDays())[0]?.activeMs).toBeGreaterThan(0));
 });
 
+test('Shift+Tab leaves the test for the tabs instead of restarting it', async () => {
+  const repo = await openRepo(`timed-${dbn++}`);
+  const onRestart = vi.fn();
+  renderRun(repo, { kind: 'time', n: 15 }, { onRestart });
+  const e = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: true, cancelable: true });
+  act(() => {
+    window.dispatchEvent(e);
+  });
+  expect(onRestart).not.toHaveBeenCalled();
+  expect(e.defaultPrevented).toBe(false);
+});
+
 test('Tab before the first key saves nothing', async () => {
   const repo = await openRepo(`timed-${dbn++}`);
   const { unmount } = renderRun(repo, { kind: 'time', n: 15 });

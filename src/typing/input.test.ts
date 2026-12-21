@@ -43,6 +43,12 @@ test('shift side tracking and reset on blur', () => {
 
 test('consumed keys prevent default', () => {
   const { dispatch } = capture();
-  const codes: Record<string, string> = { ' ': 'Space', '/': 'Slash', "'": 'Quote', Tab: 'Tab', a: 'KeyA', Backspace: 'Backspace' };
+  const codes: Record<string, string> = { ' ': 'Space', '/': 'Slash', "'": 'Quote', a: 'KeyA', Backspace: 'Backspace' };
   for (const k of Object.keys(codes)) expect(dispatch({ key: k, code: codes[k] }).defaultPrevented).toBe(true);
+});
+
+test('Tab is left to the browser, so the keyboard alone can reach the tabs and Settings', () => {
+  const { dispatch } = capture();
+  expect(dispatch({ key: 'Tab', code: 'Tab' }).defaultPrevented).toBe(false);
+  expect(dispatch({ key: 'Tab', code: 'Tab', shiftKey: true }).defaultPrevented).toBe(false);
 });

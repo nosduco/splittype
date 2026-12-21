@@ -147,10 +147,10 @@ export function TimedRun({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engine, repo]);
 
-  // Tab starts another run in every phase
+  // Tab starts another run in every phase; Shift+Tab is left to the browser, to reach the tabs
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || e.shiftKey) return;
       e.preventDefault();
       restart.current();
     };

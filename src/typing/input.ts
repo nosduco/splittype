@@ -52,7 +52,7 @@ export function useKeyCapture(onStroke: (s: Stroke) => void, enabled: boolean): 
     const keydown = (e: KeyboardEvent) => {
       shift.down(e.code);
       const s = toStroke(e, shift, Date.now());
-      if (s || e.key === 'Tab') e.preventDefault();
+      if (s) e.preventDefault();
       if (s) handler.current(s);
     };
     const keyup = (e: KeyboardEvent) => shift.up(e.code);
