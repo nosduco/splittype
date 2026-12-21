@@ -2,6 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 const text = (path: string) => new TextDecoder().decode(readFileSync(path));
+
+/** A PNG's size from its header, after checking the signature. */
+function png(path: string): { width: number; height: number } {
+  const b = readFileSync(path);
+  expect([...b.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  return { width: v.getUint32(16), height: v.getUint32(20) };
+}
 const DESCRIPTION =
   'A typing trainer for split keyboards. It learns your board and retrains your fingers: each finger in its own column, pinkies included.';
 
@@ -54,4 +62,24 @@ test('agent and contributor docs are in place, the spec is not', () => {
   expect(readme).toContain('CONTRIBUTING.md');
   expect(readme).not.toContain('SPEC.md');
   expect(existsSync('SPEC.md')).toBe(false);
+});
+
+test('the icons are in place', () => {
+  const svg = text('public/favicon.svg');
+  expect(svg).toContain('viewBox="0 0 32 32"');
+  for (const color of ['#09090b', '#27272a', '#f4f4f5', '#fbbf24']) expect(svg).toContain(color);
+  // shapes only: an SVG favicon cannot load a web font, so a <text> would draw in whatever font the machine has
+  expect(svg).not.toContain('<text');
+  const ico = readFileSync('public/favicon.ico');
+  expect([...ico.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+  expect(ico[4] + ico[5] * 256).toBe(2);
+  expect(new Set([ico[6], ico[22]])).toEqual(new Set([16, 32]));
+  expect(png('public/apple-touch-icon.png')).toEqual({ width: 180, height: 180 });
+  const html = text('index.html');
+  expect(html).toContain('<link rel="icon" href="/favicon.ico" sizes="32x32" />');
+  expect(html).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml" />');
+  expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />');
+  const readme = text('README.md');
+  expect(readme).toContain('JetBrains Mono');
+  expect(readme).toContain('SIL Open Font License');
 });

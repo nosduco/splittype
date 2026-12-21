@@ -85,6 +85,7 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fi
 - [xz-decompress](https://www.npmjs.com/package/xz-decompress) (MIT) unpacks Vial keyboard definitions.
 - Board layouts in setup come live from [QMK's keyboard API](https://keyboards.qmk.fm); none are bundled.
 - GitHub mark and star icons from [Octicons](https://github.com/primer/octicons) (MIT).
+- The favicon's "s" is traced from [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License 1.1).
 
 ## License
 
