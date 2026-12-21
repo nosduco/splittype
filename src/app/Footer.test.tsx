@@ -2,10 +2,11 @@ import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { Footer } from './Footer';
 
-test('says how it was made, who made it, and where the privacy answer is', () => {
+test('one centered line: who made it, how, and where the privacy answer is', () => {
   render(<Footer onPrivacy={() => {}} />);
   const footer = screen.getByRole('contentinfo');
-  expect(footer.textContent).toBe('Made with  on a split keyboard© 2026 nosducoPrivacy');
+  expect(footer.textContent).toBe('© 2026 nosducoMade with  on a split keyboardPrivacy');
+  expect(footer.className).toContain('justify-center');
   expect(screen.getByRole('img', { name: 'love' })).toBeTruthy();
   const author = screen.getByRole('link', { name: 'nosduco' });
   expect(author.getAttribute('href')).toBe('https://github.com/nosduco');

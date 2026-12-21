@@ -13,38 +13,41 @@ function Heart() {
 const link = 'rounded text-zinc-400 hover:text-zinc-200';
 const newTab = { target: '_blank', rel: 'noopener noreferrer' };
 
+// on a phone the line breaks in two, where a divider would hang at an end
+const Divider = () => <span aria-hidden="true" className="h-3 w-px bg-zinc-700 max-sm:hidden" />;
+
 /**
- * One quiet line at the bottom of the window, or at the end of a longer page. Without `onPrivacy`
- * (setup steps that hold keys already set, which leaving would lose) Privacy opens a new tab.
+ * One quiet line in the middle of the bottom of the window, or at the end of a longer page. Without
+ * `onPrivacy` (setup steps that hold keys already set, which leaving would lose) Privacy opens a new tab.
  */
 export function Footer({ inert, onPrivacy }: { inert?: boolean; onPrivacy?(): void }) {
   return (
-    <footer inert={inert} className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-8 pb-4 text-xs text-dim max-sm:px-4">
+    <footer inert={inert} className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-8 pb-4 text-xs text-dim max-sm:px-4">
       <span>
-        Made with <Heart /> on a split keyboard
-      </span>
-      <span className="flex gap-4">
-        <span>
-          © 2026{' '}
-          <a href="https://github.com/nosduco" {...newTab} onClick={(e) => e.currentTarget.blur()} className={link}>
-            nosduco
-          </a>
-        </span>
-        <a
-          href={ABOUT_PATH + location.search + PRIVACY_HASH}
-          {...(onPrivacy ? {} : newTab)}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            // a new tab or window still opens the address as usual
-            if (!onPrivacy || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            onPrivacy();
-          }}
-          className={link}
-        >
-          Privacy
+        © 2026{' '}
+        <a href="https://github.com/nosduco" {...newTab} onClick={(e) => e.currentTarget.blur()} className={link}>
+          nosduco
         </a>
       </span>
+      <Divider />
+      <span className="max-sm:order-first max-sm:w-full max-sm:text-center">
+        Made with <Heart /> on a split keyboard
+      </span>
+      <Divider />
+      <a
+        href={ABOUT_PATH + location.search + PRIVACY_HASH}
+        {...(onPrivacy ? {} : newTab)}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          // a new tab or window still opens the address as usual
+          if (!onPrivacy || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onPrivacy();
+        }}
+        className={link}
+      >
+        Privacy
+      </a>
     </footer>
   );
 }
