@@ -67,7 +67,9 @@ export function BoardView({
   const svg = (
     <svg
       viewBox={`${-PAD} ${-PAD} ${maxX * U + 2 * PAD} ${maxY * U + 2 * PAD}`}
-      className="w-full max-w-4xl select-none"
+      // on a window too short for the whole board it shrinks, against the left edge, so the thumb keys stay in view
+      className="max-h-[max(14rem,calc(100svh-24rem))] w-full max-w-4xl select-none"
+      preserveAspectRatio="xMinYMin meet"
       role="img"
       aria-label="keyboard"
     >

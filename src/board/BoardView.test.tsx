@@ -68,3 +68,10 @@ test('a trusted layout has no such note', () => {
   setup({});
   expect(screen.queryByText(LETTERS_HIDDEN)).toBeNull();
 });
+
+test('on a short window the board shrinks to fit, from the left edge', () => {
+  const { container } = render(<BoardView board={testBoard()} next={null} statuses={new Map()} hesitating={false} visible heatmap={null} />);
+  const svg = container.querySelector('svg')!;
+  expect(svg.getAttribute('class')).toContain('100svh');
+  expect(svg.getAttribute('preserveAspectRatio')).toBe('xMinYMin meet');
+});
