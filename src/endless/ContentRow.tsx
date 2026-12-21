@@ -11,7 +11,7 @@ export function ContentRow({ value, onToggle }: { value: EndlessOptions; onToggl
           type="button"
           aria-label={label}
           aria-pressed={value[key]}
-          className={`rounded px-2 py-0.5 ${value[key] ? 'bg-zinc-800 text-amber-300' : 'text-zinc-500 hover:text-zinc-200'}`}
+          className={`rounded px-2 py-0.5 @max-[43.5rem]:px-1 ${value[key] ? 'bg-zinc-800 text-amber-300' : 'text-zinc-500 hover:text-zinc-200'}`}
           onClick={(e) => {
             // blur, so Space and Enter while typing never press it again
             e.currentTarget.blur();

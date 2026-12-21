@@ -21,7 +21,7 @@ export function TimedPanel({ tests, minAccuracy }: { tests: TestRow[]; minAccura
     });
   });
   return (
-    <aside className="w-80 shrink-0 space-y-4 text-sm">
+    <aside className="w-80 shrink-0 space-y-4 text-sm max-lg:w-full">
       <section className="space-y-1 rounded-lg border border-zinc-800 p-3">
         <h3 className="text-zinc-400">Bests</h3>
         {bests.length ? (

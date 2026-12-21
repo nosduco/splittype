@@ -59,3 +59,13 @@ test('the main slot is a size container for the text', () => {
   );
   expect(container.querySelector('[data-slot="main"]')!.className).toContain('@container');
 });
+
+test('below lg the side panel goes under the board', () => {
+  const { container } = render(
+    <PracticeFrame>
+      <FrameSlot area="panel" />
+    </PracticeFrame>,
+  );
+  expect(container.querySelector('[data-frame]')!.className).toContain("max-lg:[grid-template-areas:'top'_'message'_'main'_'panel']");
+  expect(container.querySelector('[data-slot="panel"]')!.className).toContain('max-lg:mt-10');
+});

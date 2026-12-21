@@ -18,7 +18,7 @@ export function browserDownload(filename: string, text: string): void {
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="grid grid-cols-[16rem_1fr] items-center gap-4 py-2">
+    <label className="grid grid-cols-[16rem_1fr] items-center gap-4 py-2 max-sm:grid-cols-[minmax(0,1fr)_auto]">
       <span>
         <span className="text-zinc-200">{label}</span>
         {hint && <span className="block text-xs text-zinc-500">{hint}</span>}

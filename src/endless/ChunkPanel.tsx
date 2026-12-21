@@ -36,7 +36,7 @@ export function ChunkPanel({
 }) {
   const trend = chunks.filter((c) => !c.partial).map((c) => c.netWpm).reverse();
   return (
-    <aside className="w-80 shrink-0 space-y-4 text-sm">
+    <aside className="w-80 shrink-0 space-y-4 text-sm max-lg:w-full">
       <section className="rounded-lg border border-zinc-800 p-3">
         <div className="flex justify-between text-zinc-400">
           <span>This chunk</span>

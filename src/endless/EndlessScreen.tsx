@@ -89,9 +89,11 @@ export function EndlessScreen({
   return (
     <PracticeFrame>
       <FrameSlot area="top">
-        <div className="flex w-full items-center justify-between">
-          <ModeRow mode={mode} onChoose={choose} />
-          <ContentRow value={content} onToggle={toggle} />
+        <div className="@container w-full">
+          <div className="flex flex-wrap items-center justify-between gap-y-1">
+            <ModeRow mode={mode} onChoose={choose} />
+            <ContentRow value={content} onToggle={toggle} />
+          </div>
         </div>
       </FrameSlot>
       {mode === null ? (

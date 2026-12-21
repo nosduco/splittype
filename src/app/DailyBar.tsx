@@ -11,8 +11,8 @@ export function DailyBar({
   const todayMin = Math.floor((days.find((d) => d.date === today)?.activeMs ?? 0) / 60000);
   const done = todayMin >= targetMin;
   return (
-    <div className="flex items-center gap-3 text-xs" title="Minutes practiced today against your daily target. Days practiced are on the Stats tab.">
-      <span className={done ? 'text-emerald-300' : 'text-zinc-300'}>
+    <div className="flex items-center gap-3 text-xs max-[27rem]:hidden" title="Minutes practiced today against your daily target. Days practiced are on the Stats tab.">
+      <span className={`max-lg:whitespace-nowrap ${done ? 'text-emerald-300' : 'text-zinc-300'}`}>
         Today {todayMin} / {targetMin} min
       </span>
       <div
@@ -21,11 +21,11 @@ export function DailyBar({
         aria-valuemin={0}
         aria-valuemax={targetMin}
         aria-valuenow={Math.min(todayMin, targetMin)}
-        className="h-1 w-20 overflow-hidden rounded bg-zinc-800"
+        className="h-1 w-20 overflow-hidden rounded bg-zinc-800 max-sm:hidden"
       >
         <div className={`h-full ${done ? 'bg-emerald-400' : 'bg-emerald-700'}`} style={{ width: `${Math.min(100, (todayMin / targetMin) * 100)}%` }} />
       </div>
-      {done && <span className="text-emerald-400/80">Daily target reached. Stopping here helps it stick.</span>}
+      {done && <span className="text-emerald-400/80 max-lg:hidden">Daily target reached. Stopping here helps it stick.</span>}
     </div>
   );
 }

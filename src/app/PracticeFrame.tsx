@@ -6,13 +6,14 @@ export type FrameArea = 'top' | 'message' | 'main' | 'panel';
  * One frame for every practice screen, so the words and the board sit on the same spot in
  * Lessons, Endless and timed tests: a top line, a message line right above the words, the
  * words and board, and a side panel. The first two rows have fixed heights, so nothing that
- * appears in them pushes the words.
+ * appears in them pushes the words. Below lg there is no room for the words beside the panel, so
+ * the panel goes under the board; on the smallest windows the top line is two lines tall on every tab.
  */
 export function PracticeFrame({ children }: { children: ReactNode }) {
   return (
     <div
       data-frame
-      className="mx-auto grid max-w-[78.5rem] grid-cols-[minmax(0,1fr)_20rem] grid-rows-[2rem_2.5rem_auto] gap-x-10 [grid-template-areas:'top_panel'_'message_panel'_'main_panel']"
+      className="mx-auto grid max-w-[78.5rem] grid-cols-[minmax(0,1fr)_20rem] grid-rows-[2rem_2.5rem_auto] gap-x-10 [grid-template-areas:'top_panel'_'message_panel'_'main_panel'] max-lg:max-w-4xl max-lg:grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[2rem_2.5rem_auto_auto] max-lg:[grid-template-areas:'top'_'message'_'main'_'panel'] max-[41rem]:grid-rows-[4rem_2.5rem_auto_auto]"
     >
       {children}
     </div>
@@ -23,7 +24,7 @@ const SLOT_CLASS: Record<FrameArea, string> = {
   top: 'flex min-w-0 items-center motion-safe:animate-fade-in',
   message: 'flex h-10 min-w-0 items-center overflow-hidden',
   main: '@container min-w-0 space-y-10 pt-4',
-  panel: 'min-w-0 motion-safe:animate-fade-in',
+  panel: 'min-w-0 motion-safe:animate-fade-in max-lg:mt-10',
 };
 
 export function FrameSlot({ area, children }: { area: FrameArea; children?: ReactNode }) {

@@ -387,3 +387,13 @@ test('no card over How it works', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Start practicing' }));
   expect(await screen.findByRole('dialog', { name: 'How lessons work' })).toBeTruthy();
 });
+
+test('on a small window the tabs go on their own line and the minutes shrink before they go', async () => {
+  await skipToPractice('app-small-window');
+  const header = document.querySelector('header')!;
+  expect(header.className).toContain('max-[50rem]:flex-wrap');
+  expect(header.querySelector('nav')!.className).toContain('max-[50rem]:order-last');
+  const bar = within(header).getByRole('progressbar');
+  expect(bar.className).toContain('max-sm:hidden');
+  expect(bar.parentElement!.className).toContain('max-[27rem]:hidden');
+});

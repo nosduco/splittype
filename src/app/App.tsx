@@ -95,7 +95,7 @@ function Shell({
           {/* later steps hold keys already set, which opening the page would lose */}
           {((needsSetup && firstStep) || about) && <HelpButton current={about} onOpen={openAbout} />}
         </TopBar>
-        <main className="px-8 py-6">
+        <main className="px-8 py-6 max-sm:px-4">
           {about ? (
             <AboutPage onStart={leaveAbout} />
           ) : (
@@ -135,7 +135,7 @@ function Shell({
       <TopBar
         inert={welcome}
         nav={
-          <nav className="relative flex gap-1">
+          <nav className="relative flex gap-1 max-[50rem]:order-last max-[50rem]:w-full">
             {pill && (
               <span
                 aria-hidden="true"
@@ -169,11 +169,11 @@ function Shell({
         <SettingsCog current={tab === 'settings' && !about} onOpen={() => open('settings')} />
       </TopBar>
       {!repo.persistent && (
-        <div className="bg-amber-950/60 px-8 py-1 text-xs text-amber-200">
+        <div className="bg-amber-950/60 px-8 py-1 max-sm:px-4 text-xs text-amber-200">
           Storage unavailable: progress from this visit will not be saved.
         </div>
       )}
-      <main inert={welcome} className="px-8 py-6">
+      <main inert={welcome} className="px-8 py-6 max-sm:px-4">
         {about ? (
           <AboutPage onStart={leaveAbout} />
         ) : (

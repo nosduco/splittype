@@ -152,7 +152,7 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
       </FrameSlot>
       <FrameSlot area="panel">
         {derived && (
-          <div className="space-y-10">
+          <div className="grid gap-10 sm:max-lg:grid-cols-2">
             <Section title="Per finger">
               <table className="text-sm">
                 <thead className="text-left text-xs text-zinc-500">

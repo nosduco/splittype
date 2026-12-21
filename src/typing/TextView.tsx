@@ -57,14 +57,16 @@ export function describeResult(r: StrokeResult | null): string | null {
 const LINE_CHARS = 54;
 const VISIBLE_LINES = 3;
 
-// the size follows the column (60ch of mono is about 36em), at most text-2xl, so a full line fits beside the side panel
-const WORDS = 'font-mono text-[length:clamp(1rem,calc(100cqw/36),1.5rem)] leading-relaxed';
+// the size follows the column (60ch of mono is about 36em), at most text-2xl, so a full line always fits
+const WORDS = 'font-mono text-[length:clamp(0.5rem,calc(100cqw/36),1.5rem)] leading-relaxed';
+// always three lines tall (leading-relaxed is 1.625); on the smallest windows, as tall as the calendar Stats puts here
+const LINES_HEIGHT = `max(4.5rem, ${VISIBLE_LINES * 1.625}em)`;
 
 /** The space the words take, for a screen without them: what comes under it lands where the practice screens have it. */
 export function WordsSpace({ children }: { children?: ReactNode }) {
   return (
     // the error line (h-6 mb-3) and the lines of words, as TextView lays them out
-    <div data-words-space className={WORDS} style={{ height: `calc(2.25rem + ${VISIBLE_LINES * 1.625}em)` }}>
+    <div data-words-space className={WORDS} style={{ height: `calc(2.25rem + ${LINES_HEIGHT})` }}>
       <div className="font-sans text-base">{children}</div>
     </div>
   );
@@ -88,8 +90,8 @@ export function TextView({ view }: { view: EngineView; mode: 'free' | 'stop' }) 
       <div className="h-6 mb-3 text-sm text-amber-300/90" aria-live="polite" data-testid="error-label">
         {note}
       </div>
-      {/* always three lines tall (leading-relaxed is 1.625), so a short lesson line leaves the board where Endless has it */}
-      <div className="max-w-[60ch]" style={{ minHeight: `${VISIBLE_LINES * 1.625}em` }}>
+      {/* a fixed height, so a short lesson line leaves the board where Endless has it */}
+      <div className="max-w-[60ch]" style={{ minHeight: LINES_HEIGHT }}>
         {lines.map((idxs) => (
           <div key={idxs[0]} data-testid="text-line" className="whitespace-nowrap">
             {idxs.map((i) => {
