@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { HOME_TITLE } from './pages';
+import type { Plugin } from 'vite';
+import config from '../../vite.config';
+import { HOME_TITLE, aboutHtml } from './pages';
 
 const text = (path: string) => new TextDecoder().decode(readFileSync(path));
 
@@ -34,6 +36,24 @@ test('Cloudflare answers made-up addresses with a 404 page', () => {
   expect(page).not.toContain('<script');
 });
 
+// live /about is this file; without the plugin the 404 page would answer there
+test('the build writes about.html from the built index.html', () => {
+  const plugins = (config.plugins as unknown[]).flat(Infinity) as Plugin[];
+  const plugin = plugins.find((p) => p?.name === 'about-page');
+  const emitted: unknown[] = [];
+  const context = {
+    emitFile: (file: unknown) => emitted.push(file),
+    error: (message: string) => {
+      throw new Error(message);
+    },
+  };
+  const generateBundle = plugin?.generateBundle as ((this: typeof context, options: object, bundle: object) => void) | undefined;
+  const index = text('index.html');
+  generateBundle?.call(context, {}, { 'index.html': { type: 'asset', source: index } });
+  expect(emitted).toEqual([{ type: 'asset', fileName: 'about.html', source: aboutHtml(index) }]);
+  expect(() => generateBundle?.call(context, {}, {})).toThrow(/index\.html/);
+});
+
 test('robots.txt and the sitemap are in place', () => {
   const robots = text('public/robots.txt');
   expect(robots).toContain('User-agent: *');
@@ -63,6 +83,9 @@ test('the repo has a README and an MIT license', () => {
   expect(readme).toContain('https://splittype.app');
   expect(readme).toContain('docs/screenshot.png');
   expect(readme).toContain('LICENSE');
+  // the Deploying section describes the routing in wrangler.jsonc
+  expect(readme).not.toContain('answered with the app');
+  expect(readme).toContain('`404.html`');
   expect(JSON.parse(text('package.json')).license).toBe('MIT');
 });
 

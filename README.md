@@ -73,7 +73,7 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest with Tes
 
 ## Deploying
 
-The site is static files on Cloudflare Workers (`wrangler.jsonc`). Cloudflare builds and deploys every push to `main`. Unknown paths such as `/about` are answered with the app.
+The site is static files on Cloudflare Workers (`wrangler.jsonc`). Cloudflare builds and deploys every push to `main`. The How it works page at `/about` is `about.html`, which the build writes from `index.html`; any other unknown path gets `404.html`.
 
 ## Contributing
 
