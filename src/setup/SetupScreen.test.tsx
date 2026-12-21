@@ -10,7 +10,7 @@ import { profileFromQmk, QmkError } from '../board/qmk';
 import { BOARD_LOST } from '../board/webhid';
 import type { ViaDevice, ViaMatch } from '../board/via';
 import { cloneKeymap, fixtureKeymap } from '../test/board';
-import { CHANGE_SHAPE, CHECK_TEXT, LAYOUT_WARNING, PANEL_PRESS, PRESS_INSTEAD, REPICK, SetupScreen, SPACE_HINT, SPACE_PROMPT, TYPES_NOTHING } from './SetupScreen';
+import { CHANGE_SHAPE, CHECK_TEXT, LAYOUT_WARNING, PANEL_PRESS, PRESS_INSTEAD, REPICK, SetupScreen, SHAPE_PROMPT, SPACE_HINT, SPACE_PROMPT, TYPES_NOTHING } from './SetupScreen';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -735,4 +735,49 @@ test('after a full press pass the check step does not offer pressing again', () 
   expect(screen.getByText(CHECK_TEXT)).toBeTruthy();
   expect(screen.queryByText(PRESS_INSTEAD)).toBeNull();
   expect(screen.getByText(CHANGE_SHAPE)).toBeTruthy();
+});
+
+describe('the steps that draw the board use the practice frame', () => {
+  const inSlot = (area: string, el: Element) => !!document.querySelector(`[data-frame] > [data-slot="${area}"]`)?.contains(el);
+  const keyboard = () => screen.getByRole('img', { name: 'keyboard' });
+  const inWords = (el: Element) => !!document.querySelector('[data-words-space]')?.contains(el);
+
+  test('the instruction takes the place of the words and the board is under it', () => {
+    render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    expect(document.querySelector('[data-frame]')).toBeNull();
+    fireEvent.click(screen.getByText(TO_SHAPES));
+    expect(inSlot('top', screen.getByRole('heading', { name: 'Set up your board' }))).toBe(true);
+    expect(inSlot('main', keyboard())).toBe(true);
+    expect(inWords(screen.getByText(SHAPE_PROMPT))).toBe(true);
+    expect(inSlot('panel', screen.getByRole('radio', { name: 'Columns + number row' }))).toBe(true);
+    fireEvent.click(screen.getByText('Next'));
+    expect(inSlot('main', keyboard())).toBe(true);
+    expect(inWords(screen.getByText(SPACE_PROMPT))).toBe(true);
+    fireEvent.click(screen.getByText(PRESS_INSTEAD));
+    expect(inWords(screen.getByText(/^Press the lit key/))).toBe(true);
+  });
+
+  test('the side panel names the board and how to change it', () => {
+    render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    fireEvent.click(screen.getByText(TO_SHAPES));
+    fireEvent.click(screen.getByText('Next'));
+    expect(inSlot('panel', screen.getByText('Columns + number row'))).toBe(true);
+    expect(inSlot('panel', screen.getByText(CHANGE_SHAPE))).toBe(true);
+  });
+
+  test('the finger names sit above the board, and become buttons for the key being fixed', () => {
+    const { container } = render(<SetupScreen catalog={fixtureCatalog()} onDone={() => {}} />);
+    fireEvent.click(screen.getByText(TO_SHAPES));
+    fireEvent.click(screen.getByText('Next'));
+    const names = () => [...screen.getByLabelText('fingers').children].map((el) => el.textContent);
+    expect(names()).toEqual(['Pinky', 'Ring', 'Middle', 'Index', 'Thumb']);
+    expect(screen.queryByRole('button', { name: 'Pinky' })).toBeNull();
+    fireEvent.click(container.querySelector('[data-highlight="true"]')!);
+    fireEvent.click(container.querySelector('[data-key-id]')!);
+    // the instruction changes in place: one thing to do at a time
+    expect(inWords(screen.getByText(PANEL_PRESS))).toBe(true);
+    expect(screen.queryByText(CHECK_TEXT)).toBeNull();
+    expect(names()).toEqual(['Pinky', 'Ring', 'Middle', 'Index', 'Thumb']);
+    expect(screen.getByRole('button', { name: 'Pinky' }).getAttribute('aria-pressed')).toBe('true');
+  });
 });

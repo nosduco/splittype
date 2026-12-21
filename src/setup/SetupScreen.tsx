@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BoardView } from '../board/BoardView';
+import { BoardView, FINGER_COLOR } from '../board/BoardView';
 import type { Finger } from '../board/geometry';
 import { charOfKey, shiftKeys, type Board, type KeymapData } from '../board/keymap';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
@@ -14,15 +14,22 @@ import { PRESS_INSTEAD, ViaStep, type Picked, type ViaReady } from './ViaStep';
 import type { PendingVia } from '../app/KeymapContext';
 import type { ViaMatch } from '../board/via';
 import { ABOUT_PATH } from '../app/pages';
+import { Heading, Section } from '../app/Page';
+import { FrameSlot, PracticeFrame } from '../app/PracticeFrame';
+import { SOURCE_TEXT } from '../settings/SettingsScreen';
+import { WordsSpace } from '../typing/TextView';
 
 type Step = 'start' | 'via' | 'shape' | 'space' | 'press' | 'fingers';
 
 export const VIA_WRONG = 'Wrong board? Find it again';
 export const REPICK = 'Pick a different board';
 export const CHANGE_SHAPE = 'Change the shape';
+export const SHAPE_PROMPT = 'Pick the shape closest to your board.';
+export const SHAPE_HINT = 'Keys your shape does not draw are not coached.';
 export const SPACE_PROMPT = 'Which key is your Space? Click it on the board below.';
 export const SPACE_HINT = 'The other keys are guessed from where they usually sit. You can fix any of them next.';
 export { PRESS_INSTEAD } from './ViaStep';
+export const FINGERS_TEXT = 'Check the fingers. Click a key to change its finger.';
 export const CHECK_TEXT = 'Check the keys and their finger colors. Click any key that looks wrong to fix it.';
 export const PANEL_PRESS = 'Press the key it should type';
 export const TYPES_NOTHING = 'Types nothing';
@@ -283,251 +290,158 @@ export function SetupScreen({
 
   const columnShape = params.kind !== 'row-split';
   const button = 'rounded border border-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:border-zinc-500';
+  const option = 'flex items-center justify-between gap-4 text-zinc-300';
+  const field = 'w-16 rounded border border-zinc-800 bg-zinc-900 px-2 py-1';
   // the one button that moves the person on: the eye lands on it after the instruction
   const primary = 'rounded bg-amber-400 px-3 py-1 text-sm font-medium text-zinc-950 hover:bg-amber-300';
 
-  // choosing a board is a short form, so it sits in a card; the later steps draw the board and need the width
-  const card = step === 'start' || step === 'via';
+  const cancel = onCancel && (
+    <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>
+      Cancel
+    </button>
+  );
+  const title = <h1 className="text-lg text-zinc-100">Set up your board</h1>;
 
-  return (
-    <div
-      className={
-        card
-          ? 'mx-auto mt-[8vh] w-full max-w-lg space-y-5 rounded-md border border-zinc-800 bg-zinc-900 px-6 py-5 shadow-lg motion-safe:animate-fade-in'
-          : 'mx-auto max-w-4xl space-y-6'
-      }
-    >
-      <h1 className="text-lg text-zinc-100">Set up your board</h1>
-      {step === 'start' && onAbout && (
-        <p className="text-sm leading-relaxed text-zinc-400">
-          A typing trainer for split keyboards. It shows your own board and teaches the keys a few at a time.{' '}
-          <a
-            href={ABOUT_PATH + location.search}
-            className="text-zinc-200 underline hover:text-zinc-100"
-            onClick={(e) => {
-              // a new tab or window still opens the address as usual
-              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-              e.preventDefault();
-              onAbout();
-            }}
-          >
-            How splittype works
-          </a>
-        </p>
-      )}
-
-      {step === 'start' && (
-        <StartStep
-          catalog={catalog}
-          onConnect={onConnect}
-          connectError={connectError}
-          onPick={pickBoard}
-          pickError={pickError}
-          onShapes={toShapes}
-          onSkip={onSkip}
-        />
-      )}
-
-      {step === 'via' && via && viaMatch && (
-        <ViaStep
-          key={viaMatch.n}
-          via={via}
-          match={viaMatch.match}
-          catalog={catalog}
-          onReady={viaReady}
-          onPress={(p) => drawPicked(p, 'press')}
-          onShapes={toShapes}
-        />
-      )}
-
-      {step === 'shape' && (
-        <section className="space-y-4">
-          <div className="space-y-2">
-            {(Object.keys(SHAPES) as ShapeKind[]).map((kind) => (
-              <div key={kind} className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="shape"
-                  aria-label={SHAPES[kind].title}
-                  checked={params.kind === kind}
-                  onChange={() => reshape(SHAPES[kind].defaults)}
-                  className="accent-amber-400"
-                />
-                <span className="text-zinc-200">{SHAPES[kind].title}</span>
-                <span className="text-xs text-zinc-500">e.g. {SHAPES[kind].examples}</span>
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-6 text-sm text-zinc-300">
-            {columnShape && (
-              <span className="flex items-center gap-2">
-                Columns per hand
-                <select
-                  aria-label="Columns per hand"
-                  value={params.columns}
-                  onChange={(e) => reshape({ ...params, columns: Number(e.target.value) as 5 | 6 | 7 })}
-                  className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
-                >
-                  {[5, 6, 7].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            )}
-            <span className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                aria-label="Number row"
-                checked={params.numberRow}
-                onChange={(e) => reshape({ ...params, numberRow: e.target.checked })}
-                className="accent-amber-400"
-              />
-              Number row
-            </span>
-            {columnShape && (
-              <span className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  aria-label="Extra bottom row"
-                  checked={params.extraBottomRow}
-                  onChange={(e) => reshape({ ...params, extraBottomRow: e.target.checked })}
-                  className="accent-amber-400"
-                />
-                Extra bottom row
-              </span>
-            )}
-            <span className="flex items-center gap-2">
-              Thumb keys per hand
-              <input
-                type="number"
-                aria-label="Thumb keys per hand"
-                min={1}
-                max={6}
-                value={params.thumbs}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  if (Number.isInteger(n) && n >= 1 && n <= 6) reshape({ ...params, thumbs: n });
-                }}
-                className="w-16 rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
-              />
-            </span>
-          </div>
-          <p className="text-xs text-zinc-500">Keys your shape does not draw are not coached.</p>
-        </section>
-      )}
-
-      {(step === 'space' || step === 'press') && layouts.length > 1 && picked && (
-        <label className="flex items-center gap-2 text-sm text-zinc-300">
-          Layout
-          <select
-            aria-label="Layout"
-            value={picked.layout}
-            onChange={(e) => drawPicked({ ...picked, layout: e.target.value }, step === 'press' ? 'press' : 'space')}
-            className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
-          >
-            {layouts.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      {step === 'space' && (
-        <div className="space-y-1">
-          <p className="text-base font-medium text-amber-300">{SPACE_PROMPT}</p>
-          <p className="text-xs text-zinc-500">{SPACE_HINT}</p>
-        </div>
-      )}
-
-      {step === 'press' && (
-        <div className="space-y-1">
-          <p className="text-zinc-200">
-            Press the lit key ({pos + 1} of {order.length})
+  // choosing a board is a short form, so it sits in a card
+  if (step === 'start' || step === 'via')
+    return (
+      <div className="mx-auto mt-[8vh] w-full max-w-lg space-y-5 rounded-md border border-zinc-800 bg-zinc-900 px-6 py-5 shadow-lg motion-safe:animate-fade-in">
+        {title}
+        {step === 'start' && onAbout && (
+          <p className="text-sm leading-relaxed text-zinc-400">
+            A typing trainer for split keyboards. It shows your own board and teaches the keys a few at a time.{' '}
+            <a
+              href={ABOUT_PATH + location.search}
+              className="text-zinc-200 underline hover:text-zinc-100"
+              onClick={(e) => {
+                // a new tab or window still opens the address as usual
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                onAbout();
+              }}
+            >
+              How splittype works
+            </a>
           </p>
-          {thumbText && <p className="text-amber-300">{thumbText}</p>}
-          <p className="text-xs text-zinc-500">{SILENT_KEYS}</p>
+        )}
+
+        {step === 'start' && (
+          <StartStep
+            catalog={catalog}
+            onConnect={onConnect}
+            connectError={connectError}
+            onPick={pickBoard}
+            pickError={pickError}
+            onShapes={toShapes}
+            onSkip={onSkip}
+          />
+        )}
+
+        {step === 'via' && via && viaMatch && (
+          <ViaStep
+            key={viaMatch.n}
+            via={via}
+            match={viaMatch.match}
+            catalog={catalog}
+            onReady={viaReady}
+            onPress={(p) => drawPicked(p, 'press')}
+            onShapes={toShapes}
+          />
+        )}
+
+        {cancel}
+      </div>
+    );
+
+  // one instruction at a time, where the practice screens have the words
+  const fixing = step === 'fingers' && selectedKey !== undefined;
+  const [prompt, hint] =
+    step === 'shape'
+      ? [SHAPE_PROMPT, SHAPE_HINT]
+      : step === 'space'
+        ? [SPACE_PROMPT, SPACE_HINT]
+        : step === 'press'
+          ? [`Press the lit key (${pos + 1} of ${order.length})`, SILENT_KEYS]
+          : [fixing ? PANEL_PRESS : byHand ? CHECK_TEXT : FINGERS_TEXT, null];
+
+  const layoutPick = viaRead
+    ? { value: viaRead.layout, all: viaLayouts, pick: viaLayout }
+    : picked && step !== 'fingers'
+      ? { value: picked.layout, all: layouts, pick: (layout: string) => drawPicked({ ...picked, layout }, step === 'press' ? 'press' : 'space') }
+      : null;
+  const known = initial ?? viaRead?.meta;
+
+  // the frame the practice screens use, so the board is already where the first lesson has it
+  return (
+    <PracticeFrame panelFirst={step === 'shape'}>
+      <FrameSlot area="top">{title}</FrameSlot>
+      <FrameSlot area="main">
+        <div>
+          <div className={step === 'shape' ? 'max-lg:hidden' : undefined}>
+            <WordsSpace>
+              {/* the first line of words starts this far down */}
+              <div className="space-y-2 pt-9 @max-xl:pt-0">
+                <p className="text-[length:clamp(1rem,2.4cqw,1.25rem)] font-medium leading-normal text-amber-300">{prompt}</p>
+                {step === 'press' && thumbText && <p className="text-sm text-zinc-200">{thumbText}</p>}
+                {hint && <p className="text-sm text-zinc-500">{hint}</p>}
+                {fixing && (
+                  <div className="flex gap-3 pt-1">
+                    <button type="button" className={button} onClick={() => setSelectedCode(0, true)}>
+                      {TYPES_NOTHING}
+                    </button>
+                    <button type="button" className={button} onClick={() => setSelected(null)}>
+                      Done
+                    </button>
+                  </div>
+                )}
+              </div>
+            </WordsSpace>
+          </div>
+          {/* as tall as the gap between the words and the board */}
+          <div className="flex h-10 items-center gap-4">
+            <div className="@max-lg:hidden">
+              <Heading>Fingers</Heading>
+            </div>
+            <div aria-label="fingers" className="flex gap-1 text-xs">
+              {FINGER_NAMES.map(([finger, name]) => {
+                const dot = <span className="h-2 w-2 rounded-sm" style={{ background: FINGER_COLOR[finger] }} />;
+                const look = 'flex items-center gap-1.5 rounded px-2 py-0.5';
+                if (!fixing)
+                  return (
+                    <span key={finger} className={`${look} text-zinc-400`}>
+                      {dot}
+                      {name}
+                    </span>
+                  );
+                const on = selectedKey.finger === finger;
+                return (
+                  <button
+                    key={finger}
+                    type="button"
+                    aria-pressed={on}
+                    className={`${look} ${on ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-900 text-zinc-300 hover:text-zinc-100'}`}
+                    onClick={() => setKeys((ks) => ks.map((k) => (k.id === selectedKey.id ? { ...k, finger } : k)))}
+                  >
+                    {dot}
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <BoardView
+            board={board}
+            next={next}
+            statuses={new Map()}
+            hesitating={false}
+            visible
+            heatmap={null}
+            onKeyClick={step === 'fingers' ? (byHand ? setSelected : cycleFinger) : step === 'press' ? skipIfLit : step === 'space' ? chooseSpace : undefined}
+            alsoLit={step === 'space' ? thumbIds : undefined}
+          />
         </div>
-      )}
 
-      {step === 'fingers' && (
-        // amber marks the instruction to follow now; an open panel takes that over
-        <p className={selectedKey ? 'text-zinc-400' : 'text-base font-medium text-amber-300'}>
-          {byHand ? CHECK_TEXT : 'Check the fingers. Click a key to change its finger.'}
-        </p>
-      )}
-      {step === 'fingers' && selectedKey && (
-        <div className="flex flex-wrap items-center gap-3 rounded border border-zinc-800 p-3 text-sm">
-          <span className="text-amber-300">{PANEL_PRESS}</span>
-          <button type="button" className={button} onClick={() => setSelectedCode(0, true)}>
-            {TYPES_NOTHING}
-          </button>
-          <span className="flex items-center gap-1">
-            {FINGER_NAMES.map(([finger, name]) => (
-              <button
-                key={finger}
-                type="button"
-                aria-pressed={selectedKey.finger === finger}
-                className={`rounded px-2 py-1 ${selectedKey.finger === finger ? 'bg-amber-400 text-zinc-950' : 'text-zinc-300 hover:text-zinc-100'}`}
-                onClick={() => setKeys((ks) => ks.map((k) => (k.id === selectedKey.id ? { ...k, finger } : k)))}
-              >
-                {name}
-              </button>
-            ))}
-          </span>
-          <button type="button" className={button} onClick={() => setSelected(null)}>
-            Done
-          </button>
-        </div>
-      )}
-      {step === 'fingers' && viaRead && (
-        <div className="flex items-center gap-6 text-sm">
-          {viaLayouts.length > 1 && (
-            <label className="flex items-center gap-2 text-zinc-300">
-              Layout
-              <select
-                aria-label="Layout"
-                value={viaRead.layout}
-                onChange={(e) => viaLayout(e.target.value)}
-                className="rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
-              >
-                {viaLayouts.map((l) => (
-                  <option key={l} value={l}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button type="button" onClick={wrongBoard} className="text-zinc-400 hover:text-zinc-200">
-            {VIA_WRONG}
-          </button>
-        </div>
-      )}
-
-      {mismatch && step !== 'shape' && <p className="text-sm text-amber-300">{LAYOUT_WARNING}</p>}
-      {missing.length > 0 && (
-        <p className="text-sm text-amber-300">Not found: {missing.join(', ')}. Those letters will not be highlighted or coached.</p>
-      )}
-
-      {step !== 'start' && step !== 'via' && (
-        <BoardView
-          board={board}
-          next={next}
-          statuses={new Map()}
-          hesitating={false}
-          visible
-          heatmap={null}
-          onKeyClick={step === 'fingers' ? (byHand ? setSelected : cycleFinger) : step === 'press' ? skipIfLit : step === 'space' ? chooseSpace : undefined}
-          alsoLit={step === 'space' ? thumbIds : undefined}
-        />
-      )}
-
-      {(!card || onCancel) && (
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {step === 'shape' && (
             <>
               <button type="button" className={button} onClick={repick}>
@@ -553,25 +467,6 @@ export function SetupScreen({
               <button type="button" className={button} onClick={back}>
                 Back
               </button>
-              {picked ? (
-                <button type="button" className={button} onClick={repick}>
-                  {REPICK}
-                </button>
-              ) : (
-                <button type="button" className={button} onClick={toShapes}>
-                  {CHANGE_SHAPE}
-                </button>
-              )}
-            </>
-          )}
-          {step === 'space' && (
-            <>
-              <button type="button" className={button} onClick={pressInstead}>
-                {PRESS_INSTEAD}
-              </button>
-              <button type="button" className={button} onClick={picked ? repick : toShapes}>
-                {picked ? REPICK : CHANGE_SHAPE}
-              </button>
             </>
           )}
           {step === 'fingers' && (
@@ -579,25 +474,135 @@ export function SetupScreen({
               Looks right
             </button>
           )}
-          {step === 'fingers' && byHand && (
-            <>
-              {guessed && (
-                <button type="button" className={button} onClick={pressInstead}>
-                  {PRESS_INSTEAD}
-                </button>
-              )}
-              <button type="button" className={button} onClick={picked ? repick : toShapes}>
-                {picked ? REPICK : CHANGE_SHAPE}
-              </button>
-            </>
-          )}
-          {onCancel && (
-            <button type="button" className="px-3 py-1 text-sm text-zinc-500 hover:text-zinc-300" onClick={onCancel}>
-              Cancel
+          {(step === 'space' || (step === 'fingers' && byHand && guessed)) && (
+            <button type="button" className={button} onClick={pressInstead}>
+              {PRESS_INSTEAD}
             </button>
           )}
+          {cancel}
         </div>
-      )}
-    </div>
+      </FrameSlot>
+      <FrameSlot area="panel">
+        <div className="grid gap-10 text-sm sm:max-lg:grid-cols-2">
+          {step === 'shape' ? (
+            <>
+              <Section title="Shape">
+                {(Object.keys(SHAPES) as ShapeKind[]).map((kind) => (
+                  <label key={kind} className="flex items-start gap-3">
+                    <input
+                      type="radio"
+                      name="shape"
+                      aria-label={SHAPES[kind].title}
+                      checked={params.kind === kind}
+                      onChange={() => reshape(SHAPES[kind].defaults)}
+                      className="mt-1 accent-amber-400"
+                    />
+                    <span>
+                      <span className="text-zinc-200">{SHAPES[kind].title}</span>
+                      <span className="block text-xs text-zinc-500">{SHAPES[kind].examples}</span>
+                    </span>
+                  </label>
+                ))}
+              </Section>
+              <Section title="Keys">
+                {columnShape && (
+                  <label className={option}>
+                    Columns per hand
+                    <select
+                      aria-label="Columns per hand"
+                      value={params.columns}
+                      onChange={(e) => reshape({ ...params, columns: Number(e.target.value) as 5 | 6 | 7 })}
+                      className={field}
+                    >
+                      {[5, 6, 7].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className={option}>
+                  Thumb keys per hand
+                  <input
+                    type="number"
+                    aria-label="Thumb keys per hand"
+                    min={1}
+                    max={6}
+                    value={params.thumbs}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isInteger(n) && n >= 1 && n <= 6) reshape({ ...params, thumbs: n });
+                    }}
+                    className={field}
+                  />
+                </label>
+                <label className={option}>
+                  Number row
+                  <input
+                    type="checkbox"
+                    aria-label="Number row"
+                    checked={params.numberRow}
+                    onChange={(e) => reshape({ ...params, numberRow: e.target.checked })}
+                    className="h-4 w-4 accent-amber-400"
+                  />
+                </label>
+                {columnShape && (
+                  <label className={option}>
+                    Extra bottom row
+                    <input
+                      type="checkbox"
+                      aria-label="Extra bottom row"
+                      checked={params.extraBottomRow}
+                      onChange={(e) => reshape({ ...params, extraBottomRow: e.target.checked })}
+                      className="h-4 w-4 accent-amber-400"
+                    />
+                  </label>
+                )}
+              </Section>
+            </>
+          ) : (
+            <Section title="Board">
+              <div>
+                <p className="text-zinc-200">{known?.name ?? picked?.board.name ?? SHAPES[params.kind].title}</p>
+                <p className="text-xs text-zinc-500">{SOURCE_TEXT[known?.source ?? 'manual']}</p>
+              </div>
+              {layoutPick && layoutPick.all.length > 1 && (
+                <label className="flex items-center gap-2 text-zinc-300">
+                  Layout
+                  <select
+                    aria-label="Layout"
+                    value={layoutPick.value}
+                    onChange={(e) => layoutPick.pick(e.target.value)}
+                    className="min-w-0 flex-1 rounded border border-zinc-800 bg-zinc-900 px-2 py-1"
+                  >
+                    {layoutPick.all.map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {viaRead ? (
+                <button type="button" className={button} onClick={wrongBoard}>
+                  {VIA_WRONG}
+                </button>
+              ) : (
+                byHand && (
+                  <button type="button" className={button} onClick={picked ? repick : toShapes}>
+                    {picked ? REPICK : CHANGE_SHAPE}
+                  </button>
+                )
+              )}
+              {mismatch && <p className="text-amber-300">{LAYOUT_WARNING}</p>}
+              {missing.length > 0 && (
+                <p className="text-amber-300">Not found: {missing.join(', ')}. Those letters will not be highlighted or coached.</p>
+              )}
+            </Section>
+          )}
+        </div>
+      </FrameSlot>
+    </PracticeFrame>
   );
 }
