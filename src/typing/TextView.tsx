@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { isModifierMiss, type EngineView, type StrokeResult } from './engine';
 import { lineStarts, visibleLines } from './lines';
 import { LABEL_TEXT } from './types';
@@ -57,6 +57,19 @@ export function describeResult(r: StrokeResult | null): string | null {
 const LINE_CHARS = 54;
 const VISIBLE_LINES = 3;
 
+// the size follows the column (60ch of mono is about 36em), at most text-2xl, so a full line fits beside the side panel
+const WORDS = 'font-mono text-[length:clamp(1rem,calc(100cqw/36),1.5rem)] leading-relaxed';
+
+/** The space the words take, for a screen without them: what comes under it lands where the practice screens have it. */
+export function WordsSpace({ children }: { children?: ReactNode }) {
+  return (
+    // the error line (h-6 mb-3) and the lines of words, as TextView lays them out
+    <div data-words-space className={WORDS} style={{ height: `calc(2.25rem + ${VISIBLE_LINES * 1.625}em)` }}>
+      <div className="font-sans text-base">{children}</div>
+    </div>
+  );
+}
+
 export function TextView({ view }: { view: EngineView; mode: 'free' | 'stop' }) {
   const wordCount = view.words.length;
   // the engine appends to the same array, so the length is part of the key
@@ -71,8 +84,7 @@ export function TextView({ view }: { view: EngineView; mode: 'free' | 'stop' }) 
     lines.push(Array.from({ length: to - from }, (_, j) => from + j));
   }
   return (
-    // the size follows the column (60ch of mono is about 36em), at most text-2xl, so a full line fits beside the side panel
-    <div className="font-mono text-[length:clamp(1rem,calc(100cqw/36),1.5rem)] leading-relaxed">
+    <div className={WORDS}>
       <div className="h-6 mb-3 text-sm text-amber-300/90" aria-live="polite" data-testid="error-label">
         {note}
       </div>

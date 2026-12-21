@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useKeymap } from '../app/KeymapContext';
+import { FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { BoardView } from '../board/BoardView';
 import type { ChunkRow, DayRow, Repo, StrokeRow } from '../db/repo';
 import { localDate } from '../app/days';
 import { PracticeCalendar } from './PracticeCalendar';
+import { WordsSpace } from '../typing/TextView';
 import { LABEL_TEXT, type Label } from '../typing/types';
 import { confusionPairs, fingerTable, keyHeat, labelsByDay, wpmByDay, type DayCounts } from './aggregate';
 import { Bars, LineChart } from './charts';
@@ -37,10 +39,14 @@ interface Data {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+function Heading({ children }: { children: React.ReactNode }) {
+  return <h2 className="text-sm uppercase tracking-wide text-zinc-500">{children}</h2>;
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-sm uppercase tracking-wide text-zinc-500">{title}</h2>
+      <Heading>{title}</Heading>
       {children}
     </section>
   );
@@ -76,16 +82,23 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
   }, [data, board, heat]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
-      <p className="text-sm text-zinc-400">{HONESTY_LINE}</p>
-      {/* nothing below the honesty line for the moment the stats load; a loading line would only flash */}
-      {derived && (
-        <>
-          <Section title="Days practiced">
-            <PracticeCalendar days={derived.days} targetMin={targetMin} today={localDate(Date.now())} />
-          </Section>
-
-          <Section title="Per key">
+    // the practice frame, so the board stays put between Lessons, Typing and Stats
+    <PracticeFrame>
+      <FrameSlot area="top">
+        <p className="text-sm text-zinc-400">{HONESTY_LINE}</p>
+      </FrameSlot>
+      <FrameSlot area="message">
+        <div className="self-end">
+          <Heading>Days practiced</Heading>
+        </div>
+      </FrameSlot>
+      <FrameSlot area="main">
+        {/* the board is drawn at once; the rest waits for the stats, and a loading line would only flash */}
+        <div>
+          <WordsSpace>{derived && <PracticeCalendar days={derived.days} targetMin={targetMin} today={localDate(Date.now())} />}</WordsSpace>
+          {/* as tall as the gap between the words and the board */}
+          <div className="flex h-10 items-center gap-4">
+            <Heading>Per key</Heading>
             <div className="flex gap-2 text-xs">
               {(['errors', 'speed'] as const).map((m) => (
                 <button
@@ -101,10 +114,45 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
                 </button>
               ))}
             </div>
-            <BoardView board={board} next={null} statuses={new Map()} hesitating={false} visible heatmap={derived.heatmap} />
-          </Section>
+          </div>
+          <BoardView board={board} next={null} statuses={new Map()} hesitating={false} visible heatmap={derived?.heatmap ?? null} />
+        </div>
+        {derived && (
+          <>
+            <Section title="Error labels by day">
+              <Bars
+                labels={derived.labels.map((d) => d.date)}
+                stacks={COUNT_COLORS.map(([k, label, color]) => ({ label, color, values: derived.labels.map((d) => d.counts[k] ?? 0) }))}
+              />
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+                {COUNT_COLORS.map(([k, label, color]) => (
+                  <span key={k as Label} className="flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-sm" style={{ background: color }} />
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </Section>
 
-          <div className="grid gap-10 lg:grid-cols-2">
+            <Section title="Endless net WPM by day">
+              <LineChart
+                labels={derived.wpm.map((d) => d.date)}
+                series={[
+                  { label: 'net WPM', color: '#fbbf24', values: derived.wpm.map((d) => d.netWpm) },
+                  { label: 'first chunk of the day', color: '#60a5fa', dashed: true, values: derived.wpm.map((d) => d.coldNetWpm) },
+                ]}
+              />
+              <div className="flex gap-4 text-xs text-zinc-500">
+                <span className="text-amber-400">net WPM</span>
+                <span className="text-blue-400">first chunk of the day (cold)</span>
+              </div>
+            </Section>
+          </>
+        )}
+      </FrameSlot>
+      <FrameSlot area="panel">
+        {derived && (
+          <div className="space-y-10">
             <Section title="Per finger">
               <table className="text-sm">
                 <thead className="text-left text-xs text-zinc-500">
@@ -147,37 +195,8 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
               )}
             </Section>
           </div>
-
-          <Section title="Error labels by day">
-            <Bars
-              labels={derived.labels.map((d) => d.date)}
-              stacks={COUNT_COLORS.map(([k, label, color]) => ({ label, color, values: derived.labels.map((d) => d.counts[k] ?? 0) }))}
-            />
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
-              {COUNT_COLORS.map(([k, label, color]) => (
-                <span key={k as Label} className="flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-sm" style={{ background: color }} />
-                  {label}
-                </span>
-              ))}
-            </div>
-          </Section>
-
-          <Section title="Endless net WPM by day">
-            <LineChart
-              labels={derived.wpm.map((d) => d.date)}
-              series={[
-                { label: 'net WPM', color: '#fbbf24', values: derived.wpm.map((d) => d.netWpm) },
-                { label: 'first chunk of the day', color: '#60a5fa', dashed: true, values: derived.wpm.map((d) => d.coldNetWpm) },
-              ]}
-            />
-            <div className="flex gap-4 text-xs text-zinc-500">
-              <span className="text-amber-400">net WPM</span>
-              <span className="text-blue-400">first chunk of the day (cold)</span>
-            </div>
-          </Section>
-        </>
-      )}
-    </div>
+        )}
+      </FrameSlot>
+    </PracticeFrame>
   );
 }

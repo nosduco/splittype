@@ -26,7 +26,7 @@ export function PracticeCalendar({
     ['target', `Reached ${targetMin} min`],
   ];
   return (
-    <div className="space-y-3">
+    <div className="flex items-end gap-6">
       <div className="grid w-fit grid-flow-col grid-rows-7 gap-1" aria-label="practiced days">
         {cells.map((date) => {
           const ms = byDate.get(date) ?? 0;
@@ -42,7 +42,7 @@ export function PracticeCalendar({
           );
         })}
       </div>
-      <div className="flex gap-4 text-xs text-zinc-500">
+      <div className="flex flex-col gap-1 text-xs text-zinc-500">
         {legend.map(([level, text]) => (
           <span key={level} className="flex items-center gap-1.5">
             <span className={`h-3 w-3 rounded-sm ${LEVEL_CLASS[level]}`} />
