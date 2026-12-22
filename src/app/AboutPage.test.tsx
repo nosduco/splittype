@@ -23,9 +23,34 @@ test('the page opens with what splittype is', () => {
   );
 });
 
-test('lessons say plainly that the weakest key comes up most', () => {
+test('lessons say plainly which key comes up most', () => {
   render(<AboutPage />);
-  expect(screen.getByText('Each line uses your weakest key more than the others.')).toBeTruthy();
+  expect(screen.getByText('Each line uses one key more than the others: the one that needs work most.')).toBeTruthy();
+});
+
+test('each study is cited for what it found', () => {
+  const text = render(<AboutPage />).container.textContent!;
+  expect(text).toContain('When you rush, old habits come out, so accuracy comes first. (Hardwick et al., 2019)');
+  expect(text).toContain(
+    'Postmen learning to type needed 35 hours of practice at one hour a day, and 50 hours at four hours a day, so short daily sessions beat long ones. (Baddeley and Longman, 1978)',
+  );
+  expect(text).toContain('The board fades so you practice remembering where a key is, not reading it.');
+  expect(text).toContain('In the Typing tab, your first 100 words each day are scored on their own, to show what you kept.');
+  // a serial reaction time study of sleep and a study of feedback timing: neither is about this
+  expect(text).not.toMatch(/Walker et al|Salmoni|trains the mistake/);
+});
+
+test('the layout answer tells a layout set in the keyboard from one set in the computer', () => {
+  const text = render(<AboutPage />).container.textContent!;
+  expect(text).toContain('Set in the keyboard (Colemak, Dvorak or your own): it works');
+  expect(text).toContain('choose "Press the keys instead"');
+  expect(text).toContain('Set in the computer: speed and accuracy still count, but finger coaching and key hints turn off');
+});
+
+test('Safari users are told their data can go, and phone users that they need a computer', () => {
+  const text = render(<AboutPage />).container.textContent!;
+  expect(text).toContain('Safari deletes a site\'s data after you use Safari for seven days without opening the site, so export yours before a break.');
+  expect(text).toContain('Does it work on a phone? No. It teaches the keyboard plugged into your computer.');
 });
 
 test('the copy has no em dashes', () => {

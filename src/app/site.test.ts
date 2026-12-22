@@ -191,3 +191,10 @@ test('the app loads all its code with the page', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(50);
   expect(Object.keys(sources).filter((f) => /\bimport\(/.test(sources[f]))).toEqual([]);
 });
+
+test('the README says the same about layouts and Safari as the page', () => {
+  const readme = text('README.md');
+  expect(readme).toContain("Safari deletes a site's data after you use Safari for seven days without opening the site");
+  expect(readme).toContain('A layout set in the keyboard (Colemak, Dvorak or your own) works.');
+  expect(readme).not.toContain('weakest key more');
+});

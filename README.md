@@ -24,7 +24,7 @@ When I moved to a split board (a Lotus 58), my typing fell apart. I had never us
 
 ## How lessons work
 
-You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned (35 wpm and 95% accuracy by default). A wrong key stops you and you retype the word. Each line uses your weakest key more than the others, the on-screen board fades as you learn, and missed words come back a few lines later. After the letters come capitals, then your slowest letter combinations.
+You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned (35 wpm and 95% accuracy by default). A wrong key stops you and you retype the word. Each line leans on the key that needs work most. The on-screen board fades as you learn, and missed words come back a few lines later. After the letters come capitals, then your slowest letter combinations.
 
 The Typing tab is free practice on every key: endless text, or a timed or word-count test, with caps, punctuation, numbers or code mixed in.
 
@@ -33,9 +33,9 @@ The method and the research behind it are on the [How it works](https://splittyp
 ## Keyboards and browsers
 
 - **Any split board.** In Chrome or Edge, Vial and VIA boards are read automatically over WebHID. Any other board: find it by name in QMK's keyboard catalog, or pick its shape and press its keys.
-- **Firefox and Safari** work too. Only reading the board automatically needs Chrome or Edge.
+- **Firefox and Safari** work too. Only reading the board automatically needs Chrome or Edge. Safari deletes a site's data after you use Safari for seven days without opening the site, so export yours from Settings before a break.
 - **Read-only.** The app never writes to your keyboard. It sends only a short list of read commands, enforced in `src/board/webhid.ts`.
-- Technique coaching assumes a US QWERTY layout in the operating system. On other layouts, accuracy and speed still count.
+- **Layouts.** A layout set in the keyboard (Colemak, Dvorak or your own) works. Finger coaching and key hints need the computer itself on US English; on other layouts, accuracy and speed still count.
 
 ## Privacy
 

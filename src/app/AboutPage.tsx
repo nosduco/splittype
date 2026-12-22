@@ -53,7 +53,7 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             <li>You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned.</li>
             <li>A key is learned at 35 wpm and 95% accuracy. Both are adjustable in Settings.</li>
             <li>A wrong key stops you, and you retype the word from its start.</li>
-            <li>Each line uses your weakest key more than the others.</li>
+            <li>Each line uses one key more than the others: the one that needs work most.</li>
             <li>The board on screen fades as you learn: learned keys lose their labels, and the hint appears only if you pause.</li>
             <li>Words you miss come back a few lines later. Two keys you keep mixing up get drilled side by side.</li>
             <li>After the letters: capitals, then your slowest letter combinations.</li>
@@ -62,18 +62,19 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
 
         <Section title="Why it's built this way">
           <ul className={list}>
-            <li>Typing a mistake trains the mistake, so accuracy comes first.</li>
             <li>
-              The board fades so you don't come to depend on it. <Cite>Salmoni, Schmidt and Walter, 1984</Cite>
+              When you rush, old habits come out, so accuracy comes first. <Cite>Hardwick et al., 2019</Cite>
             </li>
+            <li>The board fades so you practice remembering where a key is, not reading it.</li>
             <li>
               Mixing keys is harder than repeating one, but you remember more. <Cite>Shea and Morgan, 1979</Cite>
             </li>
             <li>
-              Sleep helps you keep what you practiced, so short daily sessions beat one long one. The daily goal is 20 minutes.{' '}
-              <Cite>Walker et al., 2002</Cite>
+              Postmen learning to type needed 35 hours of practice at one hour a day, and 50 hours at four hours a day, so short daily
+              sessions beat long ones. <Cite>Baddeley and Longman, 1978</Cite>
             </li>
-            <li>Your first line each day is scored on its own, to show what you kept.</li>
+            <li>The daily goal is 20 minutes. You can change it in Settings.</li>
+            <li>In the Typing tab, your first 100 words each day are scored on their own, to show what you kept.</li>
             <li>Practicing tired makes you sloppy. Settings has a warning for that.</li>
           </ul>
         </Section>
@@ -93,6 +94,10 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             </p>
             <p>
               <Lead>Does it work in Firefox or Safari?</Lead> Yes. Only reading the board automatically needs Chrome or Edge.
+              Safari deletes a site's data after you use Safari for seven days without opening the site, so export yours before a break.
+            </p>
+            <p>
+              <Lead>Does it work on a phone?</Lead> No. It teaches the keyboard plugged into your computer.
             </p>
             <p>
               <Lead>Will it change my keyboard?</Lead> No. It only ever reads from it.
@@ -107,8 +112,10 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
               still hits the right key only shows up as slowness.
             </p>
             <p>
-              <Lead>My layout isn't US QWERTY.</Lead> Speed and accuracy still count. Technique labels and key hints turn off, because they
-              assume US QWERTY.
+              <Lead>My layout isn't US QWERTY.</Lead> Set in the keyboard (Colemak, Dvorak or your own): it works, and lessons follow your
+              layout. A board read automatically shows your own letters. One found by name starts as QWERTY, so choose "Press the keys
+              instead". Set in the computer: speed and accuracy still count, but finger coaching and key hints turn off, because they need
+              the computer on US English.
             </p>
           </div>
         </Section>
