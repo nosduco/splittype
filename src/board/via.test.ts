@@ -96,6 +96,27 @@ describe('readVia', () => {
     expect(dev.opened).toBe(false);
   });
 
+  test('home-row mods on firmware from before QMK 0.19 are read, now and on later visits', async () => {
+    const dev = new FakeDevice();
+    // left Ctrl, Alt, Gui, Shift on a s d f, the right-hand ones on j k l ;
+    const mods: Record<number, number> = { 0x04: 0x01, 0x16: 0x04, 0x07: 0x08, 0x09: 0x02, 0x0d: 0x12, 0x0e: 0x18, 0x0f: 0x14, 0x33: 0x11 };
+    const withMods = (modTap: number, momentary: number): KeymapData => {
+      const k = cloneKeymap();
+      k.layers = k.layers.map((l, n) =>
+        l.map((r) => r.map((c) => (n === 0 && mods[c] ? modTap | (mods[c] << 8) | c : c > 0x5220 && c < 0x5240 ? momentary | (c - 0x5220) : c < 0x5000 ? c : 0))),
+      );
+      return k;
+    };
+    dev.keymap = withMods(0x6000, 0x5100);
+    const now = withMods(0x2000, 0x5220);
+    const result = await readVia(viaDevice(asHid(dev)), lotusBoard(), 'LAYOUT', true);
+    expect(result.kind).toBe('ready');
+    if (result.kind !== 'ready') return;
+    expect(result.keymap.layers).toEqual(now.layers);
+    vi.stubGlobal('navigator', { hid: { getDevices: async () => [dev] } });
+    expect((await refreshViaBoard(result.profile))?.layers).toEqual(now.layers);
+  });
+
   test('reports a mismatch when the letters are missing', async () => {
     const dev = new FakeDevice();
     dev.keymap = emptyKeymap();

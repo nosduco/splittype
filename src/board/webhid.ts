@@ -1,3 +1,4 @@
+import { renumberOld } from './keycodes';
 import type { KeymapData } from './keymap';
 
 /**
@@ -127,7 +128,7 @@ export async function readKeymap(client: ViaClient, rows = 10, cols = 6): Promis
       Array.from({ length: cols }, (_, c) => view.getUint16(((l * rows + r) * cols + c) * 2)),
     ),
   );
-  return { rows, cols, layoutOptions, layers };
+  return { rows, cols, layoutOptions, layers: renumberOld(layers) };
 }
 
 export function isBoard(d: HIDDevice): boolean {

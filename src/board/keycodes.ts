@@ -38,6 +38,44 @@ export function decodeKeycode(raw: number): Keycode {
   return { kind: 'other', raw };
 }
 
+/** Start of each range before QMK 0.19 (November 2022), its start since, and the bits that say which key it is. */
+const RENUMBERED: [before: number, since: number, bits: number][] = [
+  // older versions also set bit 4 in TO
+  [0x5000, 0x5200, 0x0f],
+  [0x5100, 0x5220, 0x1f],
+  [0x5200, 0x5240, 0x1f],
+  [0x5300, 0x5260, 0x1f],
+  [0x5400, 0x5280, 0x1f],
+  // one-shot mods
+  [0x5500, 0x52a0, 0x1f],
+  [0x5800, 0x52c0, 0x1f],
+];
+const OLD_MOD_TAP = 0x6000;
+const OLD_GESC = 0x5c16;
+
+/**
+ * Whether these layers use the codes from before QMK 0.19. Nothing since uses 0x5800 to 0x6fff, where
+ * mod-taps with a left-hand mod were. 0x5100 to 0x511f was MO and is now a key on layer 8 or up, so on
+ * a board with at most eight layers it can only be the old MO.
+ */
+function usesOldCodes(layers: number[][][]): boolean {
+  return layers.some((rows) =>
+    rows.some((row) => row.some((c) => (c >= 0x5800 && c < 0x7000) || (layers.length <= 8 && c >= 0x5100 && c < 0x5100 + layers.length))),
+  );
+}
+
+function renumber(raw: number): number {
+  if (raw === OLD_GESC) return 0x7c16;
+  if (raw >= OLD_MOD_TAP && raw < 0x8000) return raw - OLD_MOD_TAP + 0x2000;
+  const range = RENUMBERED.find(([before]) => (raw & 0xff00) === before);
+  return range ? range[1] | (raw & range[2]) : raw;
+}
+
+/** The layers in the codes used since QMK 0.19, whichever firmware they came from. */
+export function renumberOld(layers: number[][][]): number[][][] {
+  return usesOldCodes(layers) ? layers.map((rows) => rows.map((row) => row.map(renumber))) : layers;
+}
+
 /** The HID usage a key sends when tapped, if it sends one. */
 export function tapHid(k: Keycode): number | null {
   if (k.kind === 'basic' || k.kind === 'modtap' || k.kind === 'layertap') return k.hid;
