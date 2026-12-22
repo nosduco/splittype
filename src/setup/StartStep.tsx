@@ -3,8 +3,12 @@ import { BoardSearch } from './BoardSearch';
 
 export const CONNECT_HINT = 'For Vial and VIA boards. Chrome lists your keyboards: pick yours.';
 export const NO_WEBHID = 'Reading your board automatically needs Chrome or Edge. You can still find it below.';
+export const ON_A_PHONE = 'You need your keyboard for this: open splittype.app on the computer it is plugged into.';
 export const TO_SHAPES = 'Not listed? Pick a shape instead.';
 export const SKIP = 'Skip: use a standard keyboard';
+
+/** A phone or tablet, where the keyboard being learned is most likely not plugged in. */
+const touchOnly = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 /** The first setup screen: the quickest way to an accurate board first, fallbacks below it. */
 export function StartStep({
@@ -40,7 +44,7 @@ export function StartStep({
           {connectError && <p className="text-sm text-rose-400">{connectError}</p>}
         </div>
       ) : (
-        <p className="text-sm text-zinc-400">{NO_WEBHID}</p>
+        <p className="text-sm text-zinc-400">{touchOnly() ? ON_A_PHONE : NO_WEBHID}</p>
       )}
       <div className="space-y-2">
         <span className="text-sm text-zinc-300">Or find it:</span>
