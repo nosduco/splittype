@@ -140,15 +140,6 @@ test('the words and board sit in the main slot', async () => {
   expect(container.querySelector('[data-slot="main"] svg[aria-label="keyboard"]')).toBeTruthy();
 });
 
-test('climbing line errors show the fatigue banner when turned on', async () => {
-  const repo = await openRepo(`lesson-${dbn++}`);
-  setup(repo, { ...DEFAULT_SETTINGS, fatigueWarning: true, restartWordOnError: false });
-  await ready();
-  await finishLine(repo);
-  for (let i = 0; i < 3; i++) await finishLine(repo, 8);
-  await waitFor(() => expect(screen.getByText(/Errors are climbing/)).toBeTruthy());
-});
-
 // Final review item 7: the n-gram stage reads a bounded window of strokes once, not the whole log per line.
 test('n-gram stage loads recent strokes once, not after every line', async () => {
   const repo = await openRepo(`lesson-${dbn++}`);

@@ -62,28 +62,6 @@ test('a code the board cannot produce is ignored, not an error', async () => {
   expect(document.querySelector('[data-state="cursor"]')?.textContent).toBe('t');
 });
 
-test('fatigue warning is off by default', async () => {
-  const repo = await openRepo(`endless-${dbn++}`);
-  setup(repo);
-  press('the the the the the ');
-  press('the the the the the ');
-  for (let i = 0; i < 10; i++) press('thw ');
-  await waitFor(() => expect(screen.getAllByTestId('chunk-row')).toHaveLength(4));
-  expect(screen.queryByText(/Errors are climbing/)).toBeNull();
-});
-
-test('climbing errors show a dismissible fatigue banner when turned on', async () => {
-  const repo = await openRepo(`endless-${dbn++}`);
-  setup(repo, { ...settings, fatigueWarning: true });
-  press('the the the the the ');
-  press('the the the the the ');
-  // two sloppy chunks: one wrong letter in every word
-  for (let i = 0; i < 10; i++) press('thw ');
-  await waitFor(() => expect(document.querySelector('[data-slot="message"]')?.textContent).toMatch(/Errors are climbing/));
-  act(() => screen.getByRole('button', { name: /dismiss/i }).click());
-  expect(screen.queryByText(/Errors are climbing/)).toBeNull();
-});
-
 // Final review item 3: the log keeps the labels the word ends with, not the provisional ones.
 test('the stroke log stores final labels: transposition and skipped', async () => {
   const repo = await openRepo(`endless-${dbn++}`);

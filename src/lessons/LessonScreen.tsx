@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isFirstOfDay, localDate } from '../app/days';
-import { FatigueBanner, useFatigueNotice } from '../app/FatigueBanner';
 import { FrameMessage, FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
@@ -14,7 +13,6 @@ import { mulberry32 } from '../content/rng';
 import type { Repo } from '../db/repo';
 import { toRow } from '../endless/strokeRow';
 import type { Settings } from '../settings/settings';
-import { fatigued } from '../stats/fatigue';
 import { graduationLines, isGraduated, keyAccuracy, keyStatus, keyWpm, MIN_ATTEMPTS, type KeyStatus } from '../stats/keystats';
 import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
@@ -67,7 +65,6 @@ export const waitingText = (what: 'New keys' | 'Capitals', key: string, has: { w
 export const slowDownText = (accuracy: number) => `Slow down: last line was ${pct(accuracy)} accurate. Clean presses first, speed comes later.`;
 
 const MISSED_DELAY_LINES = 2;
-const FATIGUE_K = 3;
 const NGRAM_DRILLS = 3;
 const NGRAM_WINDOW_MS = 30 * 86400000;
 
@@ -126,7 +123,6 @@ export function LessonScreen({
   const { board, profile } = useKeymap();
   const profileId = profile?.id ?? 'standard';
   const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
-  const [lineRates, setLineRates] = useState<{ sessionId: string; rate: number }[]>([]);
   const [ngrams, setNgrams] = useState<string[]>([]);
   const { targetWpm, targetAccuracy, idleMs } = settings;
   const keyStats = useKeyStats(repo, settings);
@@ -231,7 +227,6 @@ export function LessonScreen({
     const endedAt = times[times.length - 1] ?? Date.now();
     const cold = isFirstOfDay(loaded.lastLineEnd, times[0] ?? endedAt);
     const sessionId = session.current();
-    setLineRates((r) => [...r, { sessionId, rate: 1 - accuracy }]);
     void repo.addLine({ sessionId, endedAt, accuracy, wpm, cold, stage: line.stage, focus: line.focus });
     void repo.addDayTime(localDate(endedAt), active);
 
@@ -279,10 +274,6 @@ export function LessonScreen({
   const hesitating = useHesitation(view.lastResult?.stroke.t ?? null, settings.hintDelayMs);
   const nextChar = engine.nextChar();
   const nextRoute = useMemo(() => (nextChar === null ? null : resolveChar(board, nextChar)), [board, nextChar]);
-
-  const sessionRates = lineRates.filter((l) => l.sessionId === session.current()).map((l) => l.rate);
-  const tired = settings.fatigueWarning && fatigued(sessionRates, FATIGUE_K, 1 - targetAccuracy);
-  const notice = useFatigueNotice(tired, sessionRates.length);
 
   /** The key the next unlock waits for most, once it has enough presses to say why. */
   function waitingFor(keys: string[]) {
@@ -341,8 +332,6 @@ export function LessonScreen({
       <FrameSlot area="message">
         {opened.length > 0 ? (
           <UnlockedKeys keys={opened} />
-        ) : notice.show ? (
-          <FatigueBanner onDismiss={notice.dismiss} />
         ) : slowDown !== null ? (
           <FrameMessage className="text-sm text-rose-300" text={slowDownText(slowDown)} />
         ) : waiting ? (

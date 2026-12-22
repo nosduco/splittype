@@ -40,11 +40,6 @@ test('settings save and export', async () => {
   });
   expect((await repo.loadSettings()).restartWordOnError).toBe(false);
 
-  expect((await repo.loadSettings()).fatigueWarning).toBe(false);
-  await act(async () => {
-    fireEvent.click(screen.getByLabelText(/Fatigue warning/));
-  });
-  expect((await repo.loadSettings()).fatigueWarning).toBe(true);
 
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export data' }));

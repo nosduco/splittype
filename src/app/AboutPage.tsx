@@ -75,7 +75,6 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             </li>
             <li>The daily goal is 20 minutes. You can change it in Settings.</li>
             <li>In the Typing tab, your first 100 words each day are scored on their own, to show what you kept.</li>
-            <li>Practicing tired makes you sloppy. Settings has a warning for that.</li>
           </ul>
         </Section>
 

@@ -1,6 +1,5 @@
-import { act, render, renderHook } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { useFatigueNotice } from './FatigueBanner';
 import { FrameMessage, FrameSlot, PracticeFrame } from './PracticeFrame';
 
 test('each slot names its area', () => {
@@ -35,20 +34,6 @@ test('a long message is cut, with the whole text on hover', () => {
   expect(el.className).toContain('truncate');
   expect(el.title).toBe(text);
   expect(el.textContent).toBe(text);
-});
-
-test('useFatigueNotice shows when fatigued and hides until the trigger moves on', () => {
-  const { result, rerender } = renderHook(({ trigger }) => useFatigueNotice(true, trigger), { initialProps: { trigger: 1 } });
-  expect(result.current.show).toBe(true);
-  act(() => result.current.dismiss());
-  expect(result.current.show).toBe(false);
-  rerender({ trigger: 2 });
-  expect(result.current.show).toBe(true);
-});
-
-test('useFatigueNotice stays hidden when not fatigued', () => {
-  const { result } = renderHook(() => useFatigueNotice(false, 1));
-  expect(result.current.show).toBe(false);
 });
 
 test('the main slot is a size container for the text', () => {

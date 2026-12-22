@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { localDate, isFirstOfDay } from '../app/days';
-import { FatigueBanner, useFatigueNotice } from '../app/FatigueBanner';
 import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
 import { FrameSlot, PracticeFrame } from '../app/PracticeFrame';
@@ -14,7 +13,6 @@ import { MissedQueue } from '../content/missed';
 import { mulberry32 } from '../content/rng';
 import type { ChunkRow, Repo, TestRow } from '../db/repo';
 import type { Settings, TestMode } from '../settings/settings';
-import { fatigued, sessionErrorRates } from '../stats/fatigue';
 import { chunkStats } from '../stats/wpm';
 import { createEngine, type StrokeResult } from '../typing/engine';
 import { keyHeat } from '../stats/aggregate';
@@ -33,7 +31,6 @@ const defaultFactory: SourceFactory = (opts) => createEndlessSource(opts, mulber
 const LOOKAHEAD = 40;
 const BATCH = 60;
 const MISSED_DELAY_WORDS = 30;
-const FATIGUE_K = 2;
 
 /** The Endless tab: the mode row, then plain endless or a time or words test. */
 export function EndlessScreen({
@@ -255,10 +252,6 @@ function EndlessRun({
     [committedCount, engine, board, idleMs],
   );
 
-  const errorRates = sessionErrorRates(chunks, session.current());
-  const tired = settings.fatigueWarning && fatigued(errorRates, FATIGUE_K, 1 - settings.targetAccuracy);
-  const notice = useFatigueNotice(tired, errorRates.length);
-
   const heatmap = useMemo(
     () => (settings.heatmap === 'off' ? null : keyHeat(keyStats.stats, board, settings.heatmap)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,7 +263,6 @@ function EndlessRun({
 
   return (
     <>
-      <FrameSlot area="message">{notice.show && <FatigueBanner onDismiss={notice.dismiss} />}</FrameSlot>
       <FrameSlot area="main">
         <TextView view={view} mode="free" />
         <BoardView
