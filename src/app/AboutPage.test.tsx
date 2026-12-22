@@ -49,7 +49,7 @@ test('the layout answer tells a layout set in the keyboard from one set in the c
   const text = render(<AboutPage />).container.textContent!;
   expect(text).toContain('Set in the keyboard (Colemak, Dvorak or your own): it works');
   expect(text).toContain('choose "Press the keys instead"');
-  expect(text).toContain('Set in the computer: speed and accuracy still count, but finger coaching and key hints turn off');
+  expect(text).toContain('Set in the computer: if letters are on other keys, finger coaching and key hints turn off, and speed and accuracy still count. If only punctuation is, lessons leave those marks out.');
 });
 
 test('Safari users are told their data can go, and phone users that they need a computer', () => {

@@ -115,8 +115,8 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             <p>
               <Lead>My layout isn't US QWERTY.</Lead> Set in the keyboard (Colemak, Dvorak or your own): it works, and lessons follow your
               layout. A board read automatically shows your own letters. One found by name starts as QWERTY, so choose "Press the keys
-              instead". Set in the computer: speed and accuracy still count, but finger coaching and key hints turn off, because they need
-              the computer on US English.
+              instead". Set in the computer: if letters are on other keys, finger
+              coaching and key hints turn off, and speed and accuracy still count. If only punctuation is, lessons leave those marks out.
             </p>
           </div>
         </Section>
