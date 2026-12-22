@@ -4,6 +4,9 @@ import type { KeyStatus } from '../stats/keystats';
 import { testBoard } from '../test/board';
 import { BoardView, LETTERS_HIDDEN } from './BoardView';
 import { resolveChar } from './keymap';
+import { withLayoutPress } from './oslayout';
+import { boardFromProfile } from './profile';
+import { standardKeyboard } from './standard';
 
 const board = testBoard();
 const route = (c: string) => resolveChar(board, c);
@@ -97,4 +100,15 @@ test('on a short window the board shrinks to fit, from the left edge', () => {
   const svg = container.querySelector('svg')!;
   expect(svg.getAttribute('class')).toContain('100svh');
   expect(svg.getAttribute('preserveAspectRatio')).toBe('xMinYMin meet');
+});
+
+test('a key whose mark the computer has elsewhere shows no label and is never lit', () => {
+  const p = withLayoutPress(standardKeyboard(true), { char: ';', us: false });
+  const swedish = boardFromProfile(p);
+  expect(resolveChar(swedish, ';')).toBeNull();
+  expect(resolveChar(swedish, 'l')).not.toBeNull();
+  const { container } = render(<BoardView board={swedish} next={null} statuses={new Map()} hesitating={false} visible heatmap={null} />);
+  const labels = [...container.querySelectorAll('text')].map((t) => t.textContent);
+  expect(labels).toContain('L');
+  expect(labels).not.toContain(';');
 });

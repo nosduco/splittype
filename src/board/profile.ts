@@ -1,5 +1,6 @@
 import { posInfo, type Hand, type KeyPos, type RowName } from './geometry';
 import { decodeKeycode } from './keycodes';
+import { offMarks } from './oslayout';
 import { parseKle, type Encoder, type VialDefinition } from './kle';
 import { charOfKeycode, computeShiftChecks, type Board, type BoardKey, type KeymapData } from './keymap';
 
@@ -54,6 +55,8 @@ export interface BoardProfile {
   encoders: Encoder[];
   /** False when setup found a non-US OS keyboard layout. */
   layoutTrusted: boolean;
+  /** US characters whose keys were seen typing something else on this computer. */
+  offChars?: string[];
   vial?: VialInfo;
   via?: ViaInfo;
   catalog?: CatalogInfo;
@@ -80,6 +83,7 @@ export function boardFromProfile(p: BoardProfile): Board {
     byId: new Map(keys.map((k) => [k.id, k])),
     encoders: p.encoders,
     layoutTrusted: p.layoutTrusted,
+    off: new Set(offMarks(p)),
     shiftChecks: computeShiftChecks(keys),
   };
 }

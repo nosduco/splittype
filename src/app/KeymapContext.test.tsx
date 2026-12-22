@@ -32,6 +32,7 @@ function Probe() {
       <span data-testid="setup">{k.loaded ? String(k.needsSetup) : 'loading'}</span>
       <span data-testid="profile">{k.profile?.id ?? ''}</span>
       <span data-testid="trusted">{String(k.profile?.layoutTrusted ?? '')}</span>
+      <span data-testid="off">{[...k.board.off].join('')}</span>
       <span data-testid="uid">{k.profile?.vial?.uid ?? ''}</span>
       <span data-testid="via">{k.pendingVia ? `${k.pendingVia.match.kind}:${k.pendingVia.match.kind === 'choose' ? k.pendingVia.match.candidates.length : ''}` : ''}</span>
       <span data-testid="pending">{k.pendingSetup ? `${k.pendingSetup.source}:${k.pendingSetup.name}:${k.pendingSetup.layoutTrusted}` : ''}</span>
@@ -303,4 +304,42 @@ test('a letter typing another letter in practice marks the layout as not US, onc
   });
   expect(screen.getByTestId('trusted').textContent).toBe('false');
   await waitFor(async () => expect((await repo.getKv<BoardProfile>('boardProfile'))?.layoutTrusted).toBe(false));
+});
+
+test('trust comes back when the key that was wrong types its own letter', async () => {
+  const repo = await lotusUser();
+  renderWith(repo, hid({}));
+  await waitFor(() => expect(screen.getByTestId('trusted').textContent).toBe('true'));
+  await act(async () => {});
+  const down = (code: string, key: string, mods: KeyboardEventInit = {}) =>
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, key, ...mods }));
+    });
+  // Option+O on a Mac says nothing about the layout
+  down('KeyO', 'ø', { altKey: true });
+  expect(screen.getByTestId('trusted').textContent).toBe('true');
+  // one key before switching back from Russian
+  down('KeyA', 'ф');
+  expect(screen.getByTestId('trusted').textContent).toBe('false');
+  down('KeyA', 'a');
+  expect(screen.getByTestId('trusted').textContent).toBe('true');
+  await waitFor(async () => expect((await repo.getKv<BoardProfile>('boardProfile'))?.layoutTrusted).toBe(true));
+});
+
+test('a mark the computer has elsewhere is remembered over a reload that reads the board again', async () => {
+  const repo = await lotusUser();
+  const access = hid({ reconnect: async () => lotusRead() });
+  const view = renderWith(repo, access);
+  await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  await act(async () => {});
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Semicolon', key: 'ö' }));
+  });
+  expect(screen.getByTestId('off').textContent).toBe(';:');
+  expect(screen.getByTestId('trusted').textContent).toBe('true');
+  await waitFor(async () => expect((await repo.getKv<BoardProfile>('boardProfile'))?.offChars).toEqual([';', ':']));
+  view.unmount();
+  renderWith(repo, access);
+  await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  expect(screen.getByTestId('off').textContent).toBe(';:');
 });

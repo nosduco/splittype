@@ -22,6 +22,8 @@ export interface Board {
   encoders: Encoder[];
   /** False when setup found a non-US OS keyboard layout: keys cannot be located, so no technique claims. */
   layoutTrusted: boolean;
+  /** Punctuation this computer types from other keys than a US layout: no hint can say where. */
+  off: ReadonlySet<string>;
   /** Same-hand Shift can only be judged when each hand's Shift sends its own side's code. */
   shiftChecks: boolean;
 }
@@ -112,6 +114,7 @@ function findOnLayer(board: Board, layer: number, ch: string): { key: BoardKey; 
 }
 
 export function resolveChar(board: Board, ch: string): Route | null {
+  if (board.off.has(ch)) return null;
   const layerCount = board.keys[0]?.layers.length ?? 0;
   for (let layer = 0; layer < layerCount; layer++) {
     const layerKey = layer === 0 ? null : layerKeyFor(board, layer);

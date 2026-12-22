@@ -83,7 +83,7 @@ export function BoardView({
         const isLit = lit.has(key.id);
         const status = ch === null || ch === ' ' ? undefined : statuses.get(ch);
         // a learned key is blank until it lights up; the help is for finding the key, so it names it
-        const hideLegend = !board.layoutTrusted || (status === 'graduated' && !isLit);
+        const hideLegend = !board.layoutTrusted || (ch !== null && board.off.has(ch)) || (status === 'graduated' && !isLit);
         const color = FINGER_COLOR[key.finger];
         const heat = heatmap?.get(key.id);
         const w = key.phys.w * U - 6;

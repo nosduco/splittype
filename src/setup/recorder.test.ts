@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createPressRecorder, layoutMismatch, SETTLE_MS } from './recorder';
+import { createPressRecorder, SETTLE_MS } from './recorder';
 
 function press(codes: string[], t = 0) {
   const r = createPressRecorder();
@@ -60,11 +60,4 @@ describe('press recorder', () => {
   test('a shortcut key (Ctrl plus a letter) commits nothing', () => {
     expect(press(['ControlLeft', 'KeyC']).settle(after(0))).toEqual({ kind: 'nothing' });
   });
-});
-
-test('layoutMismatch compares letter keys with US', () => {
-  expect(layoutMismatch('KeyZ', 'y')).toBe(true);
-  expect(layoutMismatch('KeyZ', 'Z')).toBe(false);
-  expect(layoutMismatch('KeyZ', 'z')).toBe(false);
-  expect(layoutMismatch('Digit1', '!')).toBe(false);
 });

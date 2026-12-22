@@ -61,10 +61,3 @@ export function createPressRecorder(): PressRecorder {
     },
   };
 }
-
-/** True when a letter key types a different letter than on a US layout: the OS layout is not US. */
-export function layoutMismatch(code: string, key: string): boolean {
-  const m = /^Key([A-Z])$/.exec(code);
-  if (!m || key.length !== 1) return false;
-  return key.toLowerCase() !== m[1].toLowerCase();
-}

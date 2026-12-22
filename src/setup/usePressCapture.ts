@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { createPressRecorder, layoutMismatch, type PressRecorder } from './recorder';
+import { layoutPress } from '../board/oslayout';
+import { createPressRecorder, type PressRecorder } from './recorder';
 
 const TICK_MS = 30;
 
@@ -26,7 +27,8 @@ export function usePressCapture(active: boolean, onPress: (keycode: number) => v
     const down = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (layoutMismatch(e.code, e.key)) handlers.current.onMismatch();
+      const said = layoutPress(e);
+      if (said && !said.us && /[a-z]/.test(said.char)) handlers.current.onMismatch();
       rec.down(e.code, Date.now(), e.repeat);
     };
     const up = (e: KeyboardEvent) => {

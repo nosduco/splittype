@@ -37,6 +37,7 @@ const isProfile = (v: unknown) =>
   isRow(v) &&
   typeof v.name === 'string' &&
   typeof v.layoutTrusted === 'boolean' &&
+  (v.offChars === undefined || (Array.isArray(v.offChars) && v.offChars.every((c) => typeof c === 'string'))) &&
   rows(v.keys) &&
   v.keys.length > 0 &&
   v.keys.every(isKey) &&

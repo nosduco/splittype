@@ -8,7 +8,7 @@ import { cloneKeymap, fixtureDef, keymapValue, testBoard } from '../test/board';
 import { buildBoard } from '../board/profile';
 import { codeForChar } from '../test/strokes';
 import { unlockGroups } from './curriculum';
-import { LessonScreen } from './LessonScreen';
+import { LessonScreen, offText } from './LessonScreen';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 
 const board = testBoard();
@@ -325,4 +325,17 @@ test('Space after the last word is not a mistake on the next line', async () => 
   expect(screen.getByTestId('error-label').textContent).toBe('');
   await finishLine(repo);
   expect((await repo.listLines()).map((l) => l.accuracy)).toEqual([1, 1]);
+});
+
+test('a mark the computer has elsewhere is left out of the lessons, and the lesson says so', async () => {
+  const swedish = { ...board, off: new Set([';', ':']) };
+  render(
+    <KeymapContext.Provider value={keymapValue(swedish)}>
+      <LessonScreen repo={await openRepo(`lesson-off-${dbn++}`)} settings={DEFAULT_SETTINGS} seed={3} />
+    </KeymapContext.Provider>,
+  );
+  await ready();
+  expect(document.querySelector('[data-strip-key=";"]')).toBeNull();
+  expect(document.querySelector('[data-strip-key="l"]')).not.toBeNull();
+  expect(screen.getByText(offText([';']))).toBeTruthy();
 });

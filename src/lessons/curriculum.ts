@@ -13,10 +13,13 @@ export interface LessonProgress {
 
 export const INITIAL_PROGRESS: LessonProgress = { groupIndex: 0, stage: 'letters' };
 
-/** Lesson characters this board types on its base layer. Layer characters are not taught. */
+/**
+ * Lesson characters this board types on its base layer. Layer characters are not taught, and
+ * neither is punctuation the computer has on another key.
+ */
 export function lessonKeys(board: Board): string[] {
   const onBase = new Set(board.keys.map(charOfKey));
-  return LESSON_KEYS.filter((c) => onBase.has(c));
+  return LESSON_KEYS.filter((c) => onBase.has(c) && !board.off.has(c));
 }
 
 type Slot = [RowName, number[]];

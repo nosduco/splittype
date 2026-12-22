@@ -5,7 +5,7 @@ import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
 import { CatalogError } from '../board/catalog';
-import { layoutMismatch } from '../setup/recorder';
+import { layoutPress, offMarks, withLayoutPress } from '../board/oslayout';
 import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, viaReadMatches, type ViaDevice, type ViaMatch } from '../board/via';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
@@ -101,7 +101,7 @@ interface State {
 
 /** Until a board is saved the app still needs a board model: the standard keyboard. */
 const FALLBACK = standardKeyboard(true);
-const content = (p: BoardProfile | null) => JSON.stringify(p ? [p.keys, p.encoders, p.layoutTrusted] : null);
+const content = (p: BoardProfile | null) => JSON.stringify(p ? [p.keys, p.encoders, p.layoutTrusted, offMarks(p)] : null);
 const sameBoard = (a: BoardProfile | null, b: BoardProfile | null) => content(a ?? FALLBACK) === content(b ?? FALLBACK);
 
 /** Module-level so the provider's effects see the same instance on every render. */
@@ -170,7 +170,7 @@ export function KeymapProvider({
       if (!profile.vial) return;
       const read = await hid.reconnect(profile).catch(() => null); // a silent background read; the saved board stays
       const prev = current.current;
-      if (live && read && prev) saveRead(profileFromVial(read, prev, prev.layoutTrusted));
+      if (live && read && prev) saveRead({ ...profileFromVial(read, prev, prev.layoutTrusted), offChars: prev.offChars });
     })();
     return () => {
       live = false;
@@ -178,22 +178,25 @@ export function KeymapProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo, hid]);
 
-  // Browsers without a layout API (Firefox, Safari) cannot say the computer's layout is not US, and
-  // a guessed or skipped board had no presses to tell: the first letter that types another letter does.
-  const trusted = state.profile?.layoutTrusted ?? false;
+  // Browsers without a layout API (Firefox, Safari) cannot say the computer's layout is not US, no
+  // browser says it when only the punctuation moved, and a guessed or skipped board had no presses to
+  // tell: the keys themselves do, as they are typed.
+  const hasProfile = state.profile !== null;
   useEffect(() => {
-    if (!trusted) return;
+    if (!hasProfile) return;
     const down = (e: KeyboardEvent) => {
       const prev = current.current;
-      if (!prev?.layoutTrusted || !layoutMismatch(e.code, e.key)) return;
-      const next = { ...prev, layoutTrusted: false };
+      const said = prev && layoutPress(e);
+      if (!said) return;
+      const next = withLayoutPress(prev, said);
+      if (next === prev) return;
       void saveProfileTo(repo, next);
       setProfile(next);
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trusted, repo]);
+  }, [hasProfile, repo]);
 
   const board = useMemo(() => boardFromProfile(state.profile ?? FALLBACK), [state.profile]);
 

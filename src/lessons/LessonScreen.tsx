@@ -47,6 +47,10 @@ const orList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -
 export const noHomeText = (absent: string[]) =>
   `Lessons start on the home row, and no key on your board types ${orList(absent)}. Set up your board again to fix it.`;
 
+/** Shown for the first line, when the computer types some punctuation from other keys. */
+export const offText = (marks: string[]) =>
+  `Your computer has ${marks.join(' ')} on ${marks.length > 1 ? 'other keys' : 'another key'}, so lessons leave ${marks.length > 1 ? 'them' : 'it'} out.`;
+
 const MISSED_DELAY_LINES = 2;
 const FATIGUE_K = 3;
 const NGRAM_DRILLS = 3;
@@ -276,6 +280,8 @@ export function LessonScreen({
     );
   }
 
+  const offKeys = LESSON_KEYS.filter((k) => board.off.has(k));
+
   // a blank frame for the moment the lesson loads; a loading line would only flash
   if (!ready || !line) return null;
 
@@ -302,6 +308,8 @@ export function LessonScreen({
           <FatigueBanner onDismiss={notice.dismiss} />
         ) : slowDown !== null ? (
           <FrameMessage className="text-sm text-rose-300" text={`Slow down: last line was ${(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.`} />
+        ) : lineIndex === 0 && offKeys.length > 0 ? (
+          <FrameMessage className="text-sm text-zinc-400" text={offText(offKeys)} />
         ) : null}
       </FrameSlot>
       <FrameSlot area="main">
