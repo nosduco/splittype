@@ -293,6 +293,12 @@ export function SettingsScreen({
             checked={s.restartWordOnError}
             onChange={(v) => update({ restartWordOnError: v })}
           />
+          <Toggle
+            label="Open every key after the home row"
+            hint="For people who already touch type. Off, keys open two at a time"
+            checked={s.openAllKeys}
+            onChange={(v) => update({ openAllKeys: v })}
+          />
         </div>
       </Section>
 

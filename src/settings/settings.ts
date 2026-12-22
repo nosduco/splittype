@@ -18,6 +18,8 @@ export interface Settings {
   fatigueWarning: boolean;
   /** Lessons: a mistake sends the cursor back to the start of the word. */
   restartWordOnError: boolean;
+  /** Lessons: every key opens once the home row is learned, for someone who already touch types. */
+  openAllKeys: boolean;
   heatmap: 'off' | 'errors' | 'speed';
   endless: EndlessOptions;
   /** The Endless tab's mode: null is plain endless, else a time or words test. */
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   boardVisible: true,
   fatigueWarning: false,
   restartWordOnError: true,
+  openAllKeys: false,
   heatmap: 'off',
   endless: { capitals: false, punctuation: false, numbers: false, code: false },
   practiceMode: null,

@@ -30,10 +30,10 @@ import {
   INITIAL_PROGRESS,
   LESSON_KEYS,
   lessonKeys,
+  lessonGroups,
   progressFromStats,
   slippedKeys,
   spaceStatus,
-  unlockGroups,
   unlockedKeys,
   type LessonProgress,
 } from './curriculum';
@@ -65,6 +65,8 @@ export const waitingText = (key: string, has: { wpm: number; accuracy: number },
 
 export const slowDownText = (accuracy: number) => `Slow down: last line was ${pct(accuracy)} accurate. Clean presses first, speed comes later.`;
 
+export const ALL_OPEN = 'The home row is learned. Every key is open now.';
+
 const MISSED_DELAY_LINES = 2;
 const FATIGUE_K = 3;
 const NGRAM_DRILLS = 3;
@@ -75,9 +77,11 @@ interface Loaded {
   lastLineEnd: number | null;
   /** The board the saved progress belongs to; null when nothing is saved yet. */
   owner: string | null;
+  /** The way the keys opened when it was saved. */
+  openAllKeys: boolean;
 }
 
-type SavedProgress = LessonProgress & { profileId?: string };
+type SavedProgress = LessonProgress & { profileId?: string; openAllKeys?: boolean };
 
 const STATUS_CLASS: Record<KeyStatus, string> = {
   locked: 'text-zinc-700 border-zinc-900',
@@ -125,7 +129,7 @@ export function LessonScreen({
   const session = useMemo(() => sessionProp ?? createSessionClock(), [sessionProp]);
   const [lineRates, setLineRates] = useState<{ sessionId: string; rate: number }[]>([]);
   const [ngrams, setNgrams] = useState<string[]>([]);
-  const { targetWpm, targetAccuracy, idleMs } = settings;
+  const { targetWpm, targetAccuracy, idleMs, openAllKeys } = settings;
   const keyStats = useKeyStats(repo, settings);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [lineIndex, setLineIndex] = useState(0);
@@ -137,7 +141,7 @@ export function LessonScreen({
   const rng = useMemo(() => mulberry32(seed ?? Date.now() >>> 0), [seed]);
   const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
   const slips = useRef<Slip[]>([]);
-  const groups = useMemo(() => unlockGroups(board), [board]);
+  const groups = useMemo(() => lessonGroups(board, openAllKeys), [board, openAllKeys]);
   const absent = useMemo(() => {
     const typed = new Set(lessonKeys(board));
     return HOME_LETTERS.filter((c) => !typed.has(c));
@@ -150,20 +154,21 @@ export function LessonScreen({
         lastLineEnd: lines[0]?.endedAt ?? null,
         // progress saved before boards had ids was made on a Lotus 58, the only board then
         owner: saved ? (saved.profileId ?? 'lotus58') : null,
+        openAllKeys: saved?.openAllKeys ?? false,
       }),
     );
   }, [repo]);
 
   const loadedAll = loaded !== null && keyStats.loaded;
-  const foreign = loadedAll && loaded.owner !== null && loaded.owner !== profileId;
+  const foreign = loadedAll && loaded.owner !== null && (loaded.owner !== profileId || loaded.openAllKeys !== openAllKeys);
   const ready = loadedAll && !foreign && absent.length === 0;
 
-  // Progress saved on another board: rebuild it from per-key stats, which belong to the letters.
+  // Progress saved on another board, or with the keys opening another way: rebuild it from per-key stats, which belong to the letters.
   useEffect(() => {
     if (!foreign || !loaded) return;
     const progress = progressFromStats(groups, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated, loaded.progress);
-    setLoaded({ ...loaded, progress, owner: profileId });
-    void repo.setKv('lessonProgress', { ...progress, profileId } satisfies SavedProgress);
+    setLoaded({ ...loaded, progress, owner: profileId, openAllKeys });
+    void repo.setKv('lessonProgress', { ...progress, profileId, ...(openAllKeys && { openAllKeys }) } satisfies SavedProgress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [foreign]);
   const stage = loaded?.progress.stage;
@@ -234,12 +239,12 @@ export function LessonScreen({
     void repo.addDayTime(localDate(endedAt), active);
 
     const progress = advance(groups, loaded.progress, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated);
-    if (progress !== loaded.progress) void repo.setKv('lessonProgress', { ...progress, profileId } satisfies SavedProgress);
+    if (progress !== loaded.progress) void repo.setKv('lessonProgress', { ...progress, profileId, ...(openAllKeys && { openAllKeys }) } satisfies SavedProgress);
 
     setSlowDown(accuracy < targetAccuracy ? accuracy : null);
     setOpened(progress.groupIndex > loaded.progress.groupIndex ? groups[progress.groupIndex] : []);
     setWaited((n) => (progress === loaded.progress ? n + 1 : 0));
-    setLoaded({ progress, lastLineEnd: endedAt, owner: profileId });
+    setLoaded({ progress, lastLineEnd: endedAt, owner: profileId, openAllKeys });
     setLineIndex((i) => i + 1);
   }
 
@@ -335,7 +340,11 @@ export function LessonScreen({
       </FrameSlot>
       <FrameSlot area="message">
         {opened.length > 0 ? (
-          <UnlockedKeys keys={opened} />
+          opened.length > 4 ? (
+            <FrameMessage className="text-sm text-zinc-200" text={ALL_OPEN} />
+          ) : (
+            <UnlockedKeys keys={opened} />
+          )
         ) : notice.show ? (
           <FatigueBanner onDismiss={notice.dismiss} />
         ) : waiting?.speed ? (

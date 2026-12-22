@@ -78,6 +78,15 @@ export function unlockGroups(board: Board): string[][] {
   return groups.filter((g) => g.length > 0);
 }
 
+/**
+ * The groups as the person takes them: pair by pair, or, for someone who already touch types, the
+ * home row and then every other key at once.
+ */
+export function lessonGroups(board: Board, openAllKeys: boolean): string[][] {
+  const groups = unlockGroups(board);
+  return openAllKeys && groups.length > 2 ? [groups[0], groups.slice(1).flat()] : groups;
+}
+
 /** The letters the two index fingers rest on, left then right; none when the board does not say. */
 export function homeIndexKeys(board: Board): string[] {
   if (!board.layoutTrusted) return [];

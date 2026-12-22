@@ -4,18 +4,22 @@ import { ABOUT_PATH } from './pages';
 
 /**
  * The one-time card over the first lesson: the few rules that matter before typing a word.
- * Got it, Enter on it, or Escape closes it; the How it works link opens the full page.
+ * Got it, Enter on it, or Escape closes it; the How it works link opens the full page. Someone who
+ * already touch types can have the keys after the home row open together.
  */
 export function WelcomeCard({
   settings,
   homeKeys,
   onClose,
+  onOpenAll,
   onAbout,
 }: {
   settings: Settings;
   /** The letters the index fingers rest on, left then right; empty when the board does not say. */
   homeKeys: string[];
   onClose(): void;
+  /** Starts with the home row, then opens every other key at once. */
+  onOpenAll(): void;
   onAbout(): void;
 }) {
   const titleId = useId();
@@ -78,7 +82,11 @@ export function WelcomeCard({
           </a>
           ).
         </p>
+        <p>Already touch type? The other keys can all open right after the home row.</p>
         <div className="flex flex-wrap justify-end gap-3 pt-1">
+          <button type="button" className="rounded border border-zinc-700 px-3 py-1 text-zinc-200 hover:border-zinc-500" onClick={() => onOpenAll()}>
+            I already touch type
+          </button>
           <button
             ref={gotIt}
             type="button"
