@@ -56,7 +56,14 @@ export function useKeyStats(repo: Repo, settings: Settings) {
     }
   };
 
-  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // closing the page within the wait would lose the last line, so save then too
+  useEffect(() => {
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function record(results: StrokeResult[], mode: 'free' | 'stop') {
     for (const { key, sample } of attemptsFromResults(results, mode)) {

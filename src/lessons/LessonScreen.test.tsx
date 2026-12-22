@@ -425,3 +425,15 @@ test('the key grid rounds down like the message, so 34.9 never reads as the 35 i
   await ready();
   expect(document.querySelector('[data-strip-key="a"]')?.textContent).toBe('a34');
 });
+
+test('closing the page right after a line keeps what the line taught', async () => {
+  const name = `lesson-close-${dbn++}`;
+  const repo = await openRepo(name);
+  setup(repo);
+  await ready();
+  await finishLine(repo);
+  expect((await repo.loadKeyStats()).size).toBe(0);
+  window.dispatchEvent(new Event('pagehide'));
+  // well inside the two seconds the save usually waits
+  await waitFor(async () => expect((await repo.loadKeyStats()).size).toBeGreaterThan(0), { timeout: 500 });
+});
