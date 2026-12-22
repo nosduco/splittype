@@ -29,6 +29,22 @@ export function layoutPress(e: KeyboardEvent): LayoutPress | null {
   return { char, us: e.key === char };
 }
 
+const MODIFIERS = new Set(['Shift', 'Alt', 'AltGraph', 'Control', 'Meta', 'CapsLock']);
+
+/**
+ * layoutPress over a run of presses. The key after a dead key types an accented letter on every
+ * layout that has one, and an input method types its own characters, so neither says anything.
+ */
+export function createLayoutReader(): (e: KeyboardEvent) => LayoutPress | null {
+  let accent = false;
+  return (e) => {
+    if (MODIFIERS.has(e.key)) return null;
+    const accented = accent;
+    accent = e.key === 'Dead';
+    return e.isComposing || (accented && !accent) ? null : layoutPress(e);
+  };
+}
+
 /** The other character of a mark's key, when the plain press is the one that is off: both are elsewhere. */
 function withShifted(char: string): string[] {
   for (const code of MARK_CODES) {

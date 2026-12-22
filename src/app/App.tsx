@@ -128,7 +128,7 @@ function Shell({
                   : undefined
               }
               onCancel={cancel}
-              onConnect={hidAvailable ? () => void connect() : undefined}
+              onConnect={hidAvailable ? () => void connect({ inSetup: true }) : undefined}
               connectError={error}
               onAbout={needsSetup ? openAbout : undefined}
               onFirstStep={setFirstStep}

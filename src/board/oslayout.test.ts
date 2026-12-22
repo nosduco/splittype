@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { layoutPress, withLayoutPress } from './oslayout';
+import { createLayoutReader, layoutPress, withLayoutPress } from './oslayout';
 import { standardKeyboard } from './standard';
 
 const press = (code: string, key: string, mods: KeyboardEventInit = {}) => layoutPress(new KeyboardEvent('keydown', { code, key, ...mods }));
@@ -58,4 +58,19 @@ test('nothing changes when a press agrees with what is known', () => {
   expect(after([['KeyA', 'a'], ['Semicolon', ';']], p)).toBe(p);
   const off = after([['Semicolon', 'ö']], p);
   expect(after([['Semicolon', 'ö']], off)).toBe(off);
+});
+
+test('the letter after a dead key says nothing: it carries the accent', () => {
+  const read = createLayoutReader();
+  const down = (code: string, key: string, mods: KeyboardEventInit = {}) => read(new KeyboardEvent('keydown', { code, key, ...mods }));
+  expect(down('Quote', 'Dead')).toEqual({ char: "'", us: false });
+  expect(down('KeyE', '\u00e9')).toBeNull();
+  expect(down('KeyE', 'e')).toEqual({ char: 'e', us: true });
+  // Option+E, then Shift, then E on a Mac
+  expect(down('KeyE', 'Dead', { altKey: true })).toBeNull();
+  expect(down('ShiftLeft', 'Shift', { shiftKey: true })).toBeNull();
+  expect(down('KeyE', '\u00c9', { shiftKey: true })).toBeNull();
+  // an input method in the middle of a character
+  expect(down('KeyA', '\u3042', { isComposing: true })).toBeNull();
+  expect(down('KeyA', 'q')).toEqual({ char: 'a', us: false });
 });

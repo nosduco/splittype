@@ -43,6 +43,9 @@ function Probe() {
       <button type="button" onClick={() => void k.connect()}>
         connect
       </button>
+      <button type="button" onClick={() => void k.connect({ inSetup: true })}>
+        connect in setup
+      </button>
       <button type="button" onClick={() => void k.skipSetup()}>
         skip
       </button>
@@ -342,4 +345,39 @@ test('a mark the computer has elsewhere is remembered over a reload that reads t
   renderWith(repo, access);
   await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
   expect(screen.getByTestId('off').textContent).toBe(';:');
+});
+
+test('an accent typed with a dead key does not rebuild the board', async () => {
+  const repo = await lotusUser();
+  renderWith(repo, hid({}));
+  await waitFor(() => expect(screen.getByTestId('trusted').textContent).toBe('true'));
+  await act(async () => {});
+  const down = (code: string, key: string) =>
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, key }));
+    });
+  down('Quote', 'Dead');
+  const version = screen.getByTestId('version').textContent;
+  down('KeyE', '\u00e9');
+  down('KeyE', 'e');
+  expect(screen.getByTestId('trusted').textContent).toBe('true');
+  expect(screen.getByTestId('version').textContent).toBe(version);
+});
+
+test('during setup the own board goes through setup again instead of changing unseen', async () => {
+  const vialRepo = await lotusUser();
+  const first = renderWith(vialRepo, hid({ reconnect: async () => lotusRead(), connect: async () => ({ kind: 'vial', read: lotusRead() }) }));
+  await waitFor(() => expect(screen.getByTestId('source').textContent).toBe('device'));
+  await act(async () => screen.getByText('connect in setup').click());
+  expect(screen.getByTestId('pending').textContent).toMatch(/:Lotus.*:true$/);
+  first.unmount();
+
+  // a VIA board saved as not US is asked about its layout again
+  const repo = await viaUser();
+  const layoutTrusted = vi.fn(async () => true);
+  renderWith(repo, hid({ layoutTrusted, connect: async () => ({ kind: 'via', device: lotusVia }) }));
+  await waitFor(() => expect(screen.getByTestId('profile').textContent).toMatch(/^via-/));
+  await act(async () => screen.getByText('connect in setup').click());
+  await waitFor(() => expect(screen.getByTestId('via').textContent).toBe('choose:4'));
+  expect(layoutTrusted).toHaveBeenCalled();
 });

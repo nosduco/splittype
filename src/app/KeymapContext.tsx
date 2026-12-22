@@ -5,7 +5,7 @@ import { qmkCatalog, type Catalog } from '../board/catalog';
 import { loadProfile, saveProfile as saveProfileTo } from '../board/profileStore';
 import { standardKeyboard } from '../board/standard';
 import { CatalogError } from '../board/catalog';
-import { layoutPress, offMarks, withLayoutPress } from '../board/oslayout';
+import { createLayoutReader, offMarks, withLayoutPress } from '../board/oslayout';
 import { matchVia, refreshViaBoard, VIA_CATALOG_DOWN, viaReadMatches, type ViaDevice, type ViaMatch } from '../board/via';
 import { connectAnyBoard, osLayoutTrusted, profileFromVial, reconnectProfileBoard, type ConnectResult, type VialRead } from '../board/vial';
 import { webHidAvailable } from '../board/webhid';
@@ -27,7 +27,7 @@ export interface KeymapContextValue {
   error: string | null;
   hidAvailable: boolean;
   /** Reads any VIA or Vial board the person picks. A new board opens setup at the fingers step. */
-  connect(): Promise<void>;
+  connect(opts?: { inSetup?: boolean }): Promise<void>;
   /** A board read by connect, waiting for the person to confirm its fingers. Not saved yet. */
   pendingSetup: BoardProfile | null;
   closeSetup(): void;
@@ -184,10 +184,11 @@ export function KeymapProvider({
   const hasProfile = state.profile !== null;
   useEffect(() => {
     if (!hasProfile) return;
+    const read = createLayoutReader();
     const down = (e: KeyboardEvent) => {
       const prev = current.current;
-      const said = prev && layoutPress(e);
-      if (!said) return;
+      const said = read(e);
+      if (!prev || !said) return;
       const next = withLayoutPress(prev, said);
       if (next === prev) return;
       void saveProfileTo(repo, next);
@@ -213,14 +214,14 @@ export function KeymapProvider({
       catalog,
       pendingSetup: state.pendingSetup,
       closeSetup: () => setState((s) => ({ ...s, pendingSetup: null })),
-      async connect() {
+      async connect({ inSetup = false } = {}) {
         try {
           const result = await hid.connect();
           if (result.kind === 'via') {
             const { device } = result;
             const own = current.current;
-            // the profile's own VIA board refreshes in place, without the catalog
-            if (own?.via && own.via.vendorId === device.vendorId && own.via.productId === device.productId) {
+            // the profile's own VIA board refreshes in place, without the catalog; in setup it is set up again
+            if (!inSetup && own?.via && own.via.vendorId === device.vendorId && own.via.productId === device.productId) {
               const next = withKeymap(own, await device.readKeymap(own.via.rows, own.via.cols));
               if (viaReadMatches(next)) {
                 void saveProfileTo(repo, next);
@@ -237,8 +238,8 @@ export function KeymapProvider({
           const trusted = await hid.layoutTrusted();
           const prev = current.current;
           const next = profileFromVial(read, prev, trusted);
-          // the profile's own board refreshes in place; any other board is confirmed first
-          if (prev && next.id === prev.id) saveRead(next);
+          // the profile's own board refreshes in place; any other board, and any in setup, is confirmed first
+          if (!inSetup && prev && next.id === prev.id) saveRead(next);
           else setState((s) => ({ ...s, pendingSetup: next, pendingVia: null, error: null }));
         } catch (err) {
           setState((s) => ({ ...s, error: err instanceof CatalogError ? VIA_CATALOG_DOWN : message(err) }));

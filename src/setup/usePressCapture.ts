@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { layoutPress } from '../board/oslayout';
+import { createLayoutReader } from '../board/oslayout';
 import { createPressRecorder, type PressRecorder } from './recorder';
 
 const TICK_MS = 30;
@@ -17,6 +17,7 @@ export function usePressCapture(active: boolean, onPress: (keycode: number) => v
   useEffect(() => {
     if (!active) return;
     const rec = createPressRecorder();
+    const read = createLayoutReader();
     recorder.current = rec;
     // a key that took focus away (Super, Alt-Tab) never sends its release here
     const lost = () => rec.reset();
@@ -27,7 +28,7 @@ export function usePressCapture(active: boolean, onPress: (keycode: number) => v
     const down = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      const said = layoutPress(e);
+      const said = read(e);
       if (said && !said.us && /[a-z]/.test(said.char)) handlers.current.onMismatch();
       rec.down(e.code, Date.now(), e.repeat);
     };
