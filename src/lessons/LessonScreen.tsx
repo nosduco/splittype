@@ -14,7 +14,7 @@ import type { Repo } from '../db/repo';
 import { toRow } from '../endless/strokeRow';
 import type { Settings } from '../settings/settings';
 import { fatigued } from '../stats/fatigue';
-import { keyAccuracy, keyStatus, keyWpm, type KeyStatus } from '../stats/keystats';
+import { isGraduated, keyAccuracy, keyStatus, keyWpm, MIN_ATTEMPTS, type KeyStatus } from '../stats/keystats';
 import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
@@ -50,6 +50,19 @@ export const noHomeText = (absent: string[]) =>
 /** Shown for the first line, when the computer types some punctuation from other keys. */
 export const offText = (marks: string[]) =>
   `Your computer has ${marks.join(' ')} on ${marks.length > 1 ? 'other keys' : 'another key'}, so lessons leave ${marks.length > 1 ? 'them' : 'it'} out.`;
+
+/** Lines without a new key before the lesson says what it is waiting for. */
+export const STUCK_LINES = 20;
+
+/** Rounded down, so a number just short of the target never reads as the target. */
+const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
+
+export const waitingText = (key: string, has: { wpm: number; accuracy: number }, targetWpm: number, targetAccuracy: number) =>
+  `New keys wait for ${key}: ${
+    has.accuracy < targetAccuracy - 1e-9 ? `${pct(has.accuracy)} accurate, needs ${pct(targetAccuracy)}` : `${Math.floor(has.wpm)} wpm, needs ${targetWpm}`
+  }.`;
+
+export const slowDownText = (accuracy: number) => `Slow down: last line was ${pct(accuracy)} accurate. Clean presses first, speed comes later.`;
 
 const MISSED_DELAY_LINES = 2;
 const FATIGUE_K = 3;
@@ -93,6 +106,7 @@ export function LessonScreen({
   seed,
   paused = false,
   onSetUp,
+  onSettings,
 }: {
   repo: Repo;
   settings: Settings;
@@ -102,6 +116,8 @@ export function LessonScreen({
   paused?: boolean;
   /** Opens setup, for a board that cannot make a lesson. */
   onSetUp?(): void;
+  /** Opens Settings, where the targets are. */
+  onSettings?(): void;
 }) {
   const { board, profile } = useKeymap();
   const profileId = profile?.id ?? 'standard';
@@ -115,6 +131,8 @@ export function LessonScreen({
   const [slowDown, setSlowDown] = useState<number | null>(null);
   /** The keys the last line unlocked. */
   const [opened, setOpened] = useState<string[]>([]);
+  /** Lines typed here since the last new key. */
+  const [waited, setWaited] = useState(0);
   const rng = useMemo(() => mulberry32(seed ?? Date.now() >>> 0), [seed]);
   const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
   const slips = useRef<Slip[]>([]);
@@ -219,6 +237,7 @@ export function LessonScreen({
 
     setSlowDown(accuracy < targetAccuracy ? accuracy : null);
     setOpened(progress.groupIndex > loaded.progress.groupIndex ? groups[progress.groupIndex] : []);
+    setWaited((n) => (progress === loaded.progress ? n + 1 : 0));
     setLoaded({ progress, lastLineEnd: endedAt, owner: profileId });
     setLineIndex((i) => i + 1);
   }
@@ -262,6 +281,17 @@ export function LessonScreen({
   const tired = settings.fatigueWarning && fatigued(sessionRates, FATIGUE_K, 1 - targetAccuracy);
   const notice = useFatigueNotice(tired, sessionRates.length);
 
+  /** The key the next unlock waits for most, once it has enough presses to say why. */
+  function waitingFor(keys: string[]) {
+    const short = keys.filter((k) => !isGraduated(keyStats.stats.get(k), targetWpm, targetAccuracy, keyStats.everGraduated.has(k)));
+    if (!short.length) return null;
+    const key = focusKey(short, keyStats.stats, targetWpm, targetAccuracy, board);
+    const stat = keyStats.stats.get(key);
+    if (!stat || stat.samples.length < MIN_ATTEMPTS) return null;
+    const has = { wpm: keyWpm(stat) ?? 0, accuracy: keyAccuracy(stat) };
+    return { text: waitingText(key, has, targetWpm, targetAccuracy), speed: has.accuracy >= targetAccuracy - 1e-9 };
+  }
+
   if (absent.length) {
     return (
       <PracticeFrame>
@@ -280,10 +310,11 @@ export function LessonScreen({
     );
   }
 
-  const offKeys = LESSON_KEYS.filter((k) => board.off.has(k));
-
   // a blank frame for the moment the lesson loads; a loading line would only flash
   if (!ready || !line) return null;
+
+  const waiting = waited >= STUCK_LINES && loaded.progress.stage === 'letters' ? waitingFor(line.keys) : null;
+  const offKeys = LESSON_KEYS.filter((k) => board.off.has(k));
 
   return (
     <PracticeFrame>
@@ -306,8 +337,19 @@ export function LessonScreen({
           <UnlockedKeys keys={opened} />
         ) : notice.show ? (
           <FatigueBanner onDismiss={notice.dismiss} />
+        ) : waiting?.speed ? (
+          <FrameMessage className="text-sm text-zinc-300">
+            {waiting.text}{' '}
+            {onSettings && (
+              <button type="button" onClick={onSettings} className="ml-2 text-zinc-200 underline hover:text-zinc-100">
+                Change the target
+              </button>
+            )}
+          </FrameMessage>
         ) : slowDown !== null ? (
-          <FrameMessage className="text-sm text-rose-300" text={`Slow down: last line was ${(slowDown * 100).toFixed(0)}% accurate. Clean presses first, speed comes later.`} />
+          <FrameMessage className="text-sm text-rose-300" text={slowDownText(slowDown)} />
+        ) : waiting ? (
+          <FrameMessage className="text-sm text-zinc-300" text={waiting.text} />
         ) : lineIndex === 0 && offKeys.length > 0 ? (
           <FrameMessage className="text-sm text-zinc-400" text={offText(offKeys)} />
         ) : null}

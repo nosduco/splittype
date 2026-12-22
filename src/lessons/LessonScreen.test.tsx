@@ -8,16 +8,16 @@ import { cloneKeymap, fixtureDef, keymapValue, testBoard } from '../test/board';
 import { buildBoard } from '../board/profile';
 import { codeForChar } from '../test/strokes';
 import { unlockGroups } from './curriculum';
-import { LessonScreen, offText } from './LessonScreen';
+import { LessonScreen, offText, slowDownText, STUCK_LINES, waitingText } from './LessonScreen';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 
 const board = testBoard();
 let dbn = 0;
 
-function setup(repo: Repo, settings = DEFAULT_SETTINGS, paused = false) {
+function setup(repo: Repo, settings = DEFAULT_SETTINGS, paused = false, onSettings?: () => void) {
   return render(
     <KeymapContext.Provider value={keymapValue(board)}>
-      <LessonScreen repo={repo} settings={settings} seed={3} paused={paused} />
+      <LessonScreen repo={repo} settings={settings} seed={3} paused={paused} onSettings={onSettings} />
     </KeymapContext.Provider>,
   );
 }
@@ -338,4 +338,39 @@ test('a mark the computer has elsewhere is left out of the lessons, and the less
   expect(document.querySelector('[data-strip-key=";"]')).toBeNull();
   expect(document.querySelector('[data-strip-key="l"]')).not.toBeNull();
   expect(screen.getByText(offText([';']))).toBeTruthy();
+});
+
+test('waitingText names the key and what it is short of', () => {
+  expect(waitingText('a', { wpm: 28.9, accuracy: 0.97 }, 35, 0.95)).toBe('New keys wait for a: 28 wpm, needs 35.');
+  expect(waitingText('a', { wpm: 50, accuracy: 0.946 }, 35, 0.95)).toBe('New keys wait for a: 94% accurate, needs 95%.');
+});
+
+test('after many lines without a new key, the lesson says which key holds it back and where the target is', async () => {
+  const repo = await openRepo(`lesson-stuck-${dbn++}`);
+  // every key accurate and at 30 wpm, and today's presses keep it there
+  const slow = (char: string): KeyStat => ({
+    char,
+    samples: Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: true, latencyMs: 400 })),
+  });
+  await repo.saveKeyStats(unlockGroups(board)[0].map(slow));
+  const onSettings = vi.fn();
+  const now = vi.spyOn(Date, 'now');
+  let t = 1_800_000_000_000;
+  now.mockImplementation(() => (t += 400));
+  try {
+    setup(repo, DEFAULT_SETTINGS, false, onSettings);
+    await ready();
+    for (let i = 0; i < STUCK_LINES - 1; i++) await finishLine(repo);
+    expect(screen.queryByText(/New keys wait for/)).toBeNull();
+    await finishLine(repo);
+    expect(screen.getByText(/New keys wait for .: \d+ wpm, needs 35\./)).toBeTruthy();
+    screen.getByRole('button', { name: 'Change the target' }).click();
+    expect(onSettings).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+test('the slow-down cue never rounds up to the target', async () => {
+  expect(slowDownText(0.9464)).toContain('94% accurate');
 });
