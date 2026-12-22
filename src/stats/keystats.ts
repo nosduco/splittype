@@ -54,17 +54,20 @@ export const KEEP_ACCURACY_MARGIN = 0.05;
 /** ...or under this share of the speed target. One slip in 30 must not undo a key. */
 export const KEEP_SPEED_RATIO = 0.8;
 
+/** What a key needs to count as learned: the targets, or the lower keep lines once it graduated before. */
+export const graduationLines = (targetWpm: number, targetAcc: number, wasGraduated: boolean) =>
+  wasGraduated ? { wpm: targetWpm * KEEP_SPEED_RATIO, accuracy: targetAcc - KEEP_ACCURACY_MARGIN } : { wpm: targetWpm, accuracy: targetAcc };
+
 /**
  * Accuracy first; speed only counts once accuracy holds. A key that graduated before
  * (`wasGraduated`) only loses it below the keep lines, so graduation does not flap.
  */
 export function isGraduated(stat: KeyStat | undefined, targetWpm: number, targetAcc: number, wasGraduated = false): boolean {
   if (!stat || stat.samples.length < MIN_ATTEMPTS) return false;
-  const accLine = wasGraduated ? targetAcc - KEEP_ACCURACY_MARGIN : targetAcc;
-  const wpmLine = wasGraduated ? targetWpm * KEEP_SPEED_RATIO : targetWpm;
+  const needs = graduationLines(targetWpm, targetAcc, wasGraduated);
   // tiny epsilon: 0.95 - 0.05 is 0.8999999999999999 in floating point
-  if (keyAccuracy(stat) < accLine - 1e-9) return false;
-  return (keyWpm(stat) ?? 0) >= wpmLine - 1e-9;
+  if (keyAccuracy(stat) < needs.accuracy - 1e-9) return false;
+  return (keyWpm(stat) ?? 0) >= needs.wpm - 1e-9;
 }
 
 export function keyStatus(

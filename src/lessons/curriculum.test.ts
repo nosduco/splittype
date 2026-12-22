@@ -185,6 +185,15 @@ describe('what the next line works on', () => {
     expect(focus([pressed('a', 0), pressed('s', 8), pressed('d', 0, 0, 480)], ['a', 's'])).toBe('s');
     expect(focus([pressed('a', 0), pressed('s', 6), pressed('d', 0, 0, 480)], ['a', 's'])).toBe('d');
   });
+  test('the check takes turns with the keys that wait, so short weekly visits still open new ones', () => {
+    const stats = new Map([pressed('a', 0), pressed('s', 8), pressed('d', 0, 0, 480)].map((x) => [x.char, x]));
+    const on = (recheck: boolean, ever: string[]) => focusKey(keys, stats, T.wpm, T.acc, board, new Set(ever), now, recheck);
+    expect(on(true, ['a', 's'])).toBe('s');
+    expect(on(false, ['a', 's'])).toBe('d');
+    // nothing waits: check it
+    stats.set('d', pressed('d', 0));
+    expect(on(false, keys)).toBe('s');
+  });
   test('with every key learned, the weakest', () => {
     expect(focus([pressed('a', 0, 2), pressed('s', 0), pressed('d', 0)], keys)).toBe('a');
   });

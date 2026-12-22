@@ -141,7 +141,8 @@ export function slippedKeys(
 
 /**
  * The key the next line works on. Learned keys left alone for a week come first, to see if they
- * held; then the keys that hold back the next ones; then, with all of them learned, the weakest.
+ * held, but only when `recheck` says it is their turn while others hold back the next ones; then
+ * those others; then, with all of them learned, the weakest.
  * Inside that choice, in order: too few attempts (new keys get sampled first), below the accuracy
  * target (worst accuracy first), below the speed target (slowest first), then the weakest learned
  * key. Pinkies weigh 1.25x inside each tier.
@@ -154,10 +155,11 @@ export function focusKey(
   board: Board,
   everGraduated: Set<string> = new Set(),
   now = Date.now(),
+  recheck = true,
 ): string {
   const stale = all.filter((k) => everGraduated.has(k) && isStale(stats.get(k), now));
   const unlearned = all.filter((k) => !isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)));
-  const keys = stale.length ? stale : unlearned.length ? unlearned : all;
+  const keys = stale.length && (recheck || !unlearned.length) ? stale : unlearned.length ? unlearned : all;
   let best = keys[0];
   let bestRank: [number, number] = [Infinity, -Infinity];
   for (const key of keys) {

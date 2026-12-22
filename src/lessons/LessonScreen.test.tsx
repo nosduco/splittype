@@ -340,9 +340,46 @@ test('a mark the computer has elsewhere is left out of the lessons, and the less
   expect(screen.getByText(offText([';']))).toBeTruthy();
 });
 
+test('offText fits a mark on another key and one the computer waits to combine', () => {
+  expect(offText([';'])).toBe('Your computer types ; another way, so lessons leave it out.');
+  expect(offText([';', "'"])).toBe("Your computer types ; ' another way, so lessons leave them out.");
+});
+
 test('waitingText names the key and what it is short of', () => {
-  expect(waitingText('a', { wpm: 28.9, accuracy: 0.97 }, 35, 0.95)).toBe('New keys wait until a reaches 35 wpm. It is at 28 now.');
-  expect(waitingText('a', { wpm: 50, accuracy: 0.946 }, 35, 0.95)).toBe('New keys wait until a reaches 95% accuracy. It is at 94% now.');
+  expect(waitingText('New keys', 'a', { wpm: 28.9, accuracy: 0.97 }, 35, 0.95)).toBe('New keys wait until a reaches 35 wpm. It is at 28 now.');
+  expect(waitingText('Capitals', 'a', { wpm: 50, accuracy: 0.946 }, 35, 0.95)).toBe('Capitals wait until a reaches 95% accuracy. It is at 94% now.');
+  // 80% of a 36 wpm target
+  expect(waitingText('New keys', 'a', { wpm: 27, accuracy: 0.97 }, 28.8, 0.9)).toBe('New keys wait until a reaches 29 wpm. It is at 27 now.');
+});
+
+/** The message after the wait, with every key fast except one. */
+async function waitedOn(progress: { groupIndex: number; openAllKeys?: boolean }, ever: string[], slow: KeyStat, settings = DEFAULT_SETTINGS) {
+  const repo = await openRepo(`lesson-waited-${dbn++}`);
+  const fast = (char: string): KeyStat => ({ char, samples: Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: true, latencyMs: 100 })) });
+  await repo.saveKeyStats(unlockGroups(board).flat().map((k) => (k === slow.char ? slow : fast(k))));
+  await repo.setKv('everGraduated', ever);
+  await repo.setKv('lessonProgress', { ...progress, stage: 'letters', profileId: 'lotus58', waited: STUCK_LINES });
+  setup(repo, settings);
+  await ready();
+  return (document.body.textContent!.match(/(New keys|Capitals) wait until[^.]*\.[^.]*\./) ?? [''])[0];
+}
+const at = (char: string, latencyMs: number, wrong = 0): KeyStat => ({
+  char,
+  samples: Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: i >= wrong, latencyMs: i >= wrong ? latencyMs : null })),
+});
+
+test('with every key open, what waits is the capitals', async () => {
+  const all = unlockGroups(board).flat();
+  const rest = all.filter((k) => k !== 'q');
+  expect(await waitedOn({ groupIndex: 1, openAllKeys: true }, rest, at('q', 400), { ...DEFAULT_SETTINGS, openAllKeys: true })).toBe(
+    'Capitals wait until q reaches 35 wpm. It is at 30 now.',
+  );
+});
+
+test('a learned key that slipped is measured against the lower line that keeps it', async () => {
+  const home = unlockGroups(board)[0];
+  // 28 of 30 right is fine for a key learned before; 25 wpm is not
+  expect(await waitedOn({ groupIndex: 0 }, home, at('a', 480, 2))).toBe('New keys wait until a reaches 28 wpm. It is at 25 now.');
 });
 
 test('after many lines without a new key, the lesson says which key holds it back and where the target is', async () => {

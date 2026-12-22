@@ -15,7 +15,7 @@ import type { Repo } from '../db/repo';
 import { toRow } from '../endless/strokeRow';
 import type { Settings } from '../settings/settings';
 import { fatigued } from '../stats/fatigue';
-import { isGraduated, keyAccuracy, keyStatus, keyWpm, MIN_ATTEMPTS, type KeyStatus } from '../stats/keystats';
+import { graduationLines, isGraduated, keyAccuracy, keyStatus, keyWpm, MIN_ATTEMPTS, type KeyStatus } from '../stats/keystats';
 import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
@@ -49,8 +49,7 @@ export const noHomeText = (absent: string[]) =>
   `Lessons start on the home row, and no key on your board types ${orList(absent)}. Set up your board again to fix it.`;
 
 /** Shown for the first line, when the computer types some punctuation from other keys. */
-export const offText = (marks: string[]) =>
-  `Your computer has ${marks.join(' ')} on ${marks.length > 1 ? 'other keys' : 'another key'}, so lessons leave ${marks.length > 1 ? 'them' : 'it'} out.`;
+export const offText = (marks: string[]) => `Your computer types ${marks.join(' ')} another way, so lessons leave ${marks.length > 1 ? 'them' : 'it'} out.`;
 
 /** Lines without a new key before the lesson says what it is waiting for. */
 export const STUCK_LINES = 20;
@@ -60,10 +59,10 @@ const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
 
 const whole = (wpm: number) => Math.floor(wpm + 1e-9);
 
-export const waitingText = (key: string, has: { wpm: number; accuracy: number }, targetWpm: number, targetAccuracy: number) =>
-  has.accuracy < targetAccuracy - 1e-9
-    ? `New keys wait until ${key} reaches ${pct(targetAccuracy)} accuracy. It is at ${pct(has.accuracy)} now.`
-    : `New keys wait until ${key} reaches ${targetWpm} wpm. It is at ${whole(has.wpm)} now.`;
+export const waitingText = (what: 'New keys' | 'Capitals', key: string, has: { wpm: number; accuracy: number }, needsWpm: number, needsAccuracy: number) =>
+  has.accuracy < needsAccuracy - 1e-9
+    ? `${what} wait until ${key} reaches ${pct(needsAccuracy)} accuracy. It is at ${pct(has.accuracy)} now.`
+    : `${what} wait until ${key} reaches ${Math.ceil(needsWpm - 1e-9)} wpm. It is at ${whole(has.wpm)} now.`;
 
 export const slowDownText = (accuracy: number) => `Slow down: last line was ${pct(accuracy)} accurate. Clean presses first, speed comes later.`;
 
@@ -195,7 +194,7 @@ export function LessonScreen({
     const keys = unlockedKeys(groups, loaded.progress);
     const stats = keyStats.stats;
     const slipped = slippedKeys(keys, stats, targetWpm, targetAccuracy, keyStats.everGraduated);
-    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board, keyStats.everGraduated);
+    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board, keyStats.everGraduated, Date.now(), lineIndex % 2 === 0);
     const stage = slipped.length ? 'letters' : loaded.progress.stage;
     const allowed = new Set(keys);
     const due = missed.current.due(lineIndex, (w) => [...w.toLowerCase()].every((c) => allowed.has(c)), 3);
@@ -298,7 +297,10 @@ export function LessonScreen({
     const stat = keyStats.stats.get(key);
     if (!stat || stat.samples.length < MIN_ATTEMPTS) return null;
     const has = { wpm: keyWpm(stat) ?? 0, accuracy: keyAccuracy(stat) };
-    return { text: waitingText(key, has, targetWpm, targetAccuracy), speed: has.accuracy >= targetAccuracy - 1e-9 };
+    const needs = graduationLines(targetWpm, targetAccuracy, keyStats.everGraduated.has(key));
+    // the last keys to open are followed by the capitals
+    const what = loaded!.progress.groupIndex < groups.length - 1 ? 'New keys' : 'Capitals';
+    return { text: waitingText(what, key, has, needs.wpm, needs.accuracy), speed: has.accuracy >= needs.accuracy - 1e-9 };
   }
 
   if (absent.length) {
@@ -350,19 +352,17 @@ export function LessonScreen({
           )
         ) : notice.show ? (
           <FatigueBanner onDismiss={notice.dismiss} />
-        ) : waiting?.speed ? (
+        ) : slowDown !== null ? (
+          <FrameMessage className="text-sm text-rose-300" text={slowDownText(slowDown)} />
+        ) : waiting ? (
           <FrameMessage className="text-sm text-zinc-300">
             {waiting.text}{' '}
-            {onSettings && (
+            {waiting.speed && onSettings && (
               <button type="button" onClick={onSettings} className="ml-2 text-zinc-200 underline hover:text-zinc-100">
                 Change the target
               </button>
             )}
           </FrameMessage>
-        ) : slowDown !== null ? (
-          <FrameMessage className="text-sm text-rose-300" text={slowDownText(slowDown)} />
-        ) : waiting ? (
-          <FrameMessage className="text-sm text-zinc-300" text={waiting.text} />
         ) : lineIndex === 0 && offKeys.length > 0 ? (
           <FrameMessage className="text-sm text-zinc-400" text={offText(offKeys)} />
         ) : null}
