@@ -246,7 +246,9 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     missed = !correct;
     let label: Label | null = null;
     let crossedGap = false;
-    if (!typedRight) {
+    if (!typedRight && stopPos > 0 && stroke.ch === target[stopPos - 1]) {
+      label = 'extra'; // the letter before, once more: a double press, not a wrong finger
+    } else if (!typedRight) {
       const c = labelWrongKey(board, expectedKey, typedKey, stroke.ch ?? '', next);
       label = c.label;
       crossedGap = c.crossedGap;
@@ -304,7 +306,8 @@ export function createEngine(board: Board, mode: 'free' | 'stop', initialWords: 
     apply(stroke) {
       const r = mode === 'free' ? applyFree(stroke) : applyStop(stroke);
       if (r) {
-        lastResult = r;
+        // Backspace has nothing to say about a mistake, so the note about the last one stays
+        if (r.stroke.kind === 'char') lastResult = r;
         notify();
       }
       return r;

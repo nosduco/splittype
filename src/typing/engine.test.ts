@@ -184,3 +184,38 @@ describe('labels only where the board model backs them', () => {
     expect(attempts.filter((a) => a.key === 'd').map((a) => a.sample.correct)).toEqual([true]);
   });
 });
+
+describe('a letter typed twice in lessons', () => {
+  const stop = (words: string[]) => createEngine(testBoard(), 'stop', words, { strictShift: false, idleMs: 5000 });
+  const last = (e: ReturnType<typeof stop>, typed: string) => [...typed].map((c) => e.apply(ch(c))).at(-1)!;
+
+  test('is extra, not the wrong hand', () => {
+    expect(last(stop(['then', 'x']), 'tt')).toMatchObject({ correct: false, label: 'extra', crossedGap: false });
+    expect(last(stop(['will', 'x']), 'willl')).toMatchObject({ correct: false, label: 'extra' });
+  });
+  test('does not count against the letter that was next', () => {
+    const e = stop(['then', 'x']);
+    const results = [...'tt'].map((c) => e.apply(ch(c))!);
+    expect(attemptsFromResults(results, 'stop').map((a) => [a.key, a.sample.correct])).toEqual([['t', true]]);
+  });
+});
+
+test('Space against a letter is a wrong key, never a wrong hand or finger', () => {
+  const e = createEngine(testBoard(), 'stop', ['long', 'x'], { strictShift: false, idleMs: 5000 });
+  e.apply(ch('l'));
+  expect(e.apply(ch(' '))).toMatchObject({ correct: false, label: 'wrong-key', crossedGap: false });
+  const early = createEngine(testBoard(), 'stop', ['so', 'x'], { strictShift: false, idleMs: 5000 });
+  early.apply(ch('s'));
+  early.apply(ch('o'));
+  expect(early.apply(ch('k'))).toMatchObject({ correct: false, label: 'wrong-key' });
+});
+
+test.each(['free', 'stop'] as const)('Backspace leaves the note about the last mistake up (%s)', (mode) => {
+  const e = createEngine(testBoard(), mode, ['then', 'x'], { strictShift: false, idleMs: 5000 });
+  e.apply(ch('r'));
+  const note = e.view().lastResult;
+  expect(note?.label).toBeTruthy();
+  e.apply(BS());
+  expect(e.view().lastResult).toBe(note);
+  expect(e.view().buffer).toBe('');
+});

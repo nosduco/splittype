@@ -11,6 +11,8 @@ export function classifySpatial(
   // The right key with the wrong Shift or layer: a modifier slip, not a technique error of the letter.
   if (typed.id === expected.id) return { label: null, crossedGap: false };
   if (nextExpected !== null && typedChar === nextExpected) return { label: 'rollover', crossedGap: false };
+  // Space for a letter or the other way round is about timing: the thumb was not a wrong hand or finger
+  if ((typed.finger === 'thumb') !== (expected.finger === 'thumb')) return { label: 'wrong-key', crossedGap: false };
   if (typed.hand !== expected.hand) {
     return { label: 'wrong-hand', crossedGap: typed.inner && expected.inner };
   }

@@ -94,11 +94,13 @@ export function attemptsFromResults(results: StrokeResult[], mode: 'free' | 'sto
   const chars = results.filter((r) => r.stroke.kind === 'char');
 
   if (mode === 'stop') {
+    // a letter pressed twice says nothing about the letter that was next
+    const tries = chars.filter((r) => r.label !== 'extra');
     let i = 0;
-    while (i < chars.length) {
-      const first = chars[i];
+    while (i < tries.length) {
+      const first = tries[i];
       let j = i;
-      while (j + 1 < chars.length && !chars[j].correct && chars[j + 1].wordIndex === first.wordIndex && chars[j + 1].pos === first.pos) j++;
+      while (j + 1 < tries.length && !tries[j].correct && tries[j + 1].wordIndex === first.wordIndex && tries[j + 1].pos === first.pos) j++;
       push(first, first.correct, first.correct ? first.latencyMs : null);
       i = j + 1;
     }
