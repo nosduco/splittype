@@ -251,8 +251,11 @@ export function profileFromVial(read: VialRead, previous: BoardProfile | null, l
       layers: read.keymap.layers.map((layer) => layer[r]?.[c] ?? 0),
     };
   });
-  // a finger the person chose at setup stays
-  const keys = rowsFromLetters(drawn).map((k) => ({ ...k, finger: before.get(k.id)?.finger ?? k.finger }));
+  // a finger the person chose at setup stays, unless the key has since turned out to be a thumb key, or not one
+  const keys = rowsFromLetters(drawn).map((k) => {
+    const old = before.get(k.id);
+    return old && (old.row === 'thumb') === (k.row === 'thumb') ? { ...k, finger: old.finger } : k;
+  });
   return {
     id: sameBoard ? previous!.id : `vial-${read.uid}`,
     name: read.definition.name || 'Vial board',

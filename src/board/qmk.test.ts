@@ -255,6 +255,26 @@ describe('rows of a board whose keys were read', () => {
     expect(p.keys.filter((k) => /^[37],[1-4]$/.test(k.id)).map((k) => k.finger)).toEqual(Array(8).fill('thumb'));
   });
 
+  // Colemak keeps only 4 letters of the right hand on the bottom two rows, Dvorak 2 of the left
+  test.each([
+    ['Colemak', 'qwfpgjluy;arstdhneiozxcvbkm,./'],
+    ['Dvorak', "',.pyfgcrlaoeuidhtns;qjkxbmwvz"],
+  ])('a %s keymap corrects both halves', (_, keys) => {
+    const qwerty = 'qwertyuiopasdfghjkl;zxcvbnm,./';
+    const spot = new Map(Object.entries(at).map(([id, code]) => [String.fromCharCode(97 + code - 0x04), id]));
+    const moved = layers[0].map((row) => row.map(() => 0));
+    for (const [c, id] of spot) {
+      const [r, col] = id.split(',').map(Number);
+      const typed = keys[qwerty.indexOf(c)];
+      if (/[a-z]/.test(typed)) moved[r][col] = 0x04 + typed.charCodeAt(0) - 97;
+    }
+    const byId = new Map(read([moved]).keys.map((k) => [k.id, k.row]));
+    const rows = (chars: string) => new Set([...chars].map((c) => byId.get(spot.get(c)!)));
+    expect(rows('qwertyuiop')).toEqual(new Set(['top']));
+    expect(rows('asdfghjkl')).toEqual(new Set(['home']));
+    expect(rows('zxcvbnm')).toEqual(new Set(['bottom']));
+  });
+
   test('a board whose rows are right already keeps them', () => {
     const own = profileFromQmk(lotus(), 'LAYOUT', fixtureKeymap, true).keys;
     const drawn = profileFromQmk(lotus(), 'LAYOUT', null, true).keys;

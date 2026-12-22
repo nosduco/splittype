@@ -103,15 +103,18 @@ export function rowsFromLetters(keys: ProfileKey[]): ProfileKey[] {
     const at = ROW_ORDER.indexOf(row);
     return at < 0 ? row : (ROW_ORDER[at + by] ?? 'extra');
   };
-  const shiftOf = (own: ProfileKey[]) => {
-    const rows = own.filter(isLetter).map((k) => k.row);
-    const fit = (by: number) => rows.filter((r) => LETTER_ROWS.includes(moved(r, by))).length;
-    return [1, -1].find((by) => fit(by) >= fit(0) + MIN_LETTERS_GAINED) ?? 0;
+  /** Letters that land on the letter rows once the hand's rows move by `by`, beyond those there already. */
+  const gained = (hand: Hand, by: number) => {
+    const rows = keys.filter((k) => k.hand === hand && isLetter(k)).map((k) => k.row);
+    const fit = (n: number) => rows.filter((r) => LETTER_ROWS.includes(moved(r, n))).length;
+    return fit(by) - fit(0);
   };
-  const byHand = (hand: Hand) => {
-    const own = keys.filter((k) => k.hand === hand);
-    return { by: shiftOf(own), extra: own.some((k) => k.row === 'extra') };
+  const shiftOf = (hand: Hand) => {
+    const other = hand === 'L' ? 'R' : 'L';
+    // Colemak and Dvorak leave one hand few letters off the home row: the other hand settles it for both
+    return [1, -1].find((by) => gained(hand, by) >= MIN_LETTERS_GAINED || (gained(hand, by) > 0 && gained(other, by) >= MIN_LETTERS_GAINED)) ?? 0;
   };
+  const byHand = (hand: Hand) => ({ by: shiftOf(hand), extra: keys.some((k) => k.hand === hand && k.row === 'extra') });
   const shift = { L: byHand('L'), R: byHand('R') };
   return keys.map((k) => {
     const { by, extra } = shift[k.hand];

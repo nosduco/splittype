@@ -160,6 +160,19 @@ describe('profileFromVial', () => {
     expect(again.id).toBe(edited.id);
   });
 
+  test('a thumb key saved as a letter row by an older version gets its thumb back', () => {
+    const read = lotusRead();
+    const fresh = profileFromVial({ ...read, uid: 'aa', vendorId: 1 }, null, true);
+    const thumb = fresh.keys.find((k) => k.row === 'thumb')!;
+    const ring = fresh.keys.find((k) => k.row === 'home' && k.finger === 'ring')!;
+    const old = { ...fresh, keys: fresh.keys.map((k) => (k === thumb ? { ...k, row: 'bottom' as const, finger: 'index' as const } : k === ring ? { ...k, finger: 'middle' as const } : k)) };
+    const again = profileFromVial({ ...read, uid: 'aa', vendorId: 1 }, old, true);
+    const finger = (id: string) => again.keys.find((k) => k.id === id)!.finger;
+    expect(finger(thumb.id)).toBe('thumb');
+    // a finger the person chose stays
+    expect(finger(ring.id)).toBe('middle');
+  });
+
   test('a different uid does not inherit finger edits', () => {
     const first = profileFromVial(crkbdRead('aa'), null, true);
     const edited: BoardProfile = { ...first, keys: first.keys.map((k) => (k.id === '1,1' ? { ...k, finger: 'ring' } : k)) };
