@@ -84,11 +84,12 @@ function charsOf(k: Keycode): { base: string | null; shifted: string | null } {
   return chars;
 }
 
-export function charOfKey(key: BoardKey): string | null {
-  const k = key.layers[0];
-  if (k.kind === 'gesc') return null;
-  return charsOf(k).base;
+/** The char a keycode types on its own. */
+export function charOfKeycode(k: Keycode): string | null {
+  return k.kind === 'gesc' ? null : charsOf(k).base;
 }
+
+export const charOfKey = (key: BoardKey): string | null => charOfKeycode(key.layers[0]);
 
 function layerKeyFor(board: Board, layer: number): BoardKey | null {
   return (

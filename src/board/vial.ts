@@ -1,7 +1,7 @@
 import { inferKeyPos } from './infer';
 import { parseKle, type VialDefinition } from './kle';
 import type { KeymapData } from './keymap';
-import { lotusProfile, type BoardProfile, type ProfileKey } from './profile';
+import { lotusProfile, rowsFromLetters, type BoardProfile, type ProfileKey } from './profile';
 import { viaDevice, type ViaDevice } from './via';
 import { DEVICE_FILTER, HidTimeout, isBoard, readKeymap, webHidAvailable, withBoard, type ViaClient } from './webhid';
 
@@ -238,13 +238,12 @@ export function profileFromVial(read: VialRead, previous: BoardProfile | null, l
   const inferred = inferKeyPos(phys, read.definition.matrix.rows);
   const sameBoard = !!prevVial?.uid && prevVial.uid === read.uid;
   const before = new Map(sameBoard ? previous!.keys.map((k) => [k.id, k]) : []);
-  const keys: ProfileKey[] = phys.map((ph) => {
+  const drawn: ProfileKey[] = phys.map((ph) => {
     const pos = inferred.get(ph.id)!;
     const [r, c] = ph.id.split(',').map(Number);
     return {
       id: ph.id,
       ...pos,
-      finger: before.get(ph.id)?.finger ?? pos.finger,
       cx: ph.cx,
       cy: ph.cy,
       w: ph.w,
@@ -253,6 +252,8 @@ export function profileFromVial(read: VialRead, previous: BoardProfile | null, l
       layers: read.keymap.layers.map((layer) => layer[r]?.[c] ?? 0),
     };
   });
+  // a finger the person chose at setup stays
+  const keys = rowsFromLetters(drawn).map((k) => ({ ...k, finger: before.get(k.id)?.finger ?? k.finger }));
   return {
     id: sameBoard ? previous!.id : `vial-${read.uid}`,
     name: read.definition.name || 'Vial board',

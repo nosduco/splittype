@@ -1,7 +1,7 @@
 import { inferKeyPos } from './infer';
 import { charOfKey, type KeymapData } from './keymap';
 import { rotate, type PhysicalKey } from './kle';
-import { boardFromProfile, type BoardProfile, type CatalogInfo, type ProfileKey } from './profile';
+import { boardFromProfile, rowsFromLetters, type BoardProfile, type CatalogInfo, type ProfileKey } from './profile';
 
 /**
  * QMK's public keyboard catalog (keyboards.qmk.fm), turned into the same physical keys a Vial
@@ -182,7 +182,7 @@ export function profileFromQmk(
   const phys = Object.hasOwn(board.layouts, layout) ? board.layouts[layout] : undefined;
   if (!phys) throw new QmkError();
   const inferred = inferKeyPos(phys, board.rows);
-  const keys: ProfileKey[] = phys.map((ph) => {
+  const drawn: ProfileKey[] = phys.map((ph) => {
     const [r, c] = ph.id.split(',').map(Number);
     return {
       id: ph.id,
@@ -195,6 +195,7 @@ export function profileFromQmk(
       layers: keymap ? keymap.layers.map((l) => l[r]?.[c] ?? 0) : [],
     };
   });
+  const keys = keymap ? rowsFromLetters(drawn) : drawn;
   const catalog: CatalogInfo = { path: board.path, layout };
   const base = { name: board.name, keys, encoders: [], layoutTrusted };
   if (!device) return { ...base, id: `qmk-${board.path}-${layout}`, source: 'manual', catalog };

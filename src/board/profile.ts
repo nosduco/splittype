@@ -1,7 +1,7 @@
-import { posInfo, type KeyPos } from './geometry';
+import { posInfo, type Hand, type KeyPos, type RowName } from './geometry';
 import { decodeKeycode } from './keycodes';
 import { parseKle, type Encoder, type VialDefinition } from './kle';
-import { computeShiftChecks, type Board, type BoardKey, type KeymapData } from './keymap';
+import { charOfKeycode, computeShiftChecks, type Board, type BoardKey, type KeymapData } from './keymap';
 
 export type ShapeKind = 'row-split' | 'columns-number' | 'columns' | 'thumb-cluster';
 
@@ -82,6 +82,40 @@ export function boardFromProfile(p: BoardProfile): Board {
     layoutTrusted: p.layoutTrusted,
     shiftChecks: computeShiftChecks(keys),
   };
+}
+
+const ROW_ORDER: RowName[] = ['number', 'top', 'home', 'bottom', 'extra'];
+const LETTER_ROWS: RowName[] = ['top', 'home', 'bottom'];
+/** Letters that must land on the letter rows before the rows are renamed: a few are moved around on many boards. */
+const MIN_LETTERS_GAINED = 5;
+
+/**
+ * Row names checked against the letters read from the board. The drawing alone can put them one row
+ * off, when a thumb row looks like a fourth row of letters; the letters say which rows are theirs.
+ */
+export function rowsFromLetters(keys: ProfileKey[]): ProfileKey[] {
+  const isLetter = (k: ProfileKey) => k.layers.length > 0 && /^[a-z]$/.test(charOfKeycode(decodeKeycode(k.layers[0])) ?? '');
+  const moved = (row: RowName, by: number): RowName => {
+    const at = ROW_ORDER.indexOf(row);
+    return at < 0 ? row : (ROW_ORDER[at + by] ?? 'extra');
+  };
+  const shiftOf = (own: ProfileKey[]) => {
+    const rows = own.filter(isLetter).map((k) => k.row);
+    const fit = (by: number) => rows.filter((r) => LETTER_ROWS.includes(moved(r, by))).length;
+    return [1, -1].find((by) => fit(by) >= fit(0) + MIN_LETTERS_GAINED) ?? 0;
+  };
+  const byHand = (hand: Hand) => {
+    const own = keys.filter((k) => k.hand === hand);
+    return { by: shiftOf(own), extra: own.some((k) => k.row === 'extra') };
+  };
+  const shift = { L: byHand('L'), R: byHand('R') };
+  return keys.map((k) => {
+    const { by, extra } = shift[k.hand];
+    if (!by) return k;
+    // the row that passed for the bottom letters, with nothing under it, is the thumbs' own
+    if (by === 1 && k.row === 'bottom' && !extra) return { ...k, row: 'thumb', finger: 'thumb', inner: false };
+    return { ...k, row: moved(k.row, by) };
+  });
 }
 
 /** The Lotus board from a keymap read and the Lotus definition. */

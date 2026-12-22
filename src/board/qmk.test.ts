@@ -4,6 +4,7 @@ import lotusJson from '../test/fixtures/qmk-lotus58.json';
 import q11Json from '../test/fixtures/qmk-keychron-q11.json';
 import raiseJson from '../test/fixtures/qmk-dygma-raise.json';
 import crkbdJson from '../test/fixtures/qmk-crkbd-rev1.json';
+import klorJson from '../test/fixtures/qmk-klor.json';
 import ergodoxJson from '../test/fixtures/qmk-ergodox-ez-base.json';
 import rotatedJson from '../test/fixtures/qmk-rotated.json';
 import usbJson from '../test/fixtures/qmk-usb.json';
@@ -226,5 +227,37 @@ describe('allLettersOnBase', () => {
     const empty = cloneKeymap();
     empty.layers = empty.layers.map((l) => l.map((row) => row.map(() => 0)));
     expect(allLettersOnBase(profileFromQmk(lotus(), 'LAYOUT', empty, true, { vendorId: 1, productId: 2 }))).toBe(false);
+  });
+});
+
+describe('rows of a board whose keys were read', () => {
+  const klor = parseQmkInfo('geigeigeist/klor', klorJson);
+  /** The Klor's letters as its default keymap has them: three letter rows over a thumb row that looks like a fourth. */
+  const at: Record<string, number> = {};
+  const place = (row: number, cols: number[], chars: string) => [...chars].forEach((c, i) => (at[`${row},${cols[i]}`] = 0x04 + c.charCodeAt(0) - 97));
+  place(0, [1, 2, 3, 4, 5], 'qwert');
+  place(1, [1, 2, 3, 4, 5], 'asdfg');
+  place(2, [1, 2, 3, 4, 5], 'zxcvb');
+  place(4, [5, 4, 3, 2, 1], 'yuiop');
+  place(5, [5, 4, 3, 2], 'hjkl');
+  place(6, [5, 4], 'nm');
+  const layers = [Array.from({ length: klor.rows }, (_, r) => Array.from({ length: klor.cols }, (_, c) => at[`${r},${c}`] ?? 0))];
+  const read = (keymap: number[][][] | null) =>
+    profileFromQmk(klor, 'LAYOUT', keymap && { rows: klor.rows, cols: klor.cols, layers: keymap, layoutOptions: 0 }, true);
+  const rowOf = (p: ReturnType<typeof read>, c: string) => p.keys.find((k) => k.layers[0] === 0x04 + c.charCodeAt(0) - 97)!.row;
+
+  test('the letters name the rows when the shape alone reads them one off', () => {
+    const p = read(layers);
+    expect([...'qwertyuiop'].map((c) => rowOf(p, c))).toEqual(Array(10).fill('top'));
+    expect([...'asdfghjkl'].map((c) => rowOf(p, c))).toEqual(Array(9).fill('home'));
+    expect([...'zxcvbnm'].map((c) => rowOf(p, c))).toEqual(Array(7).fill('bottom'));
+    // the row under them, where Space sits
+    expect(p.keys.filter((k) => /^[37],[1-4]$/.test(k.id)).map((k) => k.finger)).toEqual(Array(8).fill('thumb'));
+  });
+
+  test('a board whose rows are right already keeps them', () => {
+    const own = profileFromQmk(lotus(), 'LAYOUT', fixtureKeymap, true).keys;
+    const drawn = profileFromQmk(lotus(), 'LAYOUT', null, true).keys;
+    expect(own.map((k) => [k.id, k.row])).toEqual(drawn.map((k) => [k.id, k.row]));
   });
 });
