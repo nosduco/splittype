@@ -1,3 +1,4 @@
+import { XzReadableStream } from 'xz-decompress';
 import { inferKeyPos } from './infer';
 import { parseKle, type VialDefinition } from './kle';
 import type { KeymapData } from './keymap';
@@ -55,8 +56,6 @@ async function unpack(xz: Uint8Array): Promise<string> {
       c.close();
     },
   });
-  // loaded on first use: only people who connect a Vial board download the decoder
-  const { XzReadableStream } = await import('xz-decompress');
   const reader = new XzReadableStream(input).getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;

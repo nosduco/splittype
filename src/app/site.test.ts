@@ -184,3 +184,10 @@ test('the README opens with the logo and what splittype is', () => {
     expect(svg).not.toContain('<text');
   }
 });
+
+// a page left open over a deploy asks for files that are gone, so nothing may load after the page itself
+test('the app loads all its code with the page', () => {
+  const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.*'], { query: '?raw', import: 'default', eager: true });
+  expect(Object.keys(sources).length).toBeGreaterThan(50);
+  expect(Object.keys(sources).filter((f) => /\bimport\(/.test(sources[f]))).toEqual([]);
+});
