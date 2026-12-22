@@ -5,6 +5,7 @@ import { FrameMessage, FrameSlot, PracticeFrame } from '../app/PracticeFrame';
 import { createSessionClock, type SessionClock } from '../app/session';
 import { useKeymap } from '../app/KeymapContext';
 import { BoardView } from '../board/BoardView';
+import { FingerKey } from '../board/FingerKey';
 import { locateStroke, resolveChar } from '../board/keymap';
 import { useHesitation } from '../board/useHesitation';
 import { generateLessonLine } from '../content/lessongen';
@@ -387,6 +388,11 @@ export function LessonScreen({
             );
           })}
         </div>
+        {settings.boardVisible && (
+          <div className="mt-4">
+            <FingerKey />
+          </div>
+        )}
       </FrameSlot>
     </PracticeFrame>
   );

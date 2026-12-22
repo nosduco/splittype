@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BoardView, FINGER_COLOR } from '../board/BoardView';
+import { BoardView } from '../board/BoardView';
+import { FINGER_NAMES, FingerDot } from '../board/FingerKey';
 import type { Finger } from '../board/geometry';
 import { charOfKey, shiftKeys, type Board, type KeymapData } from '../board/keymap';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeKind, type ShapeParams } from '../board/profile';
@@ -33,14 +34,6 @@ export const FINGERS_TEXT = 'Check the fingers. Click a key to change its finger
 export const CHECK_TEXT = 'Check the keys and their finger colors. Click any key that looks wrong to fix it.';
 export const PANEL_PRESS = 'Press the key it should type';
 export const TYPES_NOTHING = 'Types nothing';
-
-const FINGER_NAMES: [Finger, string][] = [
-  ['pinky', 'Pinky'],
-  ['ring', 'Ring'],
-  ['middle', 'Middle'],
-  ['index', 'Index'],
-  ['thumb', 'Thumb'],
-];
 
 const FINGER_CYCLE: Finger[] = ['pinky', 'ring', 'middle', 'index', 'thumb'];
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -406,7 +399,7 @@ export function SetupScreen({
             </div>
             <div aria-label="fingers" className="flex gap-1 text-xs">
               {FINGER_NAMES.map(([finger, name]) => {
-                const dot = <span className="h-2 w-2 rounded-sm" style={{ background: FINGER_COLOR[finger] }} />;
+                const dot = <FingerDot finger={finger} />;
                 const look = 'flex items-center gap-1.5 rounded px-2 py-0.5';
                 if (!fixing)
                   return (

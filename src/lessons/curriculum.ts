@@ -78,6 +78,16 @@ export function unlockGroups(board: Board): string[][] {
   return groups.filter((g) => g.length > 0);
 }
 
+/** The letters the two index fingers rest on, left then right; none when the board does not say. */
+export function homeIndexKeys(board: Board): string[] {
+  if (!board.layoutTrusted) return [];
+  const home = (['L', 'R'] as const).map((hand) => {
+    const own = board.keys.filter((k) => k.hand === hand && k.row === 'home' && k.finger === 'index').sort((a, b) => a.col - b.col);
+    return own.length ? charOfKey(own[0]) : null;
+  });
+  return home.every((c): c is string => c !== null && /^[a-z]$/.test(c)) ? home : [];
+}
+
 /**
  * Lesson progress rebuilt from per-key stats, for a board the saved progress does not belong to:
  * every leading group whose letters have all been learned counts as unlocked. One that slipped since

@@ -19,6 +19,7 @@ import { AboutPage } from './AboutPage';
 import { HelpButton } from './HelpButton';
 import { GitHubLink } from './GitHubLink';
 import { Footer } from './Footer';
+import { homeIndexKeys } from '../lessons/curriculum';
 import { WelcomeCard } from './WelcomeCard';
 import { useAboutRoute } from './route';
 
@@ -70,7 +71,7 @@ function Shell({
   const [welcomed, setWelcomed] = useState(initialWelcomed);
   const session = useMemo(() => createSessionClock(), []);
   const days = useDays(repo);
-  const { version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog, osLayoutTrusted } =
+  const { board, version, loaded, needsSetup, saveProfile, skipSetup, pendingSetup, closeSetup, pendingVia, closeVia, hidAvailable, connect, error, catalog, osLayoutTrusted } =
     useKeymap();
   const [settingUp, setSettingUp] = useState(false);
   const [firstStep, setFirstStep] = useState(true);
@@ -207,6 +208,7 @@ function Shell({
       {welcome && (
         <WelcomeCard
           settings={settings}
+          homeKeys={homeIndexKeys(board)}
           onClose={markWelcomed}
           onAbout={() => {
             markWelcomed();

@@ -5,6 +5,7 @@ import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
 import {
   advance,
   focusKey,
+  homeIndexKeys,
   INITIAL_PROGRESS,
   lessonKeys,
   progressFromStats,
@@ -196,4 +197,8 @@ test('one learned key below its line does not lock the others on a new board', (
   for (let i = 0; i < 5; i++) a = addAttempt(a, { t: 100 + i, correct: false, latencyMs: null });
   stats.set('a', a);
   expect(progressFromStats(groups, stats, T.wpm, T.acc, new Set(all), { groupIndex: 12, stage: 'ngrams' })).toEqual({ groupIndex: 12, stage: 'ngrams' });
+});
+
+test('the keys the index fingers rest on', () => {
+  expect(homeIndexKeys(board)).toEqual(['f', 'j']);
 });

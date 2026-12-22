@@ -3,10 +3,10 @@ import { expect, test, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../settings/settings';
 import { WelcomeCard } from './WelcomeCard';
 
-const show = (settings = DEFAULT_SETTINGS) => {
+const show = (settings = DEFAULT_SETTINGS, homeKeys: string[] = ['f', 'j']) => {
   const onClose = vi.fn();
   const onAbout = vi.fn();
-  const r = render(<WelcomeCard settings={settings} onClose={onClose} onAbout={onAbout} />);
+  const r = render(<WelcomeCard settings={settings} homeKeys={homeKeys} onClose={onClose} onAbout={onAbout} />);
   return { onClose, onAbout, ...r };
 };
 
@@ -58,4 +58,17 @@ test('How it works opens the page', () => {
 test('no em dashes', () => {
   const { container } = show();
   expect(container.textContent).not.toContain('—');
+});
+
+test('says where the hands rest, on the keys of this board', () => {
+  const { unmount } = show();
+  expect(screen.getByRole('dialog').textContent).toContain('Rest your index fingers on F and J, and come back there after every reach.');
+  unmount();
+  show(DEFAULT_SETTINGS, ['t', 'n']);
+  expect(screen.getByRole('dialog').textContent).toContain('Rest your index fingers on T and N,');
+});
+
+test('a board without two home keys gets no line about them', () => {
+  show(DEFAULT_SETTINGS, []);
+  expect(screen.getByRole('dialog').textContent).not.toContain('Rest your index fingers');
 });

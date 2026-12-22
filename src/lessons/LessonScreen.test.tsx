@@ -374,3 +374,10 @@ test('after many lines without a new key, the lesson says which key holds it bac
 test('the slow-down cue never rounds up to the target', async () => {
   expect(slowDownText(0.9464)).toContain('94% accurate');
 });
+
+test('the panel says which color is which finger', async () => {
+  setup(await openRepo(`lesson-fingers-${dbn++}`));
+  await ready();
+  const panel = document.querySelector('[data-slot="panel"]')!;
+  expect(panel.querySelector('[aria-label="fingers"]')?.textContent).toBe('PinkyRingMiddleIndexThumb');
+});
