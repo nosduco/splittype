@@ -149,9 +149,13 @@ export function generateLessonLine(input: LessonLineInput): string[] {
       if (rng() >= (p === focus ? P_PUNCT_FOCUS : P_PUNCT)) continue;
       if (p === "'") {
         const fits = CONTRACTIONS.filter((c) => !contracted.has(c) && !missed.includes(c) && typeable(c));
-        if (!fits.length || !filler.has(w)) continue;
-        out = pick(rng, fits);
-        contracted.add(out);
+        if (fits.length && filler.has(w)) {
+          out = pick(rng, fits);
+          contracted.add(out);
+        } else if (!fits.length && p === focus) {
+          // on the home row (some small boards) no contraction can be typed yet, so quote the word
+          out = `'${w}'`;
+        } else continue;
       } else if (p === '/') {
         const other = [...body.slice(i + 1), ...body.slice(0, i)].find((o) => o.length <= MAX_JOINED);
         if (w.length > MAX_JOINED || other === undefined) continue;

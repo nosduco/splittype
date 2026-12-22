@@ -108,3 +108,13 @@ test('a contraction does not take the place of a focus word', () => {
     expect(n, `seed ${seed}`).toBeGreaterThanOrEqual(5);
   }
 });
+
+test('a quote on the home row gets practice before any contraction can be typed', () => {
+  const keys = [...'asdfjkl', "'"];
+  for (let seed = 0; seed < 50; seed++) {
+    const words = fresh({ keys, focus: "'", rng: mulberry32(seed) });
+    expect(words.join(''), `seed ${seed}`).toMatch(/^[asdfjkl']+$/);
+  }
+  const about = Array.from({ length: 50 }, (_, seed) => fresh({ keys, focus: "'", rng: mulberry32(seed) }).filter((w) => /^'[a-z]+'$/.test(w)).length);
+  expect(about.reduce((a, b) => a + b, 0) / about.length).toBeGreaterThan(3.8);
+});
