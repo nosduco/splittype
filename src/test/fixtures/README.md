@@ -13,6 +13,10 @@ Frozen copies of outside data. Tests read these and never the network.
 | `qmk-ergodox-ez-base.json` | https://keyboards.qmk.fm/v1/keyboards/ergodox_ez/base/info.json |
 | `qmk-keychron-q11.json` | https://keyboards.qmk.fm/v1/keyboards/keychron/q11/ansi_encoder/info.json (fetched 2026-12-21) |
 | `qmk-dygma-raise.json` | https://keyboards.qmk.fm/v1/keyboards/handwired/dygma/raise/ansi/info.json (fetched 2026-12-21) |
+| `qmk-quefrency-rev6.json` | https://keyboards.qmk.fm/v1/keyboards/keebio/quefrency/rev6/info.json (fetched 2026-12-21) |
+| `qmk-sinc-rev4.json` | https://keyboards.qmk.fm/v1/keyboards/keebio/sinc/rev4/info.json (fetched 2026-12-21) |
+| `qmk-kinesis-kint41.json` | https://keyboards.qmk.fm/v1/keyboards/kinesis/kint41/info.json (fetched 2026-12-21) |
+| `qmk-klor.json` | https://keyboards.qmk.fm/v1/keyboards/geigeigeist/klor/info.json (fetched 2026-12-21) |
 | `qmk-rotated.json` | Written by hand: no board among 15 sampled from the catalog has a rotated key |
 
 QMK's keyboard data is GPL-2.0. These copies are test data only; the app fetches the catalog live and ships none of it.

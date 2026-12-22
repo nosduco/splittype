@@ -3,6 +3,9 @@ import crkbdJson from '../test/fixtures/qmk-crkbd-rev1.json';
 import ergodoxJson from '../test/fixtures/qmk-ergodox-ez-base.json';
 import q11Json from '../test/fixtures/qmk-keychron-q11.json';
 import raiseJson from '../test/fixtures/qmk-dygma-raise.json';
+import kinesisJson from '../test/fixtures/qmk-kinesis-kint41.json';
+import quefrencyJson from '../test/fixtures/qmk-quefrency-rev6.json';
+import sincJson from '../test/fixtures/qmk-sinc-rev4.json';
 import lotusJson from '../test/fixtures/qmk-lotus58.json';
 import { fixtureKeymap } from '../test/board';
 import { ENTER, guessKeys, SPACE } from './guess';
@@ -110,7 +113,12 @@ describe('boards the column reading does not fit', () => {
   const raise = parseQmkInfo('handwired/dygma/raise/ansi', raiseJson);
   const ergodox = parseQmkInfo('ergodox_ez/base', ergodoxJson);
 
+  const kinesis = parseQmkInfo('kinesis/kint41', kinesisJson);
+  const quefrency = parseQmkInfo('keebio/quefrency/rev6', quefrencyJson);
+  const sinc = parseQmkInfo('keebio/sinc/rev4', sincJson);
+
   test.each([
+    ...[kinesis, quefrency, sinc].flatMap((b) => Object.keys(b.layouts).map((l) => [b, l] as const)),
     ...Object.keys(q11.layouts).map((l) => [q11, l] as const),
     ...Object.keys(raise.layouts).map((l) => [raise, l] as const),
     ...Object.keys(ergodox.layouts).map((l) => [ergodox, l] as const),
@@ -124,6 +132,18 @@ describe('boards the column reading does not fit', () => {
     expect(['q', 't', 'y', 'p'].map((c) => letters.get(c)!.row)).toEqual(Array(4).fill('top'));
     expect(['z', 'b', 'n', 'm'].map((c) => letters.get(c)!.row)).toEqual(Array(4).fill('bottom'));
     expect(['g', 't', 'b', 'h', 'y', 'n'].every((c) => letters.get(c)!.inner)).toBe(true);
+  });
+
+  // where each board's default keymap has the letters at the ends of its rows
+  test.each([
+    [quefrency, { q: '1,3', p: '6,4', a: '2,3', l: '7,3', z: '3,4', m: '8,1' }],
+    [sinc, { q: '1,3', p: '7,4', a: '2,3', l: '8,3', z: '3,4', m: '9,1' }],
+    [kinesis, { q: '1,1', p: '10,1', a: '1,2', l: '9,2', z: '1,3', m: '7,3' }],
+  ])('%s: the letters are guessed on the keys that type them', (board, want) => {
+    for (const layout of Object.keys(board.layouts)) {
+      const letters = letterKeys(guessKeys(profileFromQmk(board, layout, null, true).keys, null));
+      expect(Object.fromEntries(Object.keys(want).map((c) => [c, letters.get(c)!.id])), layout).toEqual(want);
+    }
   });
 
   test('a regular keyboard cut in half gets its number row and the keys outside the letters', () => {

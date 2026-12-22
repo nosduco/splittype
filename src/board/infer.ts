@@ -15,6 +15,10 @@ const THUMB_DROP = 0.5;
 const MIN_COLUMNS = 4;
 /** Keys whose centres sit closer than this vertically share a row, on a board read row by row. */
 const ROW_TOLERANCE = 0.5;
+/** Keys shorter than this (the small function keys of a Kinesis) say nothing about the columns. */
+const MIN_KEY_HEIGHT = 0.9;
+/** Letter keys on the inner side of a row read row by row: all one unit wide, unlike a row of split spacebars. */
+const INNER_LETTERS = 5;
 
 const ROWS_BY_COUNT: Record<number, RowName[]> = {
   2: ['home', 'bottom'],
@@ -78,9 +82,9 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
  * The finger columns of one hand: runs of three or more unrotated keys at one distance from the
  * outer edge. A run that starts below where most columns end is a thumb cluster drawn upright.
  */
-function columnRuns<K extends { cx: number; cy: number; rotation: number }>(placed: { key: K; d: number }[]): { key: K; d: number }[][] {
+function columnRuns<K extends { cx: number; cy: number; h: number; rotation: number }>(placed: { key: K; d: number }[]): { key: K; d: number }[][] {
   const clusters: { key: K; d: number }[][] = [];
-  for (const p of placed.filter((p) => !p.key.rotation).sort((a, b) => a.d - b.d)) {
+  for (const p of placed.filter((p) => !p.key.rotation && p.key.h >= MIN_KEY_HEIGHT).sort((a, b) => a.d - b.d)) {
     const last = clusters[clusters.length - 1];
     if (last && p.d - last[last.length - 1].d < COLUMN_TOLERANCE) last.push(p);
     else clusters.push([p]);
@@ -95,7 +99,7 @@ function columnRuns<K extends { cx: number; cy: number; rotation: number }>(plac
  * Whether either hand has too few finger columns to read as columns: a regular keyboard cut in
  * half, whose rows are staggered. Such a board is read, and guessed, row by row.
  */
-export function rowStaggered(keys: { hand: Hand; cx: number; cy: number; rotation: number }[]): boolean {
+export function rowStaggered(keys: { hand: Hand; cx: number; cy: number; h: number; rotation: number }[]): boolean {
   return (['L', 'R'] as Hand[]).some((hand) => {
     const own = keys.filter((k) => k.hand === hand);
     return own.length > 0 && columnRuns(placeHand(own, hand)).length < MIN_COLUMNS;
@@ -172,8 +176,8 @@ const UNREAD = (hand: Hand): InferredPos => ({ hand, row: 'home', col: 0, finger
 const rowFinger = (col: number): Finger => (col <= 1 ? 'pinky' : col === 2 ? 'ring' : col === 3 ? 'middle' : 'index');
 
 /**
- * A regular keyboard cut in half, row by row. Its letter rows begin, on the inner side, with a
- * letter-sized key: the lowest such row is the bottom row, the three above it home, top and
+ * A regular keyboard cut in half, row by row. Its letter rows begin, on the inner side, with five
+ * letter-sized keys: the lowest such row is the bottom row, the three above it home, top and
  * number, anything higher (function keys) extra, and the rows below are thumb rows. Keys are
  * counted from the inner edge, as the halves split between T and Y, G and H, B and N; the number
  * row sits half a key left of the top row on a regular keyboard, so it is counted from the top
@@ -195,7 +199,7 @@ function inferRows(placed: Placed[], hand: Hand, out: Map<string, InferredPos>):
   }
   rows.splice(0, rows.length, ...(full.length ? full : rows));
   for (const r of rows) r.sort((a, b) => b.d - a.d); // inner edge first
-  const letterRow = (r: Placed[]) => r.length >= 5 && r[0].key.w <= 1.25;
+  const letterRow = (r: Placed[]) => r.length >= INNER_LETTERS && r.slice(0, INNER_LETTERS).every((p) => p.key.w === 1);
   const bottom = rows.findLastIndex(letterRow);
   if (bottom < 0) return false;
   const names: RowName[] = ['bottom', 'home', 'top', 'number'];
