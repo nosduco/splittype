@@ -6,9 +6,8 @@ import { WelcomeCard } from './WelcomeCard';
 const show = (settings = DEFAULT_SETTINGS, homeKeys: string[] = ['f', 'j']) => {
   const onClose = vi.fn();
   const onAbout = vi.fn();
-  const onOpenAll = vi.fn();
-  const r = render(<WelcomeCard settings={settings} homeKeys={homeKeys} onClose={onClose} onOpenAll={onOpenAll} onAbout={onAbout} />);
-  return { onClose, onAbout, onOpenAll, ...r };
+  const r = render(<WelcomeCard settings={settings} homeKeys={homeKeys} onClose={onClose} onAbout={onAbout} />);
+  return { onClose, onAbout, ...r };
 };
 
 test('says how lessons work', () => {
@@ -72,12 +71,4 @@ test('says where the hands rest, on the keys of this board', () => {
 test('a board without two home keys gets no line about them', () => {
   show(DEFAULT_SETTINGS, []);
   expect(screen.getByRole('dialog').textContent).not.toContain('Rest your index fingers');
-});
-
-test('someone who touch types can have every other key open after the home row', () => {
-  const { onOpenAll, onClose } = show();
-  expect(screen.getByRole('dialog').textContent).toContain('Already touch type? The other keys can all open right after the home row.');
-  fireEvent.click(screen.getByRole('button', { name: 'I already touch type' }));
-  expect(onOpenAll).toHaveBeenCalledTimes(1);
-  expect(onClose).not.toHaveBeenCalled();
 });

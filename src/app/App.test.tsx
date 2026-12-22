@@ -524,16 +524,3 @@ test('the footer waits behind the welcome card', async () => {
   fireEvent.click(gotIt);
   expect(document.querySelector('footer')!.hasAttribute('inert')).toBe(false);
 });
-
-test('I already touch type is saved, and Settings can change it', async () => {
-  await savedBoard('app-touch-typist');
-  render(<App dbName="app-touch-typist" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'I already touch type' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  const repo = await openRepo('app-touch-typist');
-  await waitFor(async () => expect((await repo.loadSettings()).openAllKeys).toBe(true));
-  expect(await repo.getKv('welcomed')).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-  const toggle = await screen.findByRole('checkbox', { name: 'Open every key after the home row' });
-  expect((toggle as HTMLInputElement).checked).toBe(true);
-});

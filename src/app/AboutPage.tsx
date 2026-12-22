@@ -53,7 +53,6 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             <li>You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned.</li>
             <li>A key is learned at 35 wpm and 95% accuracy. Both are adjustable in Settings.</li>
             <li>A wrong key stops you, and you retype the word from its start.</li>
-            <li>If you already touch type, Settings can open every key right after the home row.</li>
             <li>Each line uses one key more than the others: the one that needs work most.</li>
             <li>The board on screen fades as you learn: learned keys lose their labels, and the hint appears only if you pause.</li>
             <li>Words you miss come back a few lines later. Two keys you keep mixing up get drilled side by side.</li>

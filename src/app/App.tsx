@@ -210,12 +210,6 @@ function Shell({
           settings={settings}
           homeKeys={homeIndexKeys(board)}
           onClose={markWelcomed}
-          onOpenAll={() => {
-            const next = { ...settings, openAllKeys: true };
-            setSettings(next);
-            void repo.saveSettings(next);
-            markWelcomed();
-          }}
           onAbout={() => {
             markWelcomed();
             openAbout();

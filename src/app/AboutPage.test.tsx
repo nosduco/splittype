@@ -28,11 +28,6 @@ test('lessons say plainly which key comes up most', () => {
   expect(screen.getByText('Each line uses one key more than the others: the one that needs work most.')).toBeTruthy();
 });
 
-test('touch typists are told about their start', () => {
-  render(<AboutPage />);
-  expect(screen.getByText('If you already touch type, Settings can open every key right after the home row.')).toBeTruthy();
-});
-
 test('each study is cited for what it found', () => {
   const text = render(<AboutPage />).container.textContent!;
   expect(text).toContain('When you rush, old habits come out, so accuracy comes first. (Hardwick et al., 2019)');

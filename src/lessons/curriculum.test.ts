@@ -7,7 +7,6 @@ import {
   focusKey,
   homeIndexKeys,
   INITIAL_PROGRESS,
-  lessonGroups,
   lessonKeys,
   progressFromStats,
   slippedKeys,
@@ -211,10 +210,4 @@ test('one learned key below its line does not lock the others on a new board', (
 
 test('the keys the index fingers rest on', () => {
   expect(homeIndexKeys(board)).toEqual(['f', 'j']);
-});
-
-test('a touch typist gets the home row, then every other key at once', () => {
-  const groups = unlockGroups(board);
-  expect(lessonGroups(board, false)).toEqual(groups);
-  expect(lessonGroups(board, true)).toEqual([groups[0], groups.slice(1).flat()]);
 });

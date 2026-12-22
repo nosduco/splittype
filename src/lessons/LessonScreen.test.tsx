@@ -8,7 +8,7 @@ import { cloneKeymap, fixtureDef, keymapValue, testBoard } from '../test/board';
 import { buildBoard } from '../board/profile';
 import { codeForChar } from '../test/strokes';
 import { unlockGroups } from './curriculum';
-import { ALL_OPEN, LessonScreen, offText, slowDownText, STUCK_LINES, waitingText } from './LessonScreen';
+import { LessonScreen, offText, slowDownText, STUCK_LINES, waitingText } from './LessonScreen';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 
 const board = testBoard();
@@ -353,13 +353,13 @@ test('waitingText names the key and what it is short of', () => {
 });
 
 /** The message after the wait, with every key fast except one. */
-async function waitedOn(progress: { groupIndex: number; openAllKeys?: boolean }, ever: string[], slow: KeyStat, settings = DEFAULT_SETTINGS) {
+async function waitedOn(progress: { groupIndex: number }, ever: string[], slow: KeyStat) {
   const repo = await openRepo(`lesson-waited-${dbn++}`);
   const fast = (char: string): KeyStat => ({ char, samples: Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: true, latencyMs: 100 })) });
   await repo.saveKeyStats(unlockGroups(board).flat().map((k) => (k === slow.char ? slow : fast(k))));
   await repo.setKv('everGraduated', ever);
   await repo.setKv('lessonProgress', { ...progress, stage: 'letters', profileId: 'lotus58', waited: STUCK_LINES });
-  setup(repo, settings);
+  setup(repo);
   await ready();
   return (document.body.textContent!.match(/(New keys|Capitals) wait until[^.]*\.[^.]*\./) ?? [''])[0];
 }
@@ -369,9 +369,9 @@ const at = (char: string, latencyMs: number, wrong = 0): KeyStat => ({
 });
 
 test('with every key open, what waits is the capitals', async () => {
-  const all = unlockGroups(board).flat();
-  const rest = all.filter((k) => k !== 'q');
-  expect(await waitedOn({ groupIndex: 1, openAllKeys: true }, rest, at('q', 400), { ...DEFAULT_SETTINGS, openAllKeys: true })).toBe(
+  const groups = unlockGroups(board);
+  const rest = groups.flat().filter((k) => k !== 'q');
+  expect(await waitedOn({ groupIndex: groups.length - 1 }, rest, at('q', 400))).toBe(
     'Capitals wait until q reaches 35 wpm. It is at 30 now.',
   );
 });
@@ -420,39 +420,6 @@ test('the panel says which color is which finger', async () => {
   await ready();
   const panel = document.querySelector('[data-slot="panel"]')!;
   expect(panel.querySelector('[aria-label="fingers"]')?.textContent).toBe('PinkyRingMiddleIndexThumb');
-});
-
-test('for a touch typist the home row opens every other key at once', async () => {
-  const repo = await openRepo(`lesson-all-${dbn++}`);
-  const [home, ...rest] = unlockGroups(board);
-  const fast = (char: string): KeyStat => ({
-    char,
-    samples: Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: true, latencyMs: 100 })),
-  });
-  await repo.saveKeyStats(home.map(fast));
-  setup(repo, { ...DEFAULT_SETTINGS, openAllKeys: true, targetWpm: 5, targetAccuracy: 0.5 });
-  await ready();
-  const status = (k: string) => document.querySelector(`[data-strip-key="${k}"]`)?.getAttribute('data-status');
-  expect(status('g')).toBe('locked');
-  await finishLine(repo);
-  await waitFor(() => expect(rest.flat().map(status)).toEqual(rest.flat().map(() => 'learning')));
-  expect(screen.getByText(ALL_OPEN)).toBeTruthy();
-  expect(await repo.getKv('lessonProgress')).toMatchObject({ groupIndex: 1, openAllKeys: true });
-});
-
-test('turning the touch typist start off or on keeps what was learned', async () => {
-  const repo = await openRepo(`lesson-switch-${dbn++}`);
-  const groups = unlockGroups(board);
-  await repo.setKv('everGraduated', groups.slice(0, 3).flat());
-  await repo.setKv('lessonProgress', { groupIndex: 3, stage: 'letters', profileId: 'lotus58' });
-  const first = setup(repo, { ...DEFAULT_SETTINGS, openAllKeys: true });
-  await ready();
-  const open = () => [...document.querySelectorAll('[data-strip-key]')].filter((k) => k.getAttribute('data-status') !== 'locked').length;
-  expect(open()).toBe(groups.flat().length);
-  first.unmount();
-  setup(repo);
-  await ready();
-  expect(open()).toBe(groups.slice(0, 4).flat().length);
 });
 
 test('the key grid rounds down like the message, so 34.9 never reads as the 35 it needs', async () => {
