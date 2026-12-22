@@ -16,3 +16,9 @@ test.each([
   const last = [...container.querySelectorAll('text')].find((t) => t.textContent === '2026-12-30')!;
   expect(Number(last.getAttribute('x')) + HALF_DATE).toBeLessThanOrEqual(width);
 });
+
+test('bars print rates with one decimal, not a tail of them', () => {
+  const { container } = render(<Bars labels={['2026-12-01']} stacks={[{ label: 'reach miss', values: [100 / 30], color: '#fff' }]} />);
+  expect(container.querySelector('text')?.textContent).toBe('3.3');
+  expect(container.querySelector('title')?.textContent).toBe('2026-12-01: reach miss 3.3');
+});

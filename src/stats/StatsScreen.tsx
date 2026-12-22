@@ -108,10 +108,10 @@ export function StatsScreen({ repo, targetMin = 20 }: { repo: Repo; targetMin?: 
         </div>
         {derived && (
           <>
-            <Section title="Error labels by day">
+            <Section title="Error labels per 100 keys by day">
               <Bars
                 labels={derived.labels.map((d) => d.date)}
-                stacks={COUNT_COLORS.map(([k, label, color]) => ({ label, color, values: derived.labels.map((d) => d.counts[k] ?? 0) }))}
+                stacks={COUNT_COLORS.map(([k, label, color]) => ({ label, color, values: derived.labels.map((d) => d.per100[k] ?? 0) }))}
               />
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
                 {COUNT_COLORS.map(([k, label, color]) => (

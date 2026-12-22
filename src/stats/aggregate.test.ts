@@ -63,10 +63,11 @@ describe('aggregate', () => {
   test('labels by day, with flags', () => {
     const days = labelsByDay(totals(rows));
     expect(days.map((d) => d.date)).toEqual(['2026-12-12', '2026-12-13']);
-    expect(days[0].counts['wrong-hand']).toBe(3);
-    expect(days[0].counts.drift).toBe(1);
-    expect(days[0].counts.sameHandShift).toBe(1);
-    expect(days[1].counts['reach-miss']).toBe(1);
+    const onDay = (d: number) => rows.filter((r) => r.t === d).length;
+    expect(days[0].per100['wrong-hand']).toBeCloseTo((100 * 3) / onDay(DAY1));
+    expect(days[0].per100.drift).toBeCloseTo(100 / onDay(DAY1));
+    expect(days[0].per100.sameHandShift).toBeCloseTo(100 / onDay(DAY1));
+    expect(days[1].per100['reach-miss']).toBeCloseTo(100 / onDay(DAY2));
   });
   test('net WPM by day, weighted by active time, with the cold line', () => {
     const chunk = (netWpm: number, cold: boolean): ChunkRow =>
@@ -94,4 +95,19 @@ describe('aggregate', () => {
 
 test('rollover is not a confusion pair', () => {
   expect(confusionPairs(totals([row('t', 'h', { label: 'rollover' })]), 5)).toEqual([]);
+});
+
+test('errors by day are a share of the keys typed, so more practice does not look worse', () => {
+  const day = (date: string, right: number, wrong: number): DayTotals => ({
+    date,
+    upTo: 0,
+    labels: { 'wrong-finger': wrong, drift: 1 },
+    chars: { a: { attempts: right + wrong, correct: right, latencyMs: 0, timed: 0 } },
+    pairs: {},
+  });
+  const [short, long] = labelsByDay([day('2026-12-01', 98, 2), day('2026-12-02', 990, 10)]);
+  expect(short.per100['wrong-finger']).toBeCloseTo(2);
+  expect(long.per100['wrong-finger']).toBeCloseTo(1);
+  // drift is a remark on a wrong key, not one more key
+  expect(short.per100.drift).toBeCloseTo(1);
 });

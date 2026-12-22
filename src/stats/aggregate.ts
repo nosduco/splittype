@@ -63,9 +63,20 @@ export function confusionPairs(totals: DayTotals[], n: number): { expected: stri
   return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, n);
 }
 
-/** The days that have anything to show, with their error counts. */
-export function labelsByDay(totals: DayTotals[]): { date: string; counts: DayCounts }[] {
-  return totals.filter((d) => Object.keys(d.labels).length > 0).map((d) => ({ date: d.date, counts: d.labels }));
+/** Remarks on a stroke that has a label of its own, or was right. */
+const REMARKS = new Set<keyof DayCounts>(['drift', 'sameHandShift']);
+
+/** The days that have anything to show, with each kind of error per 100 keys typed that day. */
+export function labelsByDay(totals: DayTotals[]): { date: string; per100: DayCounts }[] {
+  return totals
+    .filter((d) => Object.keys(d.labels).length > 0)
+    .map((d) => {
+      const labels = Object.entries(d.labels) as [keyof DayCounts, number][];
+      const right = Object.values(d.chars).reduce((n, c) => n + c.correct, 0);
+      const wrong = labels.reduce((n, [k, v]) => (REMARKS.has(k) ? n : n + v), 0);
+      const keys = Math.max(1, right + wrong);
+      return { date: d.date, per100: Object.fromEntries(labels.map(([k, v]) => [k, (100 * v) / keys])) };
+    });
 }
 
 export function wpmByDay(chunks: ChunkRow[]): { date: string; netWpm: number; coldNetWpm: number | null }[] {

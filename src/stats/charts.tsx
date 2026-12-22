@@ -62,6 +62,8 @@ export function LineChart({ labels, series, width = 640, height = 180 }: { label
   );
 }
 
+const oneDecimal = (v: number) => String(Math.round(v * 10) / 10);
+
 /** Stacked bars, one per label. */
 export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: string[]; stacks: Series[]; width?: number; height?: number }) {
   const totals = labels.map((_, i) => stacks.reduce((sum, s) => sum + (s.values[i] ?? 0), 0));
@@ -72,10 +74,10 @@ export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: st
   const barW = Math.max(2, Math.min(28, slot * 0.7));
   const h = (v: number) => (v / max) * (height - pad.t - pad.b);
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-3xl" role="img" aria-label="error labels by day">
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-3xl" role="img" aria-label="error labels per 100 keys by day">
       <line x1={pad.l} x2={width - pad.r} y1={height - pad.b} y2={height - pad.b} stroke={AXIS} />
       <text x={pad.l - 6} y={pad.t + 8} textAnchor="end" fontSize={10} fill="#82828c">
-        {max}
+        {oneDecimal(max)}
       </text>
       {labels.map((label, i) => {
         let base = height - pad.b;
@@ -88,7 +90,7 @@ export function Bars({ labels, stacks, width = 640, height = 180 }: { labels: st
               base -= h(v);
               return (
                 <rect key={s.label} x={cx - barW / 2} y={base} width={barW} height={h(v)} fill={s.color}>
-                  <title>{`${label}: ${s.label} ${v}`}</title>
+                  <title>{`${label}: ${s.label} ${oneDecimal(v)}`}</title>
                 </rect>
               );
             })}
