@@ -38,6 +38,14 @@ export function keyWpm(stat: KeyStat): number | null {
   return 12000 / (lat.reduce((a, b) => a + b, 0) / lat.length);
 }
 
+const STALE_MS = 7 * 86400000;
+const FRESH_PRESSES = 3;
+
+/** Hardly pressed in the last week, so what the samples say may no longer hold. */
+export function isStale(stat: KeyStat | undefined, now: number): boolean {
+  return (stat?.samples.filter((s) => now - s.t < STALE_MS).length ?? 0) < FRESH_PRESSES;
+}
+
 /** A graduated key keeps its status until it drops this far under the accuracy target... */
 export const KEEP_ACCURACY_MARGIN = 0.05;
 /** ...or under this share of the speed target. One slip in 30 must not undo a key. */

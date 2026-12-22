@@ -168,7 +168,7 @@ export function LessonScreen({
     const keys = unlockedKeys(groups, loaded.progress);
     const stats = keyStats.stats;
     const slipped = slippedKeys(keys, stats, targetWpm, targetAccuracy, keyStats.everGraduated);
-    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board);
+    const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board, keyStats.everGraduated);
     const stage = slipped.length ? 'letters' : loaded.progress.stage;
     const allowed = new Set(keys);
     const due = missed.current.due(lineIndex, (w) => [...w.toLowerCase()].every((c) => allowed.has(c)), 3);

@@ -163,3 +163,37 @@ test('Space counts as learned once every key of the first lesson has been learne
   expect(spaceStatus(board, new Set(home.slice(1)))).toBe('learning');
   expect(spaceStatus(board, new Set(home))).toBe('graduated');
 });
+
+describe('what the next line works on', () => {
+  const DAY = 86400000;
+  const now = 100 * DAY;
+  const keys = ['a', 's', 'd'];
+  /** 30 presses that ended this many days ago. */
+  const pressed = (char: string, daysAgo: number, wrong = 0, latency = 200): KeyStat => ({
+    char,
+    samples: Array.from({ length: 30 }, (_, i) => ({ t: now - daysAgo * DAY - i * 1000, correct: i >= wrong, latencyMs: i >= wrong ? latency : null })),
+  });
+  const focus = (stats: KeyStat[], ever: string[]) => focusKey(keys, new Map(stats.map((x) => [x.char, x])), T.wpm, T.acc, board, new Set(ever), now);
+
+  test('a key still to be learned comes before a learned one with a few slips', () => {
+    // 28 of 30 keeps a learned key learned; d has never been fast enough
+    expect(focus([pressed('a', 0, 2), pressed('s', 0), pressed('d', 0, 0, 480)], ['a', 's'])).toBe('d');
+  });
+  test('a learned key left alone for a week is checked first', () => {
+    expect(focus([pressed('a', 0), pressed('s', 8), pressed('d', 0, 0, 480)], ['a', 's'])).toBe('s');
+    expect(focus([pressed('a', 0), pressed('s', 6), pressed('d', 0, 0, 480)], ['a', 's'])).toBe('d');
+  });
+  test('with every key learned, the weakest', () => {
+    expect(focus([pressed('a', 0, 2), pressed('s', 0), pressed('d', 0)], keys)).toBe('a');
+  });
+});
+
+test('one learned key below its line does not lock the others on a new board', () => {
+  const groups = unlockGroups(board);
+  const all = groups.flat();
+  const stats = graduatedAll(all);
+  let a = stats.get('a')!;
+  for (let i = 0; i < 5; i++) a = addAttempt(a, { t: 100 + i, correct: false, latencyMs: null });
+  stats.set('a', a);
+  expect(progressFromStats(groups, stats, T.wpm, T.acc, new Set(all), { groupIndex: 12, stage: 'ngrams' })).toEqual({ groupIndex: 12, stage: 'ngrams' });
+});

@@ -1,6 +1,6 @@
 import type { RowName } from '../board/geometry';
 import { charOfKey, resolveChar, type Board } from '../board/keymap';
-import { isGraduated, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat, type KeyStatus } from '../stats/keystats';
+import { isGraduated, isStale, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat, type KeyStatus } from '../stats/keystats';
 
 const PINKY_WEIGHT = 1.25;
 
@@ -80,7 +80,8 @@ export function unlockGroups(board: Board): string[][] {
 
 /**
  * Lesson progress rebuilt from per-key stats, for a board the saved progress does not belong to:
- * every leading group whose letters are all graduated counts as unlocked.
+ * every leading group whose letters have all been learned counts as unlocked. One that slipped since
+ * gets the focus, but does not lock the others again.
  */
 export function progressFromStats(
   groups: string[][],
@@ -91,7 +92,7 @@ export function progressFromStats(
   prev: LessonProgress,
 ): LessonProgress {
   let done = 0;
-  while (done < groups.length && groups[done].every((k) => isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)))) done++;
+  while (done < groups.length && groups[done].every((k) => everGraduated.has(k) || isGraduated(stats.get(k), targetWpm, targetAcc))) done++;
   if (done === groups.length) return { groupIndex: Math.max(0, groups.length - 1), stage: prev.stage };
   return { groupIndex: Math.min(done, Math.max(0, groups.length - 1)), stage: 'letters' };
 }
@@ -120,17 +121,24 @@ export function slippedKeys(
 }
 
 /**
- * The key furthest from graduating. Tiers, in order: too few attempts (new keys get sampled first),
- * below the accuracy target (worst accuracy first), below the speed target (slowest first),
- * then the weakest graduated key. Pinkies weigh 1.25x inside each tier.
+ * The key the next line works on. Learned keys left alone for a week come first, to see if they
+ * held; then the keys that hold back the next ones; then, with all of them learned, the weakest.
+ * Inside that choice, in order: too few attempts (new keys get sampled first), below the accuracy
+ * target (worst accuracy first), below the speed target (slowest first), then the weakest learned
+ * key. Pinkies weigh 1.25x inside each tier.
  */
 export function focusKey(
-  keys: string[],
+  all: string[],
   stats: Map<string, KeyStat>,
   targetWpm: number,
   targetAcc: number,
   board: Board,
+  everGraduated: Set<string> = new Set(),
+  now = Date.now(),
 ): string {
+  const stale = all.filter((k) => everGraduated.has(k) && isStale(stats.get(k), now));
+  const unlearned = all.filter((k) => !isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)));
+  const keys = stale.length ? stale : unlearned.length ? unlearned : all;
   let best = keys[0];
   let bestRank: [number, number] = [Infinity, -Infinity];
   for (const key of keys) {
