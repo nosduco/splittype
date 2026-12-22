@@ -39,8 +39,8 @@ test('a wrong stroke breaks the chain', () => {
 
 test('same-finger and pinky bigrams rank first at equal speed', () => {
   const lat = new Map([
-    ['th', { mean: 200, count: 5 }],
-    ['ed', { mean: 200, count: 5 }],
+    ['th', { mean: 200, count: 20 }],
+    ['ed', { mean: 200, count: 20 }],
     ['io', { mean: 200, count: 4 }],
   ]);
   expect(slowestNgrams(lat, board, 2)).toEqual(['ed', 'th']);
@@ -49,10 +49,20 @@ test('same-finger and pinky bigrams rank first at equal speed', () => {
 // Final review item 6: trigrams and bigrams compare per transition.
 test('trigrams rank by time per transition, so a slow same-finger bigram still wins', () => {
   const lat = new Map([
-    ['ed', { mean: 250, count: 5 }],
-    ['the', { mean: 400, count: 5 }],
-    ['and', { mean: 400, count: 5 }],
-    ['ing', { mean: 400, count: 5 }],
+    ['ed', { mean: 250, count: 20 }],
+    ['the', { mean: 400, count: 20 }],
+    ['and', { mean: 400, count: 20 }],
+    ['ing', { mean: 400, count: 20 }],
   ]);
   expect(slowestNgrams(lat, board, 3)[0]).toBe('ed');
+});
+
+test('rare combinations and ones with few samples are not picked, however slow', () => {
+  const lat = new Map([
+    ['az', { mean: 900, count: 40 }],
+    ['gv', { mean: 900, count: 40 }],
+    ['ed', { mean: 800, count: 19 }],
+    ['th', { mean: 200, count: 40 }],
+  ]);
+  expect(slowestNgrams(lat, board, 3)).toEqual(['th']);
 });

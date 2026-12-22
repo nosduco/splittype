@@ -1,4 +1,5 @@
 import { resolveChar, type Board } from '../board/keymap';
+import { WORDS } from '../content/words';
 import type { StrokeRow } from '../db/repo';
 
 export interface NgramLatency {
@@ -6,7 +7,10 @@ export interface NgramLatency {
   count: number;
 }
 
-export const MIN_NGRAM_COUNT = 5;
+export const MIN_NGRAM_COUNT = 20;
+/** Only combinations found in this many of the most common words are worth a drill: az and gv hardly occur. */
+const MIN_COMMON_WORDS = 15;
+const COMMON = 2000;
 const SAME_FINGER_WEIGHT = 1.5;
 const PINKY_WEIGHT = 1.25;
 
@@ -43,10 +47,20 @@ export function ngramLatencies(rows: StrokeRow[], n: 2 | 3): Map<string, NgramLa
   return new Map([...sums].map(([k, s]) => [k, { mean: s.total / s.count, count: s.count }]));
 }
 
+const commonGrams = new Map<string, boolean>();
+function isCommon(gram: string): boolean {
+  let known = commonGrams.get(gram);
+  if (known === undefined) {
+    known = WORDS.slice(0, COMMON).filter((w) => w.includes(gram)).length >= MIN_COMMON_WORDS;
+    commonGrams.set(gram, known);
+  }
+  return known;
+}
+
 export function slowestNgrams(lat: Map<string, NgramLatency>, board: Board, count: number): string[] {
   const scored: [string, number][] = [];
   for (const [gram, { mean, count: n }] of lat) {
-    if (n < MIN_NGRAM_COUNT) continue;
+    if (n < MIN_NGRAM_COUNT || !isCommon(gram)) continue;
     const keys = [...gram].map((c) => resolveChar(board, c)?.key ?? null);
     if (keys.some((k) => k === null)) continue;
     let sameFinger = false;
