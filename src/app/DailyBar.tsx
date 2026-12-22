@@ -25,7 +25,7 @@ export function DailyBar({
       >
         <div className={`h-full ${done ? 'bg-emerald-400' : 'bg-emerald-700'}`} style={{ width: `${Math.min(100, (todayMin / targetMin) * 100)}%` }} />
       </div>
-      {done && <span className="text-emerald-400/80 max-lg:hidden">Daily target reached. Stopping here helps it stick.</span>}
+      {done && <span className="text-emerald-400/80 max-lg:hidden">Daily target reached.</span>}
     </div>
   );
 }

@@ -7,7 +7,7 @@ test('daily bar shows minutes vs target and the done message', () => {
   expect(screen.getByText(/12 \/ 20 min/)).toBeTruthy();
   expect(screen.queryByText(/Daily target reached/)).toBeNull();
   rerender(<DailyBar days={[{ date: '2026-12-13', activeMs: 20 * 60000 }]} targetMin={20} today="2026-12-13" />);
-  expect(screen.getByText(/Daily target reached/)).toBeTruthy();
+  expect(screen.getByText('Daily target reached.')).toBeTruthy();
 });
 
 test('the header shows today only: minutes, a progress bar, no calendar', () => {
