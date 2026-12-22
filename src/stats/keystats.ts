@@ -32,8 +32,11 @@ export function keyAccuracy(stat: KeyStat): number {
   return stat.samples.filter((s) => s.correct).length / stat.samples.length;
 }
 
+/** The most one press counts for: a hesitation is slow, but a pause to look away is not thirty slow presses. */
+const MAX_LATENCY_MS = 1500;
+
 export function keyWpm(stat: KeyStat): number | null {
-  const lat = stat.samples.filter((s) => s.correct && s.latencyMs !== null).map((s) => s.latencyMs!);
+  const lat = stat.samples.filter((s) => s.correct && s.latencyMs !== null).map((s) => Math.min(s.latencyMs!, MAX_LATENCY_MS));
   if (!lat.length) return null;
   return 12000 / (lat.reduce((a, b) => a + b, 0) / lat.length);
 }

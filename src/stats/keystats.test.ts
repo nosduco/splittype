@@ -71,3 +71,12 @@ describe('graduation sticks once earned', () => {
     expect(keyStatus('a', null, stats, 35, 0.95, new Set(['a']))).toBe('graduated');
   });
 });
+
+test('a long pause counts as a hesitation, not as many slow presses', () => {
+  let s: KeyStat = { char: 'a', samples: [] };
+  for (let i = 0; i < 28; i++) s = addAttempt(s, { t: i, correct: true, latencyMs: 200 });
+  for (let i = 0; i < 2; i++) s = addAttempt(s, { t: 100 + i, correct: true, latencyMs: 4500 });
+  // two stops of 4.5 s count 1.5 s each: 12000 / ((28 * 200 + 2 * 1500) / 30)
+  expect(keyWpm(s)).toBeCloseTo(41.86, 1);
+  expect(isGraduated(s, 35, 0.95, true)).toBe(true);
+});
