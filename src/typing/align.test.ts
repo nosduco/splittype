@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { testBoard } from '../test/board';
 import { BS, s } from '../test/strokes';
 import { labelWord } from './align';
@@ -45,4 +45,22 @@ test('a real misalignment still cascades and is relabeled skipped at commit', ()
   const r = labels('committee', s('comittee'), true);
   expect(r[3].label).toBe('skipped');
   expect(r.slice(4).every((x) => x.label === 'cascade' && !x.correct)).toBe(true);
+});
+
+describe('back in step after two wrong letters', () => {
+  const rights = (target: string, typed: string) => labelWord(board, target, s(typed), true).map((x) => x.correct);
+  test('two right letters in a row on their own places end the run', () => {
+    // sp for so: the rest of the word is where it belongs
+    expect(rights('something', 'spnething')).toEqual([true, false, false, true, true, true, true, true, true]);
+    expect(rights('because', 'nrcause')).toEqual([false, false, true, true, true, true, true]);
+  });
+  test('a wrong letter that repeats the one before does not cost the rest of the word', () => {
+    expect(rights('search', 'seerch')).toEqual([true, true, false, true, true, true]);
+  });
+  test('a right pair is not taken for a swap', () => {
+    expect(labelWord(board, 'hello', s('xyllo'), true).map((x) => x.label)).toEqual([expect.any(String), 'cascade', null, null, null]);
+  });
+  test('a letter too many still puts the rest out of step', () => {
+    expect(rights('between', 'beetween')).toEqual([true, true, false, false, false, false, false, false]);
+  });
 });

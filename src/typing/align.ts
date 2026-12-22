@@ -71,6 +71,14 @@ export function labelWord(board: Board, target: string, strokes: Stroke[], commi
           entry.crossedGap = c.crossedGap;
         }
       }
+    } else if (expected !== null && p > runStart + 1 && typed === expected && buffer[p - 1] === target[p - 1]) {
+      // Two strokes in a row on their own places: the typing is back in step, and both were right.
+      entry.correct = true;
+      const before = out[bufEntries[p - 1]];
+      before.correct = true;
+      before.label = null;
+      before.crossedGap = false;
+      runStart = null;
     } else if (p > 0 && buffer[p - 1] === target[p] && typed === target[p - 1]) {
       entry.label = 'transposition';
       out[bufEntries[p - 1]].label = 'transposition';
