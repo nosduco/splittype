@@ -57,6 +57,7 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             <li>The board on screen fades as you learn: learned keys lose their labels, and the hint appears only if you pause.</li>
             <li>Words you miss come back a few lines later. Two keys you keep mixing up get drilled side by side.</li>
             <li>After the letters: capitals, then your slowest letter combinations.</li>
+            <li>If your hands hurt, stop for the day.</li>
           </ul>
         </Section>
 
@@ -109,6 +110,10 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             <p>
               <Lead>Can it see my fingers?</Lead> No. It sees which key you pressed, which Shift you held, and when. A wrong finger that
               still hits the right key only shows up as slowness.
+            </p>
+            <p>
+              <Lead>I use home-row mods.</Lead> They usually send the letter when you let go of the key, so your home keys read slower
+              than you type. If new keys take too long to unlock, lower the target speed in Settings.
             </p>
             <p>
               <Lead>My layout isn't US QWERTY.</Lead> Set in the keyboard (Colemak, Dvorak or your own): it works, and lessons follow your

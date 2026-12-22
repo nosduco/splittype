@@ -81,3 +81,11 @@ test('the data answer says what the site sends', () => {
   );
   expect(container.textContent).not.toContain('nothing is uploaded');
 });
+
+test('says to stop when hands hurt, and what home-row mods do to the speed', () => {
+  const text = render(<AboutPage />).container.textContent!;
+  expect(text).toContain('If your hands hurt, stop for the day.');
+  expect(text).toContain(
+    'I use home-row mods. They usually send the letter when you let go of the key, so your home keys read slower than you type. If new keys take too long to unlock, lower the target speed in Settings.',
+  );
+});
