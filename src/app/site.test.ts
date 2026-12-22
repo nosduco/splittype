@@ -194,7 +194,7 @@ test('the app loads all its code with the page', () => {
 
 test('the README says the same about layouts and Safari as the page', () => {
   const readme = text('README.md');
-  expect(readme).toContain("Safari deletes a site's data after you use Safari for seven days without opening the site");
+  expect(readme).toContain("Safari can delete a site's data after you use Safari for seven days without opening the site");
   expect(readme).toContain('A layout set in the keyboard (Colemak, Dvorak or your own) works.');
   expect(readme).not.toContain('weakest key more');
 });

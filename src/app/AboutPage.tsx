@@ -95,7 +95,7 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
             </p>
             <p>
               <Lead>Does it work in Firefox or Safari?</Lead> Yes. Only reading the board automatically needs Chrome or Edge.
-              Safari deletes a site's data after you use Safari for seven days without opening the site, so export yours before a break.
+              Safari can delete a site's data after you use Safari for seven days without opening the site, so export yours before a break.
             </p>
             <p>
               <Lead>Does it work on a phone?</Lead> No. It teaches the keyboard plugged into your computer.

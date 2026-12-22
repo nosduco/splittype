@@ -54,7 +54,7 @@ test('the layout answer tells a layout set in the keyboard from one set in the c
 
 test('Safari users are told their data can go, and phone users that they need a computer', () => {
   const text = render(<AboutPage />).container.textContent!;
-  expect(text).toContain('Safari deletes a site\'s data after you use Safari for seven days without opening the site, so export yours before a break.');
+  expect(text).toContain('Safari can delete a site\'s data after you use Safari for seven days without opening the site, so export yours before a break.');
   expect(text).toContain('Does it work on a phone? No. It teaches the keyboard plugged into your computer.');
 });
 
