@@ -355,15 +355,18 @@ test('after many lines without a new key, the lesson says which key holds it bac
   await repo.saveKeyStats(unlockGroups(board)[0].map(slow));
   const onSettings = vi.fn();
   const now = vi.spyOn(Date, 'now');
-  let t = 1_800_000_000_000;
+  let t = Date.now();
   now.mockImplementation(() => (t += 400));
   try {
+    // two lines short of the wait, from an earlier visit
+    await repo.setKv('lessonProgress', { groupIndex: 0, stage: 'letters', profileId: 'lotus58', waited: STUCK_LINES - 2 });
     setup(repo, DEFAULT_SETTINGS, false, onSettings);
     await ready();
-    for (let i = 0; i < STUCK_LINES - 1; i++) await finishLine(repo);
+    await finishLine(repo);
     expect(screen.queryByText(/New keys wait for/)).toBeNull();
     await finishLine(repo);
     expect(screen.getByText(/New keys wait for .: \d+ wpm, needs 35\./)).toBeTruthy();
+    expect(await repo.getKv('lessonProgress')).toMatchObject({ groupIndex: 0, waited: STUCK_LINES });
     screen.getByRole('button', { name: 'Change the target' }).click();
     expect(onSettings).toHaveBeenCalledTimes(1);
   } finally {
