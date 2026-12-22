@@ -58,10 +58,12 @@ export const STUCK_LINES = 20;
 /** Rounded down, so a number just short of the target never reads as the target. */
 const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
 
+const whole = (wpm: number) => Math.floor(wpm + 1e-9);
+
 export const waitingText = (key: string, has: { wpm: number; accuracy: number }, targetWpm: number, targetAccuracy: number) =>
-  `New keys wait for ${key}: ${
-    has.accuracy < targetAccuracy - 1e-9 ? `${pct(has.accuracy)} accurate, needs ${pct(targetAccuracy)}` : `${Math.floor(has.wpm)} wpm, needs ${targetWpm}`
-  }.`;
+  has.accuracy < targetAccuracy - 1e-9
+    ? `New keys wait until ${key} reaches ${pct(targetAccuracy)} accuracy. It is at ${pct(has.accuracy)} now.`
+    : `New keys wait until ${key} reaches ${targetWpm} wpm. It is at ${whole(has.wpm)} now.`;
 
 export const slowDownText = (accuracy: number) => `Slow down: last line was ${pct(accuracy)} accurate. Clean presses first, speed comes later.`;
 
@@ -387,13 +389,13 @@ export function LessonScreen({
                 key={k}
                 data-strip-key={k}
                 data-status={status}
-                title={st ? `${wpm?.toFixed(0) ?? '-'} wpm, ${(keyAccuracy(st) * 100).toFixed(0)}%` : 'no data yet'}
+                title={st ? `${wpm === null ? '-' : whole(wpm)} wpm, ${pct(keyAccuracy(st))}` : 'no data yet'}
                 className={`w-9 rounded border px-1 py-0.5 text-center font-mono text-sm ${STATUS_CLASS[status]} ${
                   k === line.focus ? 'ring-1 ring-amber-400' : ''
                 }`}
               >
                 {k}
-                <div className="h-3 text-[9px] leading-3 text-dim">{status === 'locked' || !wpm ? '' : wpm.toFixed(0)}</div>
+                <div className="h-3 text-[9px] leading-3 text-dim">{status === 'locked' || !wpm ? '' : whole(wpm)}</div>
               </div>
             );
           })}

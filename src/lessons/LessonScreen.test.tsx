@@ -341,8 +341,8 @@ test('a mark the computer has elsewhere is left out of the lessons, and the less
 });
 
 test('waitingText names the key and what it is short of', () => {
-  expect(waitingText('a', { wpm: 28.9, accuracy: 0.97 }, 35, 0.95)).toBe('New keys wait for a: 28 wpm, needs 35.');
-  expect(waitingText('a', { wpm: 50, accuracy: 0.946 }, 35, 0.95)).toBe('New keys wait for a: 94% accurate, needs 95%.');
+  expect(waitingText('a', { wpm: 28.9, accuracy: 0.97 }, 35, 0.95)).toBe('New keys wait until a reaches 35 wpm. It is at 28 now.');
+  expect(waitingText('a', { wpm: 50, accuracy: 0.946 }, 35, 0.95)).toBe('New keys wait until a reaches 95% accuracy. It is at 94% now.');
 });
 
 test('after many lines without a new key, the lesson says which key holds it back and where the target is', async () => {
@@ -363,9 +363,9 @@ test('after many lines without a new key, the lesson says which key holds it bac
     setup(repo, DEFAULT_SETTINGS, false, onSettings);
     await ready();
     await finishLine(repo);
-    expect(screen.queryByText(/New keys wait for/)).toBeNull();
+    expect(screen.queryByText(/New keys wait/)).toBeNull();
     await finishLine(repo);
-    expect(screen.getByText(/New keys wait for .: \d+ wpm, needs 35\./)).toBeTruthy();
+    expect(screen.getByText(/New keys wait until . reaches 35 wpm\. It is at \d+ now\./)).toBeTruthy();
     expect(await repo.getKv('lessonProgress')).toMatchObject({ groupIndex: 0, waited: STUCK_LINES });
     screen.getByRole('button', { name: 'Change the target' }).click();
     expect(onSettings).toHaveBeenCalledTimes(1);
@@ -416,4 +416,12 @@ test('turning the touch typist start off or on keeps what was learned', async ()
   setup(repo);
   await ready();
   expect(open()).toBe(groups.slice(0, 4).flat().length);
+});
+
+test('the key grid rounds down like the message, so 34.9 never reads as the 35 it needs', async () => {
+  const repo = await openRepo(`lesson-floor-${dbn++}`);
+  await repo.saveKeyStats([{ char: 'a', samples: Array.from({ length: 30 }, (_, i) => ({ t: i, correct: true, latencyMs: 12000 / 34.9 })) }]);
+  setup(repo);
+  await ready();
+  expect(document.querySelector('[data-strip-key="a"]')?.textContent).toBe('a34');
 });
