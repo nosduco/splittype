@@ -66,12 +66,17 @@ export function generateShape(p: ShapeParams): ProfileKey[] {
     const cx = hand === 'L' ? x + 0.5 : rightOrigin + (halfWidth - x) - 0.5;
     return [cx, y + 0.5];
   };
+  // a regular keyboard's rows step to the right on both halves, so its right half is no mirror image
+  const rowStart = (hand: Hand, row: RowName) => {
+    const shift = ROW_SHIFT[row] ?? 0;
+    return hand === 'L' ? shift : halfWidth - columns - shift;
+  };
 
   for (const hand of ['L', 'R'] as Hand[]) {
     rows.forEach((row, r) => {
       for (let col = 0; col < columns; col++) {
         const finger = fingers[col];
-        const x = rowSplit ? col + (ROW_SHIFT[row] ?? 0) : col;
+        const x = rowSplit ? col + rowStart(hand, row) : col;
         const y = rowSplit ? r : r + COLUMN_DROP[finger];
         const [cx, cy] = place(hand, x, y);
         keys.push({ id: `${hand}:${row}:${col}`, hand, row, col, finger, inner: col > indexHome, cx, cy, w: 1, h: 1, rotation: 0, layers: [] });

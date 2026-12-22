@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { unlockGroups } from '../lessons/curriculum';
+import q11Json from '../test/fixtures/qmk-keychron-q11.json';
 import { codeForChar } from '../test/strokes';
 import type { Finger } from './geometry';
 import { codeToHid } from './hidcodes';
 import { boardFromProfile, type BoardProfile, type ProfileKey, type ShapeParams } from './profile';
+import { parseQmkInfo, profileFromQmk } from './qmk';
 import { generateShape, SHAPES } from './shapes';
 import { pressOrder } from '../setup/order';
 
@@ -112,4 +114,18 @@ describe('thumb keys', () => {
       expect(ys[3] - ys[2]).toBeGreaterThan(0.5);
     }
   });
+});
+
+test('a regular keyboard cut in half leans the same way on both halves, as on the real boards', () => {
+  const across = (keys: { hand: string; row: string; col: number; cx: number }[], row: string, col: number) => {
+    const at = (r: string, c: number) => keys.find((k) => k.hand === 'R' && k.row === r && k.col === c)!.cx;
+    return at(row, col) - at('home', 4);
+  };
+  const shape = generateShape(SHAPES['row-split'].defaults);
+  const q11 = profileFromQmk(parseQmkInfo('keychron/q11/ansi_encoder', q11Json), 'LAYOUT_91_ansi', null, true).keys;
+  // U and 7 sit up to the left of J, M down to its right
+  expect(across(q11, 'top', 4)).toBe(-0.25);
+  for (const [row, col] of [['number', 4], ['top', 4], ['bottom', 4], ['bottom', 5]] as const) {
+    expect(across(shape, row, col), `${row} ${col}`).toBe(across(q11, row, col));
+  }
 });
