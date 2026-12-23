@@ -248,7 +248,7 @@ export function SetupScreen({
   const chosen = step === 'fingers' && selected ? board.byId.get(selected) : undefined;
   // the Space step lights the thumb keys: Space is on one of them on most split boards
   const thumbIds = useMemo(() => new Set(keys.filter((k) => k.row === 'thumb').map((k) => k.id)), [keys]);
-  const next = lit || chosen ? { key: (lit ?? chosen)!, shift: 'none' as const, layerKey: null } : null;
+  const next = lit || chosen ? { ch: null, layer: 0, key: (lit ?? chosen)!, shift: 'none' as const, layerKey: null } : null;
   // a board set up by hand (pressed or guessed) can fix any key on the check screen; read boards only fingers
   const byHand = !initial && !viaRead;
   const selectedKey = keys.find((k) => k.id === selected);

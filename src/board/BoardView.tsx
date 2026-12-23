@@ -1,7 +1,7 @@
 import type { Finger } from './geometry';
 import { keycodeLabel } from './keycodes';
-import { charOfKey, shiftKeys, type Board, type BoardKey, type Route } from './keymap';
-import type { KeyStatus } from '../stats/keystats';
+import { charOfKey, charOfKeycode, shiftKeys, type Board, type BoardKey, type Route } from './keymap';
+import { statKey, type KeyStatus } from '../stats/keystats';
 
 const U = 54;
 const PAD = 8;
@@ -16,19 +16,24 @@ export const FINGER_COLOR: Record<Finger, string> = {
   thumb: '#94a3b8',
 };
 
-function legendOf(key: BoardKey): string {
-  const ch = charOfKey(key);
+function legendOf(key: BoardKey, layer = 0): string {
+  const code = key.layers[layer];
+  const ch = charOfKeycode(code);
   if (ch === ' ') return 'Space';
   if (ch) return ch.toUpperCase();
-  return keycodeLabel(key.layers[0]);
+  return keycodeLabel(code);
 }
+
+/** Whether a key does something of its own on this layer. */
+const actsOn = (key: BoardKey, layer: number) => layer > 0 && !['none', 'trans'].includes(key.layers[layer]?.kind ?? 'none');
 
 function highlighted(board: Board, next: Route | null, statuses: Map<string, KeyStatus>, hesitating: boolean): Set<string> {
   const out = new Set<string>();
   if (!next) return out;
-  const ch = charOfKey(next.key);
-  const graduated = ch !== null && statuses.get(ch) === 'graduated';
-  if (graduated && !hesitating) return out;
+  // a symbol with no progress of its own goes by the character its key types without Shift
+  const base = next.layer === 0 ? charOfKey(next.key) : null;
+  const status = (next.ch === null ? undefined : statuses.get(statKey(next.ch))) ?? (base === null ? undefined : statuses.get(base));
+  if (status === 'graduated' && !hesitating) return out;
   out.add(next.key.id);
   if (next.layerKey) out.add(next.layerKey.id);
   if (next.shift !== 'none') {
@@ -64,6 +69,8 @@ export function BoardView({
   // With a non-US OS layout the app cannot tell which key types what: no hints, no legends.
   const lit = board.layoutTrusted ? highlighted(board, next, statuses, hesitating) : new Set<string>();
   if (board.layoutTrusted) for (const id of alsoLit ?? []) lit.add(id);
+  // while the next character is on a layer, the board shows what holding the layer key does
+  const layer = next && lit.has(next.key.id) ? next.layer : 0;
   const maxX = Math.max(...board.keys.map((k) => k.phys.cx + k.phys.w / 2)) + 0.3;
   const maxY = Math.max(...board.keys.map((k) => k.phys.cy + k.phys.h / 2)) + 0.4;
   const svg = (
@@ -83,7 +90,10 @@ export function BoardView({
         const isLit = lit.has(key.id);
         const status = ch === null || ch === ' ' ? undefined : statuses.get(ch);
         // a learned key is blank until it lights up; the help is for finding the key, so it names it
-        const hideLegend = !board.layoutTrusted || (ch !== null && board.off.has(ch)) || (status === 'graduated' && !isLit);
+        const onLayer = actsOn(key, layer);
+        const hideLegend = !board.layoutTrusted || (!onLayer && ((ch !== null && board.off.has(ch)) || (status === 'graduated' && !isLit)));
+        const typed = isLit && next?.key.id === key.id && next.ch !== ' ' ? next.ch : null;
+        const legend = typed?.toUpperCase() ?? legendOf(key, onLayer ? layer : 0);
         const color = FINGER_COLOR[key.finger];
         const heat = heatmap?.get(key.id);
         const w = key.phys.w * U - 6;
@@ -116,12 +126,12 @@ export function BoardView({
               <text
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={legendOf(key).length > 2 ? 11 : 16}
+                fontSize={legend.length > 2 ? 11 : 16}
                 fill={isLit ? '#fafafa' : '#d4d4d8'}
                 fontFamily="ui-monospace, monospace"
                 transform={`rotate(${-key.phys.rotation})`}
               >
-                {legendOf(key)}
+                {legend}
               </text>
             )}
           </g>

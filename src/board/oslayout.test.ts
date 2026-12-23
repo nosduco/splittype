@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createLayoutReader, layoutPress, withLayoutPress } from './oslayout';
+import { createLayoutReader, layoutPress, offMarks, withLayoutPress } from './oslayout';
 import { standardKeyboard } from './standard';
 
 const press = (code: string, key: string, mods: KeyboardEventInit = {}) => layoutPress(new KeyboardEvent('keydown', { code, key, ...mods }));
@@ -22,7 +22,7 @@ test('presses that say nothing about the layout are ignored', () => {
   expect(press('KeyA', 'á', { ctrlKey: true, altKey: true })).toBeNull();
   expect(press('KeyA', 'á', { modifierAltGraph: true })).toBeNull();
   expect(press('KeyJ', '∆', { metaKey: true })).toBeNull();
-  expect(press('Digit1', '!')).toBeNull();
+  expect(press('Numpad1', 'End')).toBeNull();
   expect(press('KeyA', 'Process')).toBeNull();
   expect(press('Tab', 'Tab')).toBeNull();
 });
@@ -73,4 +73,15 @@ test('the letter after a dead key says nothing: it carries the accent', () => {
   // an input method in the middle of a character
   expect(down('KeyA', '\u3042', { isComposing: true })).toBeNull();
   expect(down('KeyA', 'q')).toEqual({ char: 'a', us: false });
+});
+
+test('a symbol the computer has elsewhere is remembered without its number', () => {
+  // a UK layout: Shift+2 types ", and @ sits beside Enter
+  const p = after([['Digit2', '"', { shiftKey: true }]]);
+  expect(offMarks(p)).toEqual(['@']);
+  expect(p.layoutTrusted).toBe(true);
+  // US-International: the key left of 1 waits for the next one
+  expect(offMarks(after([['Backquote', 'Dead']]))).toEqual(['`', '~']);
+  expect(press('Digit3', '3')).toEqual({ char: '3', us: true });
+  expect(press('BracketLeft', '{', { shiftKey: true })).toEqual({ char: '{', us: true });
 });

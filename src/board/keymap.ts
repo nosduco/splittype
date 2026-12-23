@@ -29,6 +29,10 @@ export interface Board {
 }
 
 export interface Route {
+  /** The character this types; null when setup only points at a key. */
+  ch: string | null;
+  /** The layer it is on, 0 for the base layer. */
+  layer: number;
   key: BoardKey;
   /** The hand whose Shift is correct, 'none' when no Shift is needed, 'any' when either works. */
   shift: 'none' | Hand | 'any';
@@ -120,7 +124,7 @@ export function resolveChar(board: Board, ch: string): Route | null {
     const layerKey = layer === 0 ? null : layerKeyFor(board, layer);
     if (layer > 0 && !layerKey) continue;
     const hit = findOnLayer(board, layer, ch);
-    if (hit) return { key: hit.key, shift: hit.shifted ? correctShift(board, hit.key) : 'none', layerKey };
+    if (hit) return { ch, layer, key: hit.key, shift: hit.shifted ? correctShift(board, hit.key) : 'none', layerKey };
   }
   return null;
 }

@@ -1,8 +1,11 @@
 import { codeToHid, hidToChars } from './hidcodes';
 import type { BoardProfile } from './profile';
 
-/** The punctuation keys lessons teach. Many layouts keep the US letters and move these. */
-const MARK_CODES = new Set(['Semicolon', 'Quote', 'Comma', 'Period', 'Slash']);
+/** The punctuation, number and symbol keys lessons teach. Many layouts keep the US letters and move these. */
+const MARK_CODES = new Set([
+  'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Backquote',
+  ...Array.from({ length: 10 }, (_, d) => `Digit${d}`),
+]);
 const isLetter = (c: string) => /^[a-z]$/.test(c);
 
 /** What one key press says about the computer's layout. */
@@ -14,7 +17,7 @@ export interface LayoutPress {
 }
 
 /**
- * Compares a press with a US layout, for the letters and the lesson punctuation. Null when it says
+ * Compares a press with a US layout, for the letters, numbers and symbols. Null when it says
  * nothing: another key, or one with Alt, AltGr, Ctrl or Cmd held, which type symbols on a US layout too.
  */
 export function layoutPress(e: KeyboardEvent): LayoutPress | null {
@@ -73,5 +76,5 @@ export function withLayoutPress(p: BoardProfile, { char, us }: LayoutPress): Boa
   return { ...p, offChars: [...off, ...withShifted(char).filter((c) => !off.includes(c))] };
 }
 
-/** The punctuation that is somewhere else on this computer. */
+/** The numbers, punctuation and symbols that are somewhere else on this computer. */
 export const offMarks = (p: BoardProfile): string[] => (p.offChars ?? []).filter((c) => !isLetter(c));

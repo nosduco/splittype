@@ -16,7 +16,7 @@ function setup(props: Partial<Parameters<typeof BoardView>[0]> = {}) {
   const base = { board, next: null, statuses: new Map(), hesitating: false, visible: true, heatmap: null };
   const r = render(<BoardView {...base} {...props} />);
   const key = (id: string) => r.container.querySelector(`[data-key-id="${id}"]`) as SVGGElement & { dataset: DOMStringMap };
-  return { ...r, key, rerenderWith: (p: Partial<typeof base>) => r.rerender(<BoardView {...base} {...props} {...p} />) };
+  return { ...r, key, rerenderWith: (p: Partial<Parameters<typeof BoardView>[0]>) => r.rerender(<BoardView {...base} {...props} {...p} />) };
 }
 
 describe('BoardView', () => {
@@ -111,4 +111,47 @@ test('a key whose mark the computer has elsewhere shows no label and is never li
   const labels = [...container.querySelectorAll('text')].map((t) => t.textContent);
   expect(labels).toContain('L');
   expect(labels).not.toContain(';');
+});
+
+describe('numbers and symbols', () => {
+  const statuses = (o: Record<string, KeyStatus>) => new Map(Object.entries(o));
+  const idOf = (c: string) => route(c)!.key.id;
+
+  test('a symbol lights by its own progress, not by the number on its key', () => {
+    const { key, rerenderWith } = setup({ next: route('('), statuses: statuses({ '9': 'graduated', '(': 'learning' }) });
+    expect(key(idOf('(')).dataset.highlight).toBe('true');
+    rerenderWith({ next: route('('), statuses: statuses({ '9': 'learning', '(': 'graduated' }) });
+    expect(key(idOf('(')).dataset.highlight).toBeUndefined();
+  });
+
+  test('the lit key names what it types', () => {
+    const { key, rerenderWith } = setup({ next: route('(') });
+    expect(key(idOf('(')).textContent).toBe('(');
+    rerenderWith({ next: route('9') });
+    expect(key(idOf('9')).textContent).toBe('9');
+    rerenderWith({ next: route('A') });
+    expect(key(idOf('a')).textContent).toBe('A');
+  });
+
+  test('a character on a layer shows that layer while it is next', () => {
+    const next = route('`')!;
+    expect(next.layer).toBe(1);
+    const { key, rerenderWith } = setup({ next, statuses: statuses({ '`': 'learning', '/': 'graduated', '1': 'graduated' }) });
+    expect(key(next.key.id).dataset.highlight).toBe('true');
+    expect(key(next.key.id).textContent).toBe('`');
+    expect(key(next.layerKey!.id).dataset.highlight).toBe('true');
+    // Lower has F1 to F11 on the number row, and nothing of its own on a
+    expect([...document.querySelectorAll('text')].map((t) => t.textContent)).toContain('F1');
+    expect(key(idOf('a')).textContent).toBe('A');
+    rerenderWith({ next: route('a') });
+    expect([...document.querySelectorAll('text')].map((t) => t.textContent)).not.toContain('F1');
+  });
+
+  test('once learned, a character on a layer shows it only after a pause', () => {
+    const next = route('`')!;
+    const { key, rerenderWith } = setup({ next, statuses: statuses({ '`': 'graduated' }) });
+    expect(key(next.key.id).textContent).toBe('/');
+    rerenderWith({ next, statuses: statuses({ '`': 'graduated' }), hesitating: true });
+    expect(key(next.key.id).textContent).toBe('`');
+  });
 });
