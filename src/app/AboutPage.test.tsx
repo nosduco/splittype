@@ -89,3 +89,9 @@ test('says to stop when hands hurt, and what home-row mods do to the speed', () 
     'I use home-row mods. They usually send the letter when you let go of the key, so your home keys read slower than you type. If new keys take too long to unlock, lower the target speed in Settings.',
   );
 });
+
+test('says what comes after the letters', () => {
+  const text = render(<AboutPage />).container.textContent!;
+  expect(text).toContain('After the letters: capitals, then numbers and symbols two at a time, then your slowest letter combinations.');
+  expect(text).toContain('Numbers and symbols need the accuracy only.');
+});

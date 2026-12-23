@@ -51,12 +51,14 @@ export function AboutPage({ onSetUp }: { onSetUp?(): void }) {
         <Section title="How lessons work">
           <ul className={list}>
             <li>You start on the eight home row keys. New keys unlock a pair at a time, once every key so far is learned.</li>
-            <li>A key is learned at 35 wpm and 95% accuracy. Both are adjustable in Settings.</li>
+            <li>
+              A key is learned at 35 wpm and 95% accuracy. Both are adjustable in Settings. Numbers and symbols need the accuracy only.
+            </li>
             <li>A wrong key stops you, and you retype the word from its start.</li>
             <li>Each line uses one key more than the others: the one that needs work most.</li>
             <li>The board on screen fades as you learn: learned keys lose their labels, and the hint appears only if you pause.</li>
             <li>Words you miss come back a few lines later. Two keys you keep mixing up get drilled side by side.</li>
-            <li>After the letters: capitals, then your slowest letter combinations.</li>
+            <li>After the letters: capitals, then numbers and symbols two at a time, then your slowest letter combinations.</li>
             <li>If your hands hurt, stop for the day.</li>
           </ul>
         </Section>
