@@ -1,13 +1,13 @@
 import 'fake-indexeddb/auto';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { KeymapContext } from '../app/KeymapContext';
 import { openRepo, type Repo } from '../db/repo';
 import { DEFAULT_SETTINGS } from '../settings/settings';
 import { cloneKeymap, fixtureDef, keymapValue, testBoard } from '../test/board';
 import { buildBoard } from '../board/profile';
 import { codeForChar } from '../test/strokes';
-import { unlockGroups } from './curriculum';
+import { extraGroups, unlockGroups } from './curriculum';
 import { LessonScreen, offText, slowDownText, STUCK_LINES, waitingText } from './LessonScreen';
 import { addAttempt, type KeyStat } from '../stats/keystats';
 
@@ -431,4 +431,63 @@ test('closing the page right after a line keeps what the line taught', async () 
   window.dispatchEvent(new Event('pagehide'));
   // well inside the two seconds the save usually waits
   await waitFor(async () => expect((await repo.loadKeyStats()).size).toBeGreaterThan(0), { timeout: 500 });
+});
+
+describe('numbers and symbols', () => {
+  const letters = unlockGroups(board).flat();
+  const last = unlockGroups(board).length - 1;
+  const fast = (char: string): KeyStat => ({ char, samples: Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: true, latencyMs: 100 })) });
+  /** A lesson with the letters and capitals learned, plus `more`, at `progress`. */
+  async function past(progress: object, more: string[] = [], stats: KeyStat[] = []) {
+    const repo = await openRepo(`lesson-extras-${dbn++}`);
+    const keys = [...letters, 'shift', ...more];
+    await repo.saveKeyStats([...keys.map(fast), ...stats]);
+    await repo.setKv('everGraduated', keys);
+    await repo.setKv('lessonProgress', { groupIndex: last, profileId: 'lotus58', ...progress });
+    const { container } = setup(repo);
+    await ready();
+    return { repo, container };
+  }
+  const strip = () => [...document.querySelectorAll<HTMLElement>('[data-strip-key]')];
+  const open = () => strip().filter((k) => k.dataset.status !== 'locked').map((k) => k.dataset.stripKey);
+  const message = () => document.querySelector('[data-slot="message"]')?.textContent;
+
+  test('after the capitals the first two numbers open, and the panel shows the rest locked', async () => {
+    const { repo } = await past({ stage: 'shift' });
+    expect(strip()).toHaveLength(letters.length);
+    await finishLine(repo);
+    await waitFor(() => expect(open()).toEqual([...letters, '3', '8']));
+    expect(message()).toBe('Unlocked 3 8');
+    expect(strip().map((k) => k.dataset.stripKey).slice(letters.length)).toEqual([...'3847295610']);
+    expect(document.body.textContent).toContain('stage: numbers');
+    expect(await repo.getKv('lessonProgress')).toMatchObject({ stage: 'numbers', extraOpen: 1 });
+  });
+
+  test('someone who was on letter combinations goes to the first two numbers', async () => {
+    const { repo } = await past({ stage: 'ngrams' });
+    expect(open()).toEqual(letters);
+    await finishLine(repo);
+    await waitFor(() => expect(open()).toEqual([...letters, '3', '8']));
+  });
+
+  test('progress is kept over a reload', async () => {
+    await past({ stage: 'symbols', extraOpen: 7 }, [...'3847295610()']);
+    expect(open()).toEqual([...letters, ...'3847295610()-_']);
+    expect(document.body.textContent).toContain('stage: symbols');
+    // symbols show in the panel once they start
+    expect(strip()).toHaveLength(letters.length + extraGroups(board).flatMap((g) => g.keys).length);
+  });
+
+  test('a number shows its accuracy in the panel, since that is what it needs', async () => {
+    const samples = Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: i > 2, latencyMs: i > 2 ? 900 : null }));
+    await past({ stage: 'numbers', extraOpen: 1 }, [], [{ char: '3', samples }]);
+    expect(document.querySelector('[data-strip-key="3"]')?.textContent).toBe('390%');
+  });
+
+  test('after many lines without a new key, it says what the next ones wait for', async () => {
+    const samples = Array.from({ length: 30 }, (_, i) => ({ t: Date.now() - i, correct: i > 2, latencyMs: i > 2 ? 900 : null }));
+    await past({ stage: 'numbers', extraOpen: 1, waited: STUCK_LINES }, ['8'], [{ char: '3', samples }]);
+    expect(message()).toBe('New keys wait until 3 reaches 95% accuracy. It is at 90% now. ');
+    expect(screen.queryByRole('button', { name: 'Change the target' })).toBeNull();
+  });
 });

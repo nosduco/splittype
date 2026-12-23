@@ -13,7 +13,7 @@ import { mulberry32 } from '../content/rng';
 import type { Repo } from '../db/repo';
 import { toRow } from '../endless/strokeRow';
 import type { Settings } from '../settings/settings';
-import { graduationLines, isGraduated, keyAccuracy, keyStatus, keyWpm, MIN_ATTEMPTS, type KeyStatus } from '../stats/keystats';
+import { graduationLines, isGraduated, keyAccuracy, keyStatus, keyWpm, MIN_ATTEMPTS, needsSpeed, type KeyStatus } from '../stats/keystats';
 import { ngramLatencies, slowestNgrams } from '../stats/ngrams';
 import { useKeyStats } from '../stats/useKeyStats';
 import { activeMs } from '../stats/wpm';
@@ -24,6 +24,7 @@ import { TextView, WordsSpace } from '../typing/TextView';
 import type { Stroke } from '../typing/types';
 import {
   advance,
+  extraGroups,
   focusKey,
   INITIAL_PROGRESS,
   LESSON_KEYS,
@@ -57,12 +58,17 @@ const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
 
 const whole = (wpm: number) => Math.floor(wpm + 1e-9);
 
-export const waitingText = (what: 'New keys' | 'Capitals', key: string, has: { wpm: number; accuracy: number }, needsWpm: number, needsAccuracy: number) =>
+export const waitingText = (what: 'New keys' | 'Capitals' | 'Letter combinations', key: string, has: { wpm: number; accuracy: number }, needsWpm: number, needsAccuracy: number) =>
   has.accuracy < needsAccuracy - 1e-9
     ? `${what} wait until ${key} reaches ${pct(needsAccuracy)} accuracy. It is at ${pct(has.accuracy)} now.`
     : `${what} wait until ${key} reaches ${Math.ceil(needsWpm - 1e-9)} wpm. It is at ${whole(has.wpm)} now.`;
 
 export const slowDownText = (accuracy: number) => `Slow down: last line was ${pct(accuracy)} accurate. Clean presses first, speed comes later.`;
+
+/** The stages that open new keys. */
+const opensKeys = (p: LessonProgress) => p.stage === 'letters' || p.stage === 'numbers' || p.stage === 'symbols';
+/** Marks of the letter lessons with Shift: gone along with their key, so not named on their own. */
+const SHIFTED_MARKS = [...'<>:"?'];
 
 const MISSED_DELAY_LINES = 2;
 const NGRAM_DRILLS = 3;
@@ -135,6 +141,7 @@ export function LessonScreen({
   const missed = useRef(new MissedQueue(MISSED_DELAY_LINES));
   const slips = useRef<Slip[]>([]);
   const groups = useMemo(() => unlockGroups(board), [board]);
+  const extras = useMemo(() => extraGroups(board), [board]);
   const absent = useMemo(() => {
     const typed = new Set(lessonKeys(board));
     return HOME_LETTERS.filter((c) => !typed.has(c));
@@ -143,7 +150,7 @@ export function LessonScreen({
   useEffect(() => {
     void Promise.all([repo.getKv<SavedProgress>('lessonProgress'), repo.listLines(1)]).then(([saved, lines]) =>
       setLoaded({
-        progress: saved ? { groupIndex: saved.groupIndex, stage: saved.stage } : INITIAL_PROGRESS,
+        progress: saved ? { groupIndex: saved.groupIndex, stage: saved.stage, extraOpen: saved.extraOpen ?? 0 } : INITIAL_PROGRESS,
         lastLineEnd: lines[0]?.endedAt ?? null,
         // progress saved before boards had ids was made on a Lotus 58, the only board then
         owner: saved ? (saved.profileId ?? 'lotus58') : null,
@@ -159,7 +166,7 @@ export function LessonScreen({
   // Progress saved on another board: rebuild it from per-key stats, which belong to the letters.
   useEffect(() => {
     if (!foreign || !loaded) return;
-    const progress = progressFromStats(groups, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated, loaded.progress);
+    const progress = progressFromStats(groups, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated, loaded.progress, extras);
     setLoaded({ ...loaded, progress, owner: profileId, waited: 0 });
     void repo.setKv('lessonProgress', { ...progress, profileId } satisfies SavedProgress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,11 +189,11 @@ export function LessonScreen({
 
   const line = useMemo(() => {
     if (!ready) return null;
-    const keys = unlockedKeys(groups, loaded.progress);
+    const keys = unlockedKeys(groups, loaded.progress, extras);
     const stats = keyStats.stats;
     const slipped = slippedKeys(keys, stats, targetWpm, targetAccuracy, keyStats.everGraduated);
     const focus = focusKey(keys, stats, targetWpm, targetAccuracy, board, keyStats.everGraduated, Date.now(), lineIndex % 2 === 0);
-    const stage = slipped.length ? 'letters' : loaded.progress.stage;
+    const stage = slipped.some(needsSpeed) ? 'letters' : loaded.progress.stage;
     const allowed = new Set(keys);
     const due = missed.current.due(lineIndex, (w) => [...w.toLowerCase()].every((c) => allowed.has(c)), 3);
     const pinky = new Set(LESSON_KEYS.filter((k) => resolveChar(board, k)?.key.finger === 'pinky'));
@@ -195,7 +202,7 @@ export function LessonScreen({
     return { words, focus, stage, keys, contrast };
     // a new line only when the line index or progress changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, lineIndex, loaded?.progress, groups, board]);
+  }, [ready, lineIndex, loaded?.progress, groups, extras, board]);
 
   const engine = useMemo(
     () =>
@@ -230,12 +237,13 @@ export function LessonScreen({
     void repo.addLine({ sessionId, endedAt, accuracy, wpm, cold, stage: line.stage, focus: line.focus });
     void repo.addDayTime(localDate(endedAt), active);
 
-    const progress = advance(groups, loaded.progress, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated);
-    const waited = progress === loaded.progress && progress.stage === 'letters' ? loaded.waited + 1 : 0;
+    const progress = advance(groups, loaded.progress, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated, extras);
+    const waited = progress === loaded.progress && opensKeys(progress) ? loaded.waited + 1 : 0;
     void repo.setKv('lessonProgress', { ...progress, profileId, ...(waited && { waited }) } satisfies SavedProgress);
 
     setSlowDown(accuracy < targetAccuracy ? accuracy : null);
-    setOpened(progress.groupIndex > loaded.progress.groupIndex ? groups[progress.groupIndex] : []);
+    const had = new Set(line.keys);
+    setOpened(progress === loaded.progress ? [] : unlockedKeys(groups, progress, extras).filter((k) => !had.has(k)));
     setLoaded({ progress, lastLineEnd: endedAt, owner: profileId, waited });
     setLineIndex((i) => i + 1);
   }
@@ -261,7 +269,8 @@ export function LessonScreen({
   const unlocked = useMemo(() => new Set(line?.keys ?? []), [line]);
   const statuses = useMemo(() => {
     const m = new Map<string, KeyStatus>([[' ', spaceStatus(board, keyStats.everGraduated)]]);
-    for (const k of LESSON_KEYS) m.set(k, keyStatus(k, unlocked, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated));
+    // a number or symbol that is not open yet leaves its key on the board as it is
+    for (const k of [...LESSON_KEYS, ...[...unlocked].filter((u) => !needsSpeed(u))]) m.set(k, keyStatus(k, unlocked, keyStats.stats, targetWpm, targetAccuracy, keyStats.everGraduated));
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked, keyStats.version, targetWpm, targetAccuracy, board]);
@@ -284,9 +293,10 @@ export function LessonScreen({
     if (!stat || stat.samples.length < MIN_ATTEMPTS) return null;
     const has = { wpm: keyWpm(stat) ?? 0, accuracy: keyAccuracy(stat) };
     const needs = graduationLines(targetWpm, targetAccuracy, keyStats.everGraduated.has(key));
-    // the last keys to open are followed by the capitals
-    const what = loaded!.progress.groupIndex < groups.length - 1 ? 'New keys' : 'Capitals';
-    return { text: waitingText(what, key, has, needs.wpm, needs.accuracy), speed: has.accuracy >= needs.accuracy - 1e-9 };
+    const { stage, groupIndex, extraOpen = 0 } = loaded!.progress;
+    const after = stage === 'letters' ? 'Capitals' : 'Letter combinations';
+    const what = (stage === 'letters' ? groupIndex < groups.length - 1 : extraOpen < extras.length) ? 'New keys' : after;
+    return { text: waitingText(what, key, has, needs.wpm, needs.accuracy), speed: needsSpeed(key) && has.accuracy >= needs.accuracy - 1e-9 };
   }
 
   if (absent.length) {
@@ -310,8 +320,11 @@ export function LessonScreen({
   // a blank frame for the moment the lesson loads; a loading line would only flash
   if (!ready || !line) return null;
 
-  const waiting = loaded.waited >= STUCK_LINES && loaded.progress.stage === 'letters' ? waitingFor(line.keys) : null;
-  const offKeys = LESSON_KEYS.filter((k) => board.off.has(k));
+  const waiting = loaded.waited >= STUCK_LINES && opensKeys(loaded.progress) ? waitingFor(line.keys) : null;
+  const { stage: at, extraOpen = 0 } = loaded.progress;
+  // numbers and symbols join the panel once they start
+  const shown = extras.filter((g) => extraOpen > 0 && (g.stage === 'numbers' || at === 'symbols' || at === 'ngrams'));
+  const offKeys = [...board.off].filter((k) => LESSON_KEYS.includes(k) || (shown.length > 0 && !needsSpeed(k) && !SHIFTED_MARKS.includes(k)));
 
   return (
     <PracticeFrame>
@@ -360,7 +373,7 @@ export function LessonScreen({
       </FrameSlot>
       <FrameSlot area="panel">
         <div className="flex flex-wrap gap-1.5" aria-label="lesson keys">
-          {groups.flat().map((k) => {
+          {[...groups.flat(), ...shown.flatMap((g) => g.keys)].map((k) => {
             const st = keyStats.stats.get(k);
             const status = statuses.get(k) ?? 'locked';
             const wpm = st ? keyWpm(st) : null;
@@ -375,7 +388,7 @@ export function LessonScreen({
                 }`}
               >
                 {k}
-                <div className="h-3 text-[9px] leading-3 text-dim">{status === 'locked' || !wpm ? '' : whole(wpm)}</div>
+                <div className="h-3 text-[9px] leading-3 text-dim">{status === 'locked' || !st ? '' : !needsSpeed(k) ? pct(keyAccuracy(st)) : wpm ? whole(wpm) : ''}</div>
               </div>
             );
           })}
