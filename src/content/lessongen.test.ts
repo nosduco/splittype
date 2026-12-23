@@ -118,3 +118,65 @@ test('a quote on the home row gets practice before any contraction can be typed'
   const about = Array.from({ length: 50 }, (_, seed) => fresh({ keys, focus: "'", rng: mulberry32(seed) }).filter((w) => /^'[a-z]+'$/.test(w)).length);
   expect(about.reduce((a, b) => a + b, 0) / about.length).toBeGreaterThan(3.8);
 });
+
+const LETTERS = "abcdefghijklmnopqrstuvwxyz,.;'/".split('');
+const SYMBOLS = [...'()-_!@#$%&=+[]{}*^\\|`~'];
+/** Lines from 40 seeds. */
+const forty = (over: Partial<LessonLineInput>) => Array.from({ length: 40 }, (_, i) => fresh({ rng: mulberry32(i), ...over }));
+const isWord = (w: string) => /^[a-z,.;'/]+$/.test(w);
+
+test('a number line is mostly words, with the new number in 4 places', () => {
+  for (const line of forty({ keys: [...LETTERS, '3', '8'], focus: '3', stage: 'numbers' })) {
+    expect(line).toHaveLength(10);
+    expect(new Set(line).size).toBe(10);
+    const numbers = line.filter((w) => /\d/.test(w));
+    expect(numbers.every((w) => /^[38]{1,4}$/.test(w))).toBe(true);
+    expect(numbers.filter((w) => w.includes('3')).length).toBeGreaterThanOrEqual(4);
+    expect(line.filter(isWord).length).toBeGreaterThanOrEqual(5);
+    // never two in a row, and a word comes first
+    expect(isWord(line[0])).toBe(true);
+    expect(line.some((w, i) => i > 0 && /\d/.test(w) && /\d/.test(line[i - 1]))).toBe(false);
+  }
+});
+
+test('a number never starts with 0 unless it is 0', () => {
+  for (const line of forty({ keys: [...LETTERS, ...'3847295610'], focus: '0', stage: 'numbers' })) {
+    const numbers = line.filter((w) => /\d/.test(w));
+    expect(numbers.filter((w) => w.includes('0')).length).toBeGreaterThanOrEqual(4);
+    for (const w of numbers) expect(w).toMatch(/^(0|[1-9]\d*)$/);
+  }
+});
+
+test('every symbol comes on short words, using only what is open', () => {
+  SYMBOLS.forEach((focus, i) => {
+    // pairs open together
+    const open = SYMBOLS.slice(0, i + 2 - (i % 2));
+    const allowed = new Set([...LETTERS, ...'0123456789', ...open]);
+    for (const line of forty({ keys: [...allowed], focus, stage: 'symbols' })) {
+      expect(line).toHaveLength(10);
+      expect(new Set(line).size).toBe(10);
+      expect([...line.join('')].filter((c) => !allowed.has(c))).toEqual([]);
+      expect(line.filter((w) => w.includes(focus)).length).toBeGreaterThanOrEqual(4);
+      expect(line.filter(isWord).length).toBeGreaterThanOrEqual(5);
+      for (const w of line) if (w.includes(focus)) expect(w.length).toBeLessThanOrEqual(13);
+    }
+  });
+});
+
+test('a symbol whose partner is not on the board still gets its lines', () => {
+  for (const line of forty({ keys: [...LETTERS, '['], focus: '[', stage: 'symbols' })) {
+    expect(line.filter((w) => w.includes('[')).length).toBeGreaterThanOrEqual(4);
+    expect(line.join('')).not.toMatch(/[\]\d]/);
+  }
+});
+
+test('letter combinations keep one number or symbol per line', () => {
+  for (const line of forty({ keys: [...LETTERS, ...'3847', ...SYMBOLS], focus: 'e', stage: 'ngrams', ngrams: ['th', 'er'] })) {
+    expect(line.filter((w) => !isWord(w))).toHaveLength(1);
+    expect(line.filter((w) => /th|er/.test(w)).length).toBeGreaterThanOrEqual(5);
+  }
+});
+
+test('a line for a letter that slipped has no numbers or symbols', () => {
+  for (const line of forty({ keys: [...LETTERS, '3', '8', '(', ')'], focus: 'e', stage: 'letters' })) expect(line.every(isWord)).toBe(true);
+});

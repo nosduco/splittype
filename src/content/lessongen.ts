@@ -1,4 +1,5 @@
 import type { LessonProgress } from '../lessons/curriculum';
+import { needsSpeed } from '../stats/keystats';
 import { pseudoWord, trainMarkov, type Markov } from './markov';
 import { pick, type Rng } from './rng';
 import { WORDS } from './words';
@@ -29,6 +30,33 @@ const LESSON_WORDS = [...WORDS, ...HOME_ROW_WORDS];
 
 const LINE_WORDS = 10;
 const MIN_FOCUS_WORDS = 5;
+/** Places in a line that carry the number or symbol it is about. */
+const FOCUS_EXTRAS = 4;
+/** How a symbol turns up in text. W and V stand for short words, N for a number. */
+const SYMBOL_FORMS: Record<string, string[]> = {
+  '(': ['(W)', 'W()'],
+  ')': ['(W)', 'W()'],
+  '-': ['W-V'],
+  _: ['W_V', '_W'],
+  '!': ['W!', '!W'],
+  '@': ['@W', 'W@V'],
+  '#': ['#W', '#N'],
+  $: ['$N', '$W'],
+  '%': ['N%', '%W'],
+  '&': ['W&V', '&W'],
+  '=': ['W=V', 'W=N'],
+  '+': ['W+V', 'N+N'],
+  '[': ['[W]', 'W[N]'],
+  ']': ['[W]', 'W[N]'],
+  '{': ['{W}'],
+  '}': ['{W}'],
+  '*': ['*W', 'W*V'],
+  '^': ['^W', 'W^N'],
+  '\\': ['\\W', 'W\\V'],
+  '|': ['W|V'],
+  '`': ['`W`'],
+  '~': ['~W', '~/W'],
+};
 const MIN_NGRAM_WORDS = 5;
 const CONTRAST_WORDS = 3;
 const MIN_REAL_WORDS = 20;
@@ -111,7 +139,44 @@ export function generateLessonLine(input: LessonLineInput): string[] {
     chosen.add(w);
     body.push(w);
   };
-  const remaining = () => LINE_WORDS - missed.length - body.length;
+
+  const extras = keys.filter((k) => !needsSpeed(k));
+  const digits = extras.filter((k) => /^\d$/.test(k));
+  const short = dictionary.filter((w) => w.length <= MAX_JOINED).slice(0, COMMON_WORDS);
+  const shortWord = () => (short.length ? pick(rng, short) : pseudoWord(model(), letters, rng).slice(0, MAX_JOINED));
+
+  /** A number of one to `most` digits with `d` in it, the others from the open ones. */
+  const numberWith = (d: string, most: number): string => {
+    const first = digits.filter((x) => x !== '0');
+    const len = first.length ? 1 + Math.floor(rng() * most) : 1;
+    if (len === 1) return d;
+    const at = d === '0' ? 1 + Math.floor(rng() * (len - 1)) : Math.floor(rng() * len);
+    return Array.from({ length: len }, (_, i) => (i === at ? d : pick(rng, i === 0 ? first : digits))).join('');
+  };
+  const symbolWith = (c: string): string => {
+    const forms = (SYMBOL_FORMS[c] ?? []).filter((f) => [...f].every((x) => (x === 'N' ? digits.length > 0 : /[WV]/.test(x) || keySet.has(x))));
+    return [...(forms.length ? pick(rng, forms) : `${c}W`)].map((x) => (x === 'N' ? numberWith(pick(rng, digits), 2) : /[WV]/.test(x) ? shortWord() : x)).join('');
+  };
+  const isExtraWord = (w: string) => [...w].some((c) => extras.includes(c));
+  const special: string[] = [];
+  const addSpecial = (c: string) => {
+    for (let tries = 0; tries < 60; tries++) {
+      const w = digits.includes(c) ? numberWith(c, 4) : symbolWith(c);
+      if (chosen.has(w) || missed.includes(w)) continue;
+      chosen.add(w);
+      special.push(w);
+      return;
+    }
+  };
+  if (extras.includes(focus)) {
+    for (let n = missed.filter((w) => w.includes(focus)).length; n < FOCUS_EXTRAS; n++) addSpecial(focus);
+  }
+  // one more from the rest, so those already learned stay in practice
+  const others = extras.filter((k) => k !== focus);
+  if (stage !== 'letters' && others.length && !missed.some((w) => isExtraWord(w) && !w.includes(focus))) addSpecial(pick(rng, others));
+  // a line of letter combinations has no word to spare for it
+  const size = LINE_WORDS + (stage === 'ngrams' && !extras.includes(focus) ? special.length : 0);
+  const remaining = () => size - missed.length - special.length - body.length;
 
   const contrast = input.contrast && input.contrast.every((c) => letters.has(c)) ? input.contrast : null;
   if (contrast) {
@@ -141,7 +206,7 @@ export function generateLessonLine(input: LessonLineInput): string[] {
     add(w);
   }
 
-  const punct = keys.filter((k) => !/^[a-z]$/.test(k));
+  const punct = keys.filter((k) => needsSpeed(k) && !letters.has(k));
   const contracted = new Set<string>();
   const decorated = body.map((w, i) => {
     let out = w;
@@ -181,7 +246,13 @@ export function generateLessonLine(input: LessonLineInput): string[] {
     seen.add(x);
     return x;
   });
-  return shuffle(rng, final);
+  const plain = shuffle(rng, final);
+  if (!special.length && !plain.some(isExtraWord)) return plain;
+  // numbers and symbols go between the words, each after one
+  const words = plain.filter((w) => !isExtraWord(w));
+  const rest = shuffle(rng, [...special, ...plain.filter(isExtraWord)]);
+  const after = new Set(shuffle(rng, words.map((_, i) => i)).slice(0, rest.length));
+  return [...words.flatMap((w, i) => (after.has(i) ? [w, rest.pop()!] : [w])), ...rest];
 }
 
 function reverseShift(c: string): string {
