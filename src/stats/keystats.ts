@@ -23,6 +23,12 @@ export function statKey(expected: string): string {
   return /^[A-Z]$/.test(expected) ? expected.toLowerCase() : expected;
 }
 
+/**
+ * Letters and the punctuation of the letter lessons are learned at a speed. Numbers, symbols and
+ * Shift are learned on accuracy alone: they are slower to type and rarely come in a row.
+ */
+export const needsSpeed = (key: string): boolean => /^[a-z,.;'/]$/.test(key);
+
 export function addAttempt(stat: KeyStat, s: KeySample): KeyStat {
   return { char: stat.char, samples: [...stat.samples, s].slice(-WINDOW) };
 }
@@ -64,7 +70,7 @@ export const graduationLines = (targetWpm: number, targetAcc: number, wasGraduat
  */
 export function isGraduated(stat: KeyStat | undefined, targetWpm: number, targetAcc: number, wasGraduated = false): boolean {
   if (!stat || stat.samples.length < MIN_ATTEMPTS) return false;
-  const needs = graduationLines(targetWpm, targetAcc, wasGraduated);
+  const needs = graduationLines(needsSpeed(stat.char) ? targetWpm : 0, targetAcc, wasGraduated);
   // tiny epsilon: 0.95 - 0.05 is 0.8999999999999999 in floating point
   if (keyAccuracy(stat) < needs.accuracy - 1e-9) return false;
   return (keyWpm(stat) ?? 0) >= needs.wpm - 1e-9;

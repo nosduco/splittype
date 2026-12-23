@@ -1,6 +1,6 @@
 import type { RowName } from '../board/geometry';
 import { charOfKey, resolveChar, type Board } from '../board/keymap';
-import { isGraduated, isStale, keyAccuracy, keyWpm, MIN_ATTEMPTS, SHIFT_KEY, type KeyStat, type KeyStatus } from '../stats/keystats';
+import { isGraduated, isStale, keyAccuracy, keyWpm, MIN_ATTEMPTS, needsSpeed, SHIFT_KEY, type KeyStat, type KeyStatus } from '../stats/keystats';
 
 const PINKY_WEIGHT = 1.25;
 
@@ -8,7 +8,9 @@ export const LESSON_KEYS = "abcdefghijklmnopqrstuvwxyz,.;'/".split('');
 
 export interface LessonProgress {
   groupIndex: number;
-  stage: 'letters' | 'shift' | 'ngrams';
+  stage: 'letters' | 'shift' | 'numbers' | 'symbols' | 'ngrams';
+  /** How many groups of numbers and symbols are open. */
+  extraOpen?: number;
 }
 
 export const INITIAL_PROGRESS: LessonProgress = { groupIndex: 0, stage: 'letters' };
@@ -78,6 +80,34 @@ export function unlockGroups(board: Board): string[][] {
   return groups.filter((g) => g.length > 0);
 }
 
+export interface ExtraGroup {
+  stage: 'numbers' | 'symbols';
+  keys: string[];
+}
+
+/** Numbers in the finger order of the top row, both hands together. */
+const NUMBER_PAIRS = ['38', '47', '29', '56', '10'];
+/** Symbols that belong together, roughly the most useful first. */
+const SYMBOL_PAIRS = ['()', '-_', '!@', '#$', '%&', '=+', '[]', '{}', '*^', '\\|', '`~'];
+
+/**
+ * What opens after the capitals: numbers, then symbols, on any layer. Without what the board cannot
+ * type or the computer has on another key; with the letters on other keys that is every symbol,
+ * since some of them are dead keys there.
+ */
+export function extraGroups(board: Board): ExtraGroup[] {
+  const of = (stage: ExtraGroup['stage'], pairs: string[]) =>
+    pairs.map((p) => ({ stage, keys: [...p].filter((c) => resolveChar(board, c) !== null) })).filter((g) => g.keys.length > 0);
+  return [...of('numbers', NUMBER_PAIRS), ...(board.layoutTrusted ? of('symbols', SYMBOL_PAIRS) : [])];
+}
+
+/** Opens the numbers and symbols from the `from`th group on, up to the first one not learned yet; after the last come the letter combinations. */
+function openExtras(extras: ExtraGroup[], from: number, groupIndex: number, learned: (k: string) => boolean): LessonProgress {
+  let i = from;
+  while (i < extras.length && extras[i].keys.every(learned)) i++;
+  return i < extras.length ? { groupIndex, stage: extras[i].stage, extraOpen: i + 1 } : { groupIndex, stage: 'ngrams', extraOpen: extras.length };
+}
+
 /** The letters the two index fingers rest on, left then right; none when the board does not say. */
 export function homeIndexKeys(board: Board): string[] {
   if (!board.layoutTrusted) return [];
@@ -100,10 +130,15 @@ export function progressFromStats(
   targetAcc: number,
   everGraduated: Set<string>,
   prev: LessonProgress,
+  extras: ExtraGroup[] = [],
 ): LessonProgress {
+  const learned = (k: string) => everGraduated.has(k) || isGraduated(stats.get(k), targetWpm, targetAcc);
   let done = 0;
-  while (done < groups.length && groups[done].every((k) => everGraduated.has(k) || isGraduated(stats.get(k), targetWpm, targetAcc))) done++;
-  if (done === groups.length) return { groupIndex: Math.max(0, groups.length - 1), stage: prev.stage };
+  while (done < groups.length && groups[done].every(learned)) done++;
+  if (done === groups.length) {
+    const groupIndex = Math.max(0, groups.length - 1);
+    return prev.stage === 'letters' || prev.stage === 'shift' ? { groupIndex, stage: prev.stage } : openExtras(extras, 0, groupIndex, learned);
+  }
   return { groupIndex: Math.min(done, Math.max(0, groups.length - 1)), stage: 'letters' };
 }
 
@@ -115,8 +150,9 @@ export function spaceStatus(board: Board, everGraduated: Set<string>): KeyStatus
   return unlockGroups(board)[0]?.every((k) => everGraduated.has(k)) ? 'graduated' : 'learning';
 }
 
-export function unlockedKeys(groups: string[][], p: LessonProgress): string[] {
-  return p.stage === 'letters' ? groups.slice(0, p.groupIndex + 1).flat() : groups.flat();
+export function unlockedKeys(groups: string[][], p: LessonProgress, extras: ExtraGroup[] = []): string[] {
+  if (p.stage === 'letters') return groups.slice(0, p.groupIndex + 1).flat();
+  return [...groups.flat(), ...extras.slice(0, p.extraOpen ?? 0).flatMap((g) => g.keys)];
 }
 
 /** Keys that graduated at some point and are now below target. */
@@ -133,7 +169,8 @@ export function slippedKeys(
 /**
  * The key the next line works on. Learned keys left alone for a week come first, to see if they
  * held, but only when `recheck` says it is their turn while others hold back the next ones; then
- * those others; then, with all of them learned, the weakest.
+ * those others; then, with all of them learned, the weakest letter. Numbers and symbols are only
+ * checked on their turn: there are enough of them to take every line of someone who types a little.
  * Inside that choice, in order: too few attempts (new keys get sampled first), below the accuracy
  * target (worst accuracy first), below the speed target (slowest first), then the weakest learned
  * key. Pinkies weigh 1.25x inside each tier.
@@ -150,7 +187,9 @@ export function focusKey(
 ): string {
   const stale = all.filter((k) => everGraduated.has(k) && isStale(stats.get(k), now));
   const unlearned = all.filter((k) => !isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)));
-  const keys = stale.length && (recheck || !unlearned.length) ? stale : unlearned.length ? unlearned : all;
+  const due = recheck ? stale : unlearned.length ? [] : stale.filter(needsSpeed);
+  const timed = all.filter(needsSpeed);
+  const keys = [due, unlearned, timed, all].find((ks) => ks.length > 0) ?? [];
   let best = keys[0];
   let bestRank: [number, number] = [Infinity, -Infinity];
   for (const key of keys) {
@@ -164,7 +203,7 @@ export function focusKey(
       const acc = keyAccuracy(st!);
       const wpm = keyWpm(st!) ?? 0;
       if (acc < targetAcc - 1e-9) rank = [1, (targetAcc - acc) * pinky];
-      else if (wpm < targetWpm) rank = [2, (1 - wpm / targetWpm) * pinky];
+      else if (needsSpeed(key) && wpm < targetWpm) rank = [2, (1 - wpm / targetWpm) * pinky];
       else rank = [3, (1 / (acc * wpm)) * pinky];
     }
     // lower tier first; inside a tier, the bigger deficit wins
@@ -183,12 +222,16 @@ export function advance(
   targetWpm: number,
   targetAcc: number,
   everGraduated: Set<string> = new Set(),
+  extras: ExtraGroup[] = [],
 ): LessonProgress {
-  const allGraduated = unlockedKeys(groups, p).every((k) => isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)));
+  const allGraduated = unlockedKeys(groups, p, extras).every((k) => isGraduated(stats.get(k), targetWpm, targetAcc, everGraduated.has(k)));
   if (!allGraduated) return p;
   if (p.stage === 'letters') {
     return p.groupIndex < groups.length - 1 ? { groupIndex: p.groupIndex + 1, stage: 'letters' } : { ...p, stage: 'shift' };
   }
-  if (p.stage === 'shift' && isGraduated(stats.get(SHIFT_KEY), 0, targetAcc, everGraduated.has(SHIFT_KEY))) return { ...p, stage: 'ngrams' };
-  return p;
+  if (p.stage === 'shift' && !isGraduated(stats.get(SHIFT_KEY), targetWpm, targetAcc, everGraduated.has(SHIFT_KEY))) return p;
+  // letter combinations without every number and symbol open: finished before they were taught
+  const open = p.extraOpen ?? 0;
+  if (p.stage === 'ngrams' && open >= extras.length) return p;
+  return openExtras(extras, open, p.groupIndex, (k) => everGraduated.has(k));
 }

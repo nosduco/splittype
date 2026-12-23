@@ -4,7 +4,7 @@ import type { Repo } from '../db/repo';
 import { spaceStatus } from '../lessons/curriculum';
 import type { Settings } from '../settings/settings';
 import type { StrokeResult } from '../typing/engine';
-import { addAttempt, attemptsFromResults, isGraduated, keyStatus, SHIFT_KEY, type KeyStat, type KeyStatus } from './keystats';
+import { addAttempt, attemptsFromResults, isGraduated, keyStatus, type KeyStat, type KeyStatus } from './keystats';
 
 const SAVE_STATS_MS = 2000;
 const EVER_KEY = 'everGraduated';
@@ -70,8 +70,7 @@ export function useKeyStats(repo: Repo, settings: Settings) {
       const stat = addAttempt(stats.current.get(key) ?? { char: key, samples: [] }, sample);
       stats.current.set(key, stat);
       dirty.current.add(key);
-      // Shift graduates on accuracy alone
-      if (!ever.current.has(key) && isGraduated(stat, key === SHIFT_KEY ? 0 : settings.targetWpm, settings.targetAccuracy)) {
+      if (!ever.current.has(key) && isGraduated(stat, settings.targetWpm, settings.targetAccuracy)) {
         ever.current.add(key);
         everDirty.current = true;
       }

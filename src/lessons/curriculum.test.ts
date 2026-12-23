@@ -4,6 +4,7 @@ import { addAttempt, type KeyStat } from '../stats/keystats';
 import { cloneKeymap, fixtureDef, testBoard } from '../test/board';
 import {
   advance,
+  extraGroups,
   focusKey,
   homeIndexKeys,
   INITIAL_PROGRESS,
@@ -205,9 +206,105 @@ test('one learned key below its line does not lock the others on a new board', (
   let a = stats.get('a')!;
   for (let i = 0; i < 5; i++) a = addAttempt(a, { t: 100 + i, correct: false, latencyMs: null });
   stats.set('a', a);
-  expect(progressFromStats(groups, stats, T.wpm, T.acc, new Set(all), { groupIndex: 12, stage: 'ngrams' })).toEqual({ groupIndex: 12, stage: 'ngrams' });
+  expect(progressFromStats(groups, stats, T.wpm, T.acc, new Set(all), { groupIndex: 12, stage: 'ngrams' })).toMatchObject({ groupIndex: 12, stage: 'ngrams' });
 });
 
 test('the keys the index fingers rest on', () => {
   expect(homeIndexKeys(board)).toEqual(['f', 'j']);
+});
+
+describe('numbers and symbols', () => {
+  const groups = unlockGroups(board);
+  const letters = groups.flat();
+  const extras = extraGroups(board);
+  const learned = (keys: string[], latency = 300) => new Map([...keys, 'shift'].map((k) => [k, stat(k, 20, true, latency)]));
+  const last = groups.length - 1;
+
+  test('open two at a time: numbers in finger order, then symbols in pairs', () => {
+    expect(extras.filter((g) => g.stage === 'numbers').map((g) => g.keys.join(' '))).toEqual(['3 8', '4 7', '2 9', '5 6', '1 0']);
+    expect(extras.filter((g) => g.stage === 'symbols').map((g) => g.keys.join(' '))).toEqual([
+      '( )', '- _', '! @', '# $', '% &', '= +', '[ ]', '{ }', '* ^', '\\ |', '` ~',
+    ]);
+  });
+
+  test('leave out what the board cannot type or the computer has elsewhere', () => {
+    const keymap = cloneKeymap();
+    // no 3 and no - on any layer
+    keymap.layers = keymap.layers.map((l) => l.map((r) => r.map((c) => (c === 0x20 || c === 0x2d ? 0 : c))));
+    const b = { ...buildBoard(keymap, fixtureDef), off: new Set(['@']) };
+    const keys = extraGroups(b).map((g) => g.keys.join(' '));
+    expect(keys[0]).toBe('8');
+    expect(keys).toContain('!');
+    expect(keys).toContain('$');
+    expect(keys.join(' ')).not.toMatch(/[-_#@]/);
+  });
+
+  test('with the letters on other keys only numbers are taught', () => {
+    expect(extraGroups({ ...board, layoutTrusted: false }).every((g) => g.stage === 'numbers')).toBe(true);
+  });
+
+  test('come after the capitals, one pair, then the next', () => {
+    const next = (p: Parameters<typeof advance>[1], keys: string[]) => advance(groups, p, learned(keys), T.wpm, T.acc, new Set(keys), extras);
+    const first = next({ groupIndex: last, stage: 'shift' }, letters);
+    expect(first).toEqual({ groupIndex: last, stage: 'numbers', extraOpen: 1 });
+    expect(unlockedKeys(groups, first, extras)).toEqual([...letters, '3', '8']);
+    expect(next(first, [...letters, '3'])).toBe(first);
+    expect(next(first, [...letters, '3', '8'])).toEqual({ groupIndex: last, stage: 'numbers', extraOpen: 2 });
+    const numbers = [...letters, ...'3847295610'];
+    expect(next({ groupIndex: last, stage: 'numbers', extraOpen: 5 }, numbers)).toEqual({ groupIndex: last, stage: 'symbols', extraOpen: 6 });
+    const all = [...letters, ...extras.flatMap((g) => g.keys)];
+    expect(next({ groupIndex: last, stage: 'symbols', extraOpen: extras.length }, all)).toEqual({ groupIndex: last, stage: 'ngrams', extraOpen: extras.length });
+  });
+
+  test('someone already on letter combinations gets the first pair, not all of them', () => {
+    const old = { groupIndex: last, stage: 'ngrams' as const };
+    expect(unlockedKeys(groups, old, extras)).toEqual(letters);
+    expect(advance(groups, old, learned(letters), T.wpm, T.acc, new Set(letters), extras)).toEqual({ groupIndex: last, stage: 'numbers', extraOpen: 1 });
+  });
+
+  test('a pair already learned in the Typing tab is passed over', () => {
+    const keys = [...letters, '3', '8', '4', '7'];
+    expect(advance(groups, { groupIndex: last, stage: 'shift' }, learned(keys), T.wpm, T.acc, new Set(keys), extras)).toEqual({
+      groupIndex: last,
+      stage: 'numbers',
+      extraOpen: 3,
+    });
+  });
+
+  test('a board with none of them goes from capitals to letter combinations', () => {
+    expect(advance(groups, { groupIndex: last, stage: 'shift' }, learned(letters), T.wpm, T.acc, new Set(letters), []).stage).toBe('ngrams');
+  });
+
+  test('need accuracy, not speed', () => {
+    const slow = new Map([...learned(letters), ...['3', '8'].map((k) => [k, stat(k, 20, true, 1400)] as const)]);
+    expect(advance(groups, { groupIndex: last, stage: 'numbers', extraOpen: 1 }, slow, T.wpm, T.acc, new Set(letters), extras).extraOpen).toBe(2);
+    const wrong = new Map([...slow, ['3', stat('3', 20, false)]]);
+    expect(advance(groups, { groupIndex: last, stage: 'numbers', extraOpen: 1 }, wrong, T.wpm, T.acc, new Set(letters), extras).extraOpen).toBe(1);
+  });
+
+  test('on another board they start again at the first pair not learned yet', () => {
+    const ever = new Set([...letters, '3', '8']);
+    const prev = { groupIndex: 2, stage: 'symbols' as const, extraOpen: 9 };
+    expect(progressFromStats(groups, new Map(), T.wpm, T.acc, ever, prev, extras)).toEqual({ groupIndex: last, stage: 'numbers', extraOpen: 2 });
+    const all = new Set([...letters, ...extras.flatMap((g) => g.keys)]);
+    expect(progressFromStats(groups, new Map(), T.wpm, T.acc, all, prev, extras)).toEqual({ groupIndex: last, stage: 'ngrams', extraOpen: extras.length });
+  });
+
+  describe('focus', () => {
+    const now = 1000;
+    const all = [...letters, '3', '8'];
+    const at = (k: string, latency: number): [string, KeyStat] => [k, { char: k, samples: Array.from({ length: 30 }, () => ({ t: now, correct: true, latencyMs: latency })) }];
+    test('a learned number is slow by nature, so the weakest key is a letter', () => {
+      const stats = new Map([...letters.map((k) => at(k, k === 'e' ? 330 : 200)), at('3', 1400), at('8', 1400)]);
+      expect(focusKey(all, stats, T.wpm, T.acc, board, new Set(all), now)).toBe('e');
+    });
+    test('numbers left alone for a week take every other line at most', () => {
+      const stats = new Map(letters.map((k) => at(k, 200)));
+      const old = stat('3', 20);
+      stats.set('3', { ...old, samples: old.samples.map((s) => ({ ...s, t: now - 8 * 86400000 })) });
+      stats.set('8', at('8', 200)[1]);
+      expect(focusKey(all, stats, T.wpm, T.acc, board, new Set(all), now, true)).toBe('3');
+      expect(focusKey(all, stats, T.wpm, T.acc, board, new Set(all), now, false)).not.toBe('3');
+    });
+  });
 });
